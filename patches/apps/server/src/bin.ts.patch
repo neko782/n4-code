@@ -1,0 +1,25 @@
+diff --git a/apps/server/src/bin.ts b/apps/server/src/bin.ts
+index 2bc6510e053baf64fb130d615668e11c381e5eec..5abcfa37fb57643988dd0351740f63aef1169e60 100644
+--- a/apps/server/src/bin.ts
++++ b/apps/server/src/bin.ts
+@@ -1,9 +1,12 @@
+ // @effect-diagnostics nodeBuiltinImport:off -- The service launcher starts before the CLI runtime.
+ import * as NodeFS from "node:fs";
++import * as NodeOS from "node:os";
+ import * as NodeModule from "node:module";
+ import * as NodeSea from "node:sea";
+ import * as NodeURL from "node:url";
+ 
++import { applyN4Home } from "@t3tools/n4-build/node";
++
+ import { isEntrypoint } from "./entrypoint.ts";
+ 
+ // Loads the CLI outside the launcher's module graph. Packaged builds embed it as a raw asset.
+@@ -66,6 +69,7 @@ if (
+   // and skips shutdown, so drop the line instead.
+   process.stdout.on("error", ignoreOutputError);
+   process.stderr.on("error", ignoreOutputError);
++  applyN4Home(NodeOS.homedir());
+ 
+   // The launcher owns shutdown until its child exits, so it bypasses the Effect CLI runtime.
+   // A service unit passes nothing, or on Windows the launcher's own flags; help and anything

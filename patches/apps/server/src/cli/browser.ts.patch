@@ -1,0 +1,20 @@
+diff --git a/apps/server/src/cli/browser.ts b/apps/server/src/cli/browser.ts
+index 0887637eed95ce4b1f679c216b9ad2260da412a7..c414e5882c5085da10d4ee64e142e44794237f32 100644
+--- a/apps/server/src/cli/browser.ts
++++ b/apps/server/src/cli/browser.ts
+@@ -1,3 +1,4 @@
++import { isN4Build, N4_BRAND } from "@t3tools/n4-build";
+ import * as HostProcess from "@t3tools/shared/HostProcess";
+ import * as Console from "effect/Console";
+ import * as Effect from "effect/Effect";
+@@ -52,7 +53,9 @@ const setupBaseDir = Effect.fn("browserSetup.baseDir")(function* (explicit: Opti
+     .pipe(Effect.orElseSucceed(() => ""));
+   const home = entry.trim().split(":")[5];
+   const path = yield* Path.Path;
+-  return home ? path.join(home, ".t3") : yield* resolveBaseDir(undefined);
++  return home
++    ? path.join(home, isN4Build() ? N4_BRAND.homeDirName : ".t3")
++    : yield* resolveBaseDir(undefined);
+ });
+ 
+ const aptOffers = Effect.fn("browserSetup.aptOffers")(function* (name: string) {

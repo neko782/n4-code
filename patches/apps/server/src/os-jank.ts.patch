@@ -1,0 +1,18 @@
+diff --git a/apps/server/src/os-jank.ts b/apps/server/src/os-jank.ts
+index f0320a205816d6717394246f3eb3b69156fdf6e3..aaead9de8971c905f30dddaa7c013a8b76b93506 100644
+--- a/apps/server/src/os-jank.ts
++++ b/apps/server/src/os-jank.ts
+@@ -1,3 +1,4 @@
++import { isN4Build, N4_BRAND } from "@t3tools/n4-build";
+ import * as HostProcess from "@t3tools/shared/HostProcess";
+ import {
+   buildEnvironmentCaptureCommand,
+@@ -302,7 +303,7 @@ export const expandHomePath = Effect.fn(function* (input: string) {
+ export const resolveBaseDir = Effect.fn(function* (raw: string | undefined) {
+   const { join, resolve } = yield* Path.Path;
+   if (!raw || raw.trim().length === 0) {
+-    return join(yield* HostProcess.HomeDirectory, ".t3");
++    return join(yield* HostProcess.HomeDirectory, isN4Build() ? N4_BRAND.homeDirName : ".t3");
+   }
+   return resolve(yield* expandHomePath(raw.trim()));
+ });

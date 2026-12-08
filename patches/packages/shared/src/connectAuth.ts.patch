@@ -1,0 +1,21 @@
+diff --git a/packages/shared/src/connectAuth.ts b/packages/shared/src/connectAuth.ts
+index 41a31a14b64ec5fb83531e811cdc3c6d2993cb4f..12285c3f84281043d0f540e1ff274dd24995eb83 100644
+--- a/packages/shared/src/connectAuth.ts
++++ b/packages/shared/src/connectAuth.ts
+@@ -1,3 +1,4 @@
++import { isN4Build, N4_BRAND } from "@t3tools/n4-build";
+ import { readHashParams } from "./remote.ts";
+ 
+ const CONNECT_AUTH_STATE_PARAM = "state";
+@@ -7,7 +8,10 @@ const CONNECT_LOOPBACK_CALLBACK_PATH = "/callback";
+ 
+ const CONNECT_AUTHORIZE_PATH = "/connect";
+ 
+-export const DEFAULT_HOSTED_APP_URL = "https://app.t3.codes";
++// N4 has no hosted app: thread links use its own scheme and never point at app.t3.codes.
++export const DEFAULT_HOSTED_APP_URL = isN4Build()
++  ? `${N4_BRAND.urlScheme}://app`
++  : "https://app.t3.codes";
+ 
+ export const CONNECT_OAUTH_SCOPES = ["openid", "profile", "email", "offline_access"] as const;
+ 

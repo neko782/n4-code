@@ -1,0 +1,12 @@
+diff --git a/apps/mobile/package.json b/apps/mobile/package.json
+index 5c3371002bce76de2cb118016a297d84761cc784..b2531f7d619447f23beccfaed63a45f75e246125 100644
+--- a/apps/mobile/package.json
++++ b/apps/mobile/package.json
+@@ -78,6 +78,7 @@
+     "@t3tools/mobile-review-diff-native": "file:./modules/t3-review-diff",
+     "@t3tools/mobile-source-text": "file:./modules/t3-source-text",
+     "@t3tools/mobile-terminal-native": "file:./modules/t3-terminal",
++    "@t3tools/n4-build": "workspace:*",
+     "@t3tools/shared": "workspace:*",
+     "@tabler/icons-react-native": "^3.44.0",
+     "clsx": "^2.1.1",

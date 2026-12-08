@@ -1,0 +1,20 @@
+diff --git a/apps/server/src/telemetry/AnalyticsService.ts b/apps/server/src/telemetry/AnalyticsService.ts
+index fda1e240e5176acb95ba45f934670726deac06cc..8c05e832c3636065357a04a1581e898317aa751c 100644
+--- a/apps/server/src/telemetry/AnalyticsService.ts
++++ b/apps/server/src/telemetry/AnalyticsService.ts
+@@ -1,4 +1,5 @@
+ // T3 ingest retains events and deduplicates retries by UUID.
++import { isN4Build } from "@t3tools/n4-build";
+ import * as HostProcess from "@t3tools/shared/HostProcess";
+ import { isCiEnvironment, isDoNotTrackSet } from "@t3tools/shared/otelEnvironment";
+ import type { ClientOs } from "@t3tools/contracts";
+@@ -153,7 +154,8 @@ export const make = Effect.gen(function* () {
+   const hostEnvironment = yield* HostProcess.Environment;
+   const awaitingShellConsent = hostEnvironment.T3CODE_DESKTOP_SHELL_DISCOVERY_PENDING === "1";
+   const enabledByDefault = !isCiEnvironment(hostEnvironment);
+-  const enabledAtStartup = Option.getOrElse(telemetryConfig.enabled, () => enabledByDefault);
++  const enabledAtStartup =
++    !isN4Build() && Option.getOrElse(telemetryConfig.enabled, () => enabledByDefault);
+   // A managed policy can switch analytics off over the environment, never on.
+   const policyAllows =
+     ManagedPolicy.deniedBy(yield* ManagedPolicy.ManagedPolicy, "telemetry") === undefined;

@@ -1,0 +1,25 @@
+diff --git a/apps/web/src/cloud/publicConfig.ts b/apps/web/src/cloud/publicConfig.ts
+index 06506fffb47017ebb6e57182debbdb213099cef8..feb114dbbc5d2f1d6499735672cf083314350607 100644
+--- a/apps/web/src/cloud/publicConfig.ts
++++ b/apps/web/src/cloud/publicConfig.ts
+@@ -1,3 +1,4 @@
++import { isN4Build } from "@t3tools/n4-build";
+ import {
+   clerkFrontendApiHostnameFromPublishableKey,
+   relayClerkTokenOptions,
+@@ -43,6 +44,7 @@ function normalizeSecureUrl(value: string): string | null {
+ }
+ 
+ function resolveConnectConfig() {
++  if (isN4Build()) return { clerkPublishableKey: null, clerkJwtTemplate: null, relayUrl: null };
+   const clerkPublishableKey = trimNonEmpty(import.meta.env.VITE_CLERK_PUBLISHABLE_KEY);
+   const clerkJwtTemplate = trimNonEmpty(import.meta.env.VITE_CLERK_JWT_TEMPLATE);
+   const relayUrl = trimNonEmpty(import.meta.env.VITE_T3CODE_RELAY_URL);
+@@ -81,6 +83,7 @@ export function setServerRelayTelemetry(allowed: boolean | null): void {
+ }
+ 
+ export function relayTelemetryEnabled(): boolean | null {
++  if (isN4Build()) return false;
+   if (typeof window === "undefined") return true;
+   if (window.desktopBridge) {
+     desktopRelayTelemetry ??= window.desktopBridge.getRelayTelemetryEnabled();

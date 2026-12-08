@@ -1,0 +1,22 @@
+diff --git a/apps/server/src/serviceLauncher.ts b/apps/server/src/serviceLauncher.ts
+index 465e6e20fba25a04ce83c20a6d42c151c5aee697..1ba36d1a3c5a97ca931f0e8cdc3fe00f2c62420d 100644
+--- a/apps/server/src/serviceLauncher.ts
++++ b/apps/server/src/serviceLauncher.ts
+@@ -1,6 +1,7 @@
+ // @effect-diagnostics nodeBuiltinImport:off
+ // @effect-diagnostics globalTimers:off
+ // The launcher must survive unloadable server versions; use Node built-ins without Effect.
++import { isN4Build, N4_BRAND } from "@t3tools/n4-build";
+ import * as NodeChildProcess from "node:child_process";
+ import * as NodeCrypto from "node:crypto";
+ import * as NodeFS from "node:fs";
+@@ -888,7 +889,8 @@ async function terminateChild(
+ }
+ 
+ /** Task Scheduler names are machine-wide, so each Windows account runs its own task. */
+-export const serviceTaskName = (domain: string, userName: string) => `t3code-${domain}-${userName}`;
++export const serviceTaskName = (domain: string, userName: string) =>
++  `${isN4Build() ? N4_BRAND.serviceName : "t3code"}-${domain}-${userName}`;
+ 
+ export const serviceLauncherLockPath = (baseDir: string) =>
+   NodePath.join(baseDir, "runtime", SERVICE_LAUNCHER_LOCK_FILE);

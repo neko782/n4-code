@@ -1,0 +1,21 @@
+diff --git a/apps/desktop/src/updates/DesktopUpdates.ts b/apps/desktop/src/updates/DesktopUpdates.ts
+index 5482c2bbaccc6000ce88f0a4b8462911ae14917b..204fece24d6ebb3288d66fa1195038c0032727c0 100644
+--- a/apps/desktop/src/updates/DesktopUpdates.ts
++++ b/apps/desktop/src/updates/DesktopUpdates.ts
+@@ -9,6 +9,7 @@ import {
+   type DesktopUpdateCheckResult,
+   type DesktopUpdateState,
+ } from "@t3tools/contracts";
++import { isN4Build } from "@t3tools/n4-build";
+ import { errorTag } from "@t3tools/shared/observability";
+ import * as Cause from "effect/Cause";
+ import * as Context from "effect/Context";
+@@ -358,6 +359,8 @@ function getAutoUpdateDisabledReason(args: {
+   disabledByEnv: boolean;
+   hasUpdateFeedConfig: boolean;
+ }): string | null {
++  // N4 builds are unsigned nightlies; T3 Code's update feed would replace them with T3 Code.
++  if (isN4Build()) return "Automatic updates are not available in N4 Code builds.";
+   if (args.policy.mode === "off") {
+     return args.policy.message ?? "Updates are turned off on this machine.";
+   }

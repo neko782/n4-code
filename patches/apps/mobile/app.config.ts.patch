@@ -1,0 +1,18 @@
+diff --git a/apps/mobile/app.config.ts b/apps/mobile/app.config.ts
+index 21768cc7bbe72c63d3f9a05bc7a4e714bf76685e..72d7543d66240725aac3e946cb744c56b4c6a0a0 100644
+--- a/apps/mobile/app.config.ts
++++ b/apps/mobile/app.config.ts
+@@ -2,6 +2,7 @@ import type { ExpoConfig } from "expo/config";
+ 
+ import { BRAND_ASSET_PATHS } from "../../scripts/lib/brand-assets.ts";
+ import { loadRepoEnv } from "../../scripts/lib/public-config.ts";
++import { withN4MobileConfig } from "../../scripts/n4/mobile-config.ts";
+ 
+ type AppVariant = "development" | "preview" | "production";
+ 
+@@ -509,4 +510,4 @@ const config: ExpoConfig = {
+   },
+ };
+ 
+-export default config;
++export default withN4MobileConfig(config, repoEnv);

@@ -1,0 +1,20 @@
+// @effect-diagnostics nodeBuiltinImport:off -- tiny dependency-free helper shared with non-Effect entrypoints.
+import * as NodePath from "node:path";
+import { describe, expect, it } from "vite-plus/test";
+
+import { isN4Build } from "./index.ts";
+import { resolveN4Home } from "./node.ts";
+
+describe("n4 build flag", () => {
+  it("reads N4_BUILD", () => {
+    expect(isN4Build({})).toBe(false);
+    expect(isN4Build({ N4_BUILD: "1" })).toBe(true);
+    expect(isN4Build({ N4_BUILD: "0" })).toBe(false);
+  });
+
+  it("resolves the N4 home without touching ~/.t3", () => {
+    expect(resolveN4Home("/home/u", {})).toBe(NodePath.join("/home/u", ".n4"));
+    expect(resolveN4Home("/home/u", { N4CODE_HOME: "/data/n4" })).toBe("/data/n4");
+    expect(resolveN4Home("/home/u", { T3CODE_HOME: "/home/u/.t3" })).not.toContain(".t3");
+  });
+});

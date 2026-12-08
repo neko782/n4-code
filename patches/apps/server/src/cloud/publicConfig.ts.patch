@@ -1,0 +1,49 @@
+diff --git a/apps/server/src/cloud/publicConfig.ts b/apps/server/src/cloud/publicConfig.ts
+index 9a114072c0c3e6704eba8c8d6f00f128907ce470..aaed8b20272f01487608fdb855da4889e347d8f4 100644
+--- a/apps/server/src/cloud/publicConfig.ts
++++ b/apps/server/src/cloud/publicConfig.ts
+@@ -1,3 +1,4 @@
++import { isN4Build } from "@t3tools/n4-build";
+ import {
+   connectLoopbackRedirectUri,
+   CONNECT_OAUTH_SCOPES,
+@@ -87,7 +88,7 @@ export function resolveRelayClientTracingConfig(
+   env: Readonly<Record<string, string | undefined>> = process.env,
+   fallback = buildTimeRelayClientTracing,
+ ) {
+-  if (!isRelayTracingEnabled(env)) {
++  if (isN4Build() || !isRelayTracingEnabled(env)) {
+     return null;
+   }
+ 
+@@ -102,6 +103,13 @@ export function resolveRelayClientTracingConfig(
+ }
+ 
+ function makeRelayUrlConfig(fallback = buildTimeRelayUrl) {
++  if (isN4Build()) {
++    return Config.fail(
++      new Schema.SchemaError(
++        new SchemaIssue.InvalidValue({ message: "T3 Connect is unavailable in N4 builds." }),
++      ),
++    );
++  }
+   const runtimeConfig = Config.NonEmptyString("T3CODE_RELAY_URL");
+   return (fallback ? runtimeConfig.pipe(Config.withDefault(fallback)) : runtimeConfig).pipe(
+     Config.mapEffect(validateRelayUrl),
+@@ -218,8 +226,11 @@ export function makeCloudCliOAuthConfig({
+ 
+ export const cloudCliOAuthConfig = makeCloudCliOAuthConfig();
+ 
+-export const hasCloudPublicConfig = Boolean(
+-  (normalizeSecureRelayUrl(process.env.T3CODE_RELAY_URL ?? "") ?? buildTimeRelayUrl) &&
+-  (process.env.T3CODE_CLERK_PUBLISHABLE_KEY?.trim() || buildTimeClerkPublishableKey) &&
+-  (process.env.T3CODE_CLERK_CLI_OAUTH_CLIENT_ID?.trim() || buildTimeClerkCliOAuthClientId),
+-);
++// N4 builds never reach T3 Connect, relay, or Clerk, whatever the environment says.
++export const hasCloudPublicConfig =
++  !isN4Build() &&
++  Boolean(
++    (normalizeSecureRelayUrl(process.env.T3CODE_RELAY_URL ?? "") ?? buildTimeRelayUrl) &&
++    (process.env.T3CODE_CLERK_PUBLISHABLE_KEY?.trim() || buildTimeClerkPublishableKey) &&
++    (process.env.T3CODE_CLERK_CLI_OAUTH_CLIENT_ID?.trim() || buildTimeClerkCliOAuthClientId),
++  );

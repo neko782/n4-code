@@ -1,0 +1,12 @@
+diff --git a/apps/server/package.json b/apps/server/package.json
+index d6764d3ce6394aa160f8add9d486e3805dbdbbac..0be903a0e17508e7892406eb6e5755468925388a 100644
+--- a/apps/server/package.json
++++ b/apps/server/package.json
+@@ -92,6 +92,7 @@
+     "@opencode-ai/sdk": "^1.3.15",
+     "@t3tools/audio-cpp": "workspace:*",
+     "@t3tools/contracts": "workspace:*",
++    "@t3tools/n4-build": "workspace:*",
+     "@t3tools/provider-testing": "workspace:*",
+     "@t3tools/secret-provider-core": "workspace:*",
+     "@t3tools/secret-provider-definitions": "workspace:*",

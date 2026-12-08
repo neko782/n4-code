@@ -1,0 +1,63 @@
+diff --git a/apps/desktop/src/app/DesktopClerk.ts b/apps/desktop/src/app/DesktopClerk.ts
+index e84dea47208e950afef1beb2a83077acaa850fb8..b95fc040b5d3788e6805ebbdd599a3821a424223 100644
+--- a/apps/desktop/src/app/DesktopClerk.ts
++++ b/apps/desktop/src/app/DesktopClerk.ts
+@@ -1,3 +1,4 @@
++import { isN4Build } from "@t3tools/n4-build";
+ import { createClerkBridge } from "@clerk/electron";
+ import * as NodeURL from "node:url";
+ import { storage } from "@clerk/electron/storage";
+@@ -136,31 +137,34 @@ export const make = Effect.gen(function* () {
+     if (handleOpenUrl(url)) event.preventDefault();
+   });
+ 
+-  yield* Effect.acquireRelease(
+-    Effect.try({
+-      try: () =>
+-        createDesktopClerkBridge(
+-          path.resolve(environment.stateDir, "clerk"),
+-          environment.isDevelopment,
+-        ),
+-      catch: (cause) =>
+-        new DesktopClerkBridgeInitializationError({
+-          stateDir: environment.stateDir,
+-          isDevelopment: environment.isDevelopment,
+-          cause,
+-        }),
+-    }),
+-    (bridge) =>
++  // N4 builds have no T3 Connect, so they never set up Clerk.
++  if (!isN4Build()) {
++    yield* Effect.acquireRelease(
+       Effect.try({
+-        try: () => bridge.cleanup(),
++        try: () =>
++          createDesktopClerkBridge(
++            path.resolve(environment.stateDir, "clerk"),
++            environment.isDevelopment,
++          ),
+         catch: (cause) =>
+-          new DesktopClerkBridgeCleanupError({
++          new DesktopClerkBridgeInitializationError({
+             stateDir: environment.stateDir,
+             isDevelopment: environment.isDevelopment,
+             cause,
+           }),
+-      }).pipe(Effect.orDie),
+-  );
++      }),
++      (bridge) =>
++        Effect.try({
++          try: () => bridge.cleanup(),
++          catch: (cause) =>
++            new DesktopClerkBridgeCleanupError({
++              stateDir: environment.stateDir,
++              isDevelopment: environment.isDevelopment,
++              cause,
++            }),
++        }).pipe(Effect.orDie),
++    );
++  }
+ 
+   return DesktopClerk.of({
+     configure: Effect.gen(function* () {

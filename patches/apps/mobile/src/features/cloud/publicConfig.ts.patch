@@ -1,0 +1,19 @@
+diff --git a/apps/mobile/src/features/cloud/publicConfig.ts b/apps/mobile/src/features/cloud/publicConfig.ts
+index a91a8024d48516008f87e08f3e8905b3abb46930..b3a153f95f4bb2eb558f5c7b9b3965fa3952b3a6 100644
+--- a/apps/mobile/src/features/cloud/publicConfig.ts
++++ b/apps/mobile/src/features/cloud/publicConfig.ts
+@@ -1,4 +1,5 @@
+ import Constants from "expo-constants";
++import { isN4Build } from "@t3tools/n4-build";
+ import { relayClerkTokenOptions } from "@t3tools/shared/relayAuth";
+ import { normalizeSecureRelayUrl } from "@t3tools/shared/relayUrl";
+ import * as Schema from "effect/Schema";
+@@ -57,6 +58,8 @@ function normalizeSecureUrl(value: unknown): string | null {
+ }
+ 
+ export function resolveCloudPublicConfig(extra: ExpoExtra = Constants.expoConfig?.extra) {
++  // N4 builds never reach Clerk, the relay, relay push, or T3's trace ingest.
++  if (isN4Build()) extra = undefined;
+   return {
+     clerk: {
+       publishableKey: trimNonEmpty(extra?.clerk?.publishableKey),

@@ -1,0 +1,18 @@
+diff --git a/apps/server/src/cloud/selfUpdate.ts b/apps/server/src/cloud/selfUpdate.ts
+index 1d1263b2ebf78a30bb9952b5cbab5462a0f202a1..e85f4163aca7d5f886f82620ee48fa45ddd05fe0 100644
+--- a/apps/server/src/cloud/selfUpdate.ts
++++ b/apps/server/src/cloud/selfUpdate.ts
+@@ -1,3 +1,4 @@
++import { isN4Build } from "@t3tools/n4-build";
+ import {
+   DESKTOP_UPDATE_IN_PROGRESS_MARKER_FILE,
+   ServerSelfUpdateError,
+@@ -49,6 +50,8 @@ export function resolveServerSelfUpdateCapability(input: {
+   readonly desktopManaged: boolean;
+   readonly launcherManaged: boolean;
+ }): ServerSelfUpdateCapability | null {
++  // N4 never updates itself from T3 Code's npm releases.
++  if (isN4Build()) return null;
+   if (input.desktopManaged) return "desktop-managed" as const;
+   return input.launcherManaged ? ("boot-service" as const) : null;
+ }

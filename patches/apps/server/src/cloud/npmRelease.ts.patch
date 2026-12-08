@@ -1,0 +1,17 @@
+diff --git a/apps/server/src/cloud/npmRelease.ts b/apps/server/src/cloud/npmRelease.ts
+index 230c050d3e9a92760649005f296f5a226423d483..037f7c22bd308c6af60729e7a7ef1337e37777cf 100644
+--- a/apps/server/src/cloud/npmRelease.ts
++++ b/apps/server/src/cloud/npmRelease.ts
+@@ -1,3 +1,4 @@
++import { isN4Build } from "@t3tools/n4-build";
+ import {
+   ServerNpmReleaseError,
+   ServerNpmReleaseInput,
+@@ -117,6 +118,7 @@ export const make = Effect.fn("NpmRelease.make")(function* () {
+   });
+   return NpmRelease.of({
+     get: Effect.fn("NpmRelease.get")(function* (input) {
++      if (isN4Build()) return null;
+       const { spec } = yield* decodeInput(input).pipe(
+         Effect.mapError(
+           () => new ServerNpmReleaseError({ reason: "Invalid release version or track." }),

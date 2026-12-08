@@ -1,0 +1,18 @@
+diff --git a/apps/desktop/src/app/DesktopStatePaths.ts b/apps/desktop/src/app/DesktopStatePaths.ts
+index 006dd97092d42b04b2d3481817e483179b156555..6fd414e9d68855872d96179041adfdd80336ba95 100644
+--- a/apps/desktop/src/app/DesktopStatePaths.ts
++++ b/apps/desktop/src/app/DesktopStatePaths.ts
+@@ -1,3 +1,4 @@
++import { isN4Build, N4_BRAND } from "@t3tools/n4-build";
+ import * as Option from "effect/Option";
+ 
+ export type JoinPath = (first: string, ...segments: string[]) => string;
+@@ -16,7 +17,7 @@ export function resolveDesktopBaseDir(input: {
+   readonly t3Home: Option.Option<string>;
+ }): string {
+   return Option.getOrElse(normalizeConfiguredBaseDir(input.t3Home), () =>
+-    input.joinPath(input.homeDirectory, ".t3"),
++    input.joinPath(input.homeDirectory, isN4Build() ? N4_BRAND.homeDirName : ".t3"),
+   );
+ }
+ 

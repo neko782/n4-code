@@ -1,0 +1,12 @@
+diff --git a/packages/shared/package.json b/packages/shared/package.json
+index 55d3b96064a7131378f2b24fcceef877144fc769..47fad74255af8b679f817caf47d979fa0f24927f 100644
+--- a/packages/shared/package.json
++++ b/packages/shared/package.json
+@@ -757,6 +757,7 @@
+     "@noble/curves": "catalog:",
+     "@noble/hashes": "catalog:",
+     "@t3tools/contracts": "workspace:*",
++    "@t3tools/n4-build": "workspace:*",
+     "effect": "catalog:",
+     "ffi-rs": "1.3.2",
+     "get-east-asian-width": "^1.6.0",
