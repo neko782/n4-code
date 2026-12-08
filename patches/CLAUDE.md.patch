@@ -1,0 +1,7 @@
+diff --git a/CLAUDE.md b/CLAUDE.md
+index 43c994c2d3617f947bcb5adf1933e21dabe46bb5..7a285ab7e2387e01629fac240050151e6fcdddf3 100644
+--- a/CLAUDE.md
++++ b/CLAUDE.md
+@@ -1 +1,2 @@
+ @AGENTS.md
++@N4.md
