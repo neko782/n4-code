@@ -53,6 +53,13 @@ Upstream commits change files under `.github/workflows`, and the default `GITHUB
 push those. Create a fine-grained personal access token for this fork only, with **Contents:
 read and write** and **Workflows: read and write**, and save it as the `N4_PUSH_TOKEN` secret.
 
+### n4-meet directory (optional)
+
+Servers reach devices off the LAN through a Cloudflare quick tunnel whose hostname changes on every
+restart. Deploy `infra/n4-meet` to your own free Cloudflare account and put its URL in `meetUrl` in
+`packages/n4-build/src/brand.ts` so paired devices can find the new hostname. Without it, devices
+find the server on the LAN or at an address you type. See [infra/n4-meet](../infra/n4-meet/README.md).
+
 ## Installing
 
 - **Desktop:** download `n4-desktop-*` from the run. The builds are unsigned: on macOS, right-click

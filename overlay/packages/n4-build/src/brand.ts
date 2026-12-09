@@ -10,4 +10,6 @@ export const N4_BRAND = {
   androidPackage: "io.github.neko782.n4code",
   urlScheme: "n4code",
   homeDirName: ".n4",
+  /** Your deployed infra/n4-meet Worker; empty turns directory lookups off. */
+  meetUrl: "",
 } as const;

@@ -86,6 +86,9 @@ function formatSnapshot(snapshot: N4DevicesSnapshot): string {
         ? "Remote access: gateway not running"
         : `Remote access: on (gateway port ${snapshot.gatewayPort})`,
   ];
+  if (!snapshot.remotePaused && snapshot.publicUrls.length > 0) {
+    lines.push(`Reachable at: ${snapshot.publicUrls.join(", ")}`);
+  }
   if (snapshot.devices.length === 0) lines.push("No paired devices.");
   for (const device of snapshot.devices) {
     const seen = device.online ? "online" : `last seen ${device.lastSeenAt ?? "never"}`;

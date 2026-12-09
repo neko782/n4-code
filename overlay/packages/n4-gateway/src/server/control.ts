@@ -7,6 +7,7 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Ref from "effect/Ref";
+import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
 
 import { randomBytes } from "@noble/hashes/utils.js";
@@ -36,11 +37,15 @@ import {
   N4Secrets,
   N4SecretsError,
 } from "./devices.ts";
+import { N4Meet } from "./meet.ts";
 
 const PAIRING_TTL = Duration.minutes(10);
 const MAX_PENDING_CODES = 8;
 const DIRECTORY_KEY_SECRET = "n4-directory";
 const DEVICE_PSK_LEN = 32;
+// No heartbeats: a record outlives a week of silence, and a running server rewrites it weekly.
+const DIRECTORY_TTL = Duration.days(30);
+const DIRECTORY_REFRESH = Duration.days(7);
 
 /** The upstream server's auth, as N4 pairing and revocation use it. The server hook adapts it. */
 export class N4UpstreamAuth extends Context.Service<
@@ -122,6 +127,8 @@ export class N4Control extends Context.Service<
       lookupId: string,
     ) => Effect.Effect<Option.Option<DiscoverySecret>>;
     readonly attachGateway: (gateway: Option.Option<RunningGateway>) => Effect.Effect<void>;
+    /** Where devices outside the LAN reach the gateway now, as the tunnel or config says. */
+    readonly setPublicUrls: (urls: ReadonlyArray<string>) => Effect.Effect<void>;
   }
 >()("@t3tools/n4-gateway/server/control/N4Control") {}
 
@@ -134,7 +141,26 @@ export const layerControl = Layer.effect(
     const upstream = yield* N4UpstreamAuth;
     const gateway = yield* Ref.make(Option.none<RunningGateway>());
     const pending = yield* Ref.make(new Map<string, PendingCode>());
+    const meet = yield* N4Meet;
+    const publicUrls = yield* Ref.make<ReadonlyArray<string>>([]);
+    const scope = yield* Effect.scope;
     const run = Effect.runPromiseWith(yield* Effect.context<never>());
+    const directorySubject: DiscoverySecret = { kind: "directory", secret: directoryKey };
+
+    // Paused or unreachable servers withdraw their record, so lookups stop pointing anywhere.
+    const announceDirectory = Effect.gen(function* () {
+      const urls = (yield* devices.remotePaused) ? [] : yield* Ref.get(publicUrls);
+      yield* meet.announce(directorySubject, urls, DIRECTORY_TTL);
+    });
+    if (meet.enabled) {
+      yield* Effect.gen(function* () {
+        if ((yield* Ref.get(publicUrls)).length > 0) yield* announceDirectory;
+      }).pipe(
+        Effect.delay(DIRECTORY_REFRESH),
+        Effect.repeat(Schedule.forever),
+        Effect.forkIn(scope),
+      );
+    }
 
     const snapshot = Effect.gen(function* () {
       const running = yield* Ref.get(gateway);
@@ -146,6 +172,7 @@ export const layerControl = Layer.effect(
       );
       return {
         remotePaused: yield* devices.remotePaused,
+        publicUrls: yield* Ref.get(publicUrls),
         gatewayPort: Option.match(running, { onNone: () => null, onSome: (live) => live.port }),
         devices: (yield* devices.list).map((device) => ({
           id: device.id,
@@ -190,6 +217,7 @@ export const layerControl = Layer.effect(
         yield* Ref.set(pending, new Map());
       }
       yield* Effect.logInfo(paused ? "N4 remote access paused" : "N4 remote access resumed");
+      yield* Effect.forkIn(announceDirectory, scope);
       return yield* snapshot;
     });
 
@@ -215,6 +243,10 @@ export const layerControl = Layer.effect(
         pending,
         new Map([...kept, [pairingLookupId(secret), { secret, expiresAt, scopes }]]),
       );
+      const urls = yield* Ref.get(publicUrls);
+      if (urls.length > 0) {
+        yield* Effect.forkIn(meet.announce({ kind: "pairing", secret }, urls, PAIRING_TTL), scope);
+      }
       return { code: encodePairingCode(secret), expiresAt: DateTime.formatIso(expiresAt) };
     });
 
@@ -311,6 +343,12 @@ export const layerControl = Layer.effect(
         running: Option.Option<RunningGateway>,
       ) {
         yield* Ref.set(gateway, running);
+      }),
+      setPublicUrls: Effect.fn("N4Control.setPublicUrls")(function* (urls: ReadonlyArray<string>) {
+        const previous = yield* Ref.getAndSet(publicUrls, urls);
+        if (previous.join("\n") === urls.join("\n")) return;
+        yield* Effect.logInfo("N4 gateway reachable at", { urls });
+        yield* Effect.forkIn(announceDirectory, scope);
       }),
     });
   }),

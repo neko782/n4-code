@@ -11,8 +11,11 @@ import {
   RemoteAddressError,
   type SavedRemote,
 } from "@t3tools/n4-gateway";
+import { meetLocator } from "@t3tools/n4-gateway/meet";
 import { pairRemote, startRemoteProxy } from "@t3tools/n4-gateway/node";
+import { N4_BRAND } from "@t3tools/n4-build";
 import { generateKeyPair, keyPairFromSecret } from "@t3tools/n4-noise";
+import * as Config from "effect/Config";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Base64 from "effect/encoding/Base64";
@@ -82,6 +85,10 @@ export class DesktopN4Remotes extends Context.Service<
 >()("@t3tools/desktop/n4/DesktopN4Remotes") {}
 
 const make = Effect.gen(function* () {
+  // After the LAN, devices ask the n4-meet directory where a server moved.
+  const lookup = meetLocator(
+    yield* Config.String("N4_MEET_URL").pipe(Config.withDefault(N4_BRAND.meetUrl)),
+  );
   const environment = yield* DesktopEnvironment.DesktopEnvironment;
   const fileSystem = yield* FileSystem.FileSystem;
   const safeStorage = yield* ElectronSafeStorage.ElectronSafeStorage;
@@ -137,6 +144,7 @@ const make = Effect.gen(function* () {
           remote,
           identitySecret: hexToBytes(document.identitySecret),
           onMoved: (gatewayUrl) => rememberAddress(remote.deviceId, gatewayUrl),
+          lookup,
         }),
       catch: (cause) => new DesktopN4RemotesError({ operation: "start-proxy", cause }),
     });
@@ -181,6 +189,7 @@ const make = Effect.gen(function* () {
             address: input.address,
             name: NodeOS.hostname(),
             staticKeyPair: keyPairFromSecret(hexToBytes(document.identitySecret)),
+            lookup,
           }),
         catch: (cause) => new DesktopN4PairingError({ reason: failureReason(cause), cause }),
       }).pipe(Effect.result);

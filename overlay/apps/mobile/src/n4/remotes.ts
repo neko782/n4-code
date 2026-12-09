@@ -14,7 +14,8 @@ import {
   remoteSessionOptions,
   type SavedRemote,
 } from "@t3tools/n4-gateway";
-import { isN4Build } from "@t3tools/n4-build";
+import { isN4Build, N4_BRAND } from "@t3tools/n4-build";
+import { meetLocator } from "@t3tools/n4-gateway/meet";
 import { generateKeyPair, keyPairFromSecret } from "@t3tools/n4-noise";
 import * as Crypto from "expo-crypto";
 import * as Device from "expo-device";
@@ -75,11 +76,8 @@ export async function n4IdentityFingerprint(): Promise<string | null> {
 
 const createSocket = (url: string) => new WebSocket(url) as unknown as CarrierSocket;
 
-/** Where else a server may be; n4-meet fills this in, and a typed address skips it. */
-let locate: LocateGateway = async () => [];
-export function setN4Locator(next: LocateGateway): void {
-  locate = next;
-}
+/** Where else a server may be: the build's n4-meet directory. A typed address skips it. */
+const locate: LocateGateway = meetLocator(N4_BRAND.meetUrl) ?? (async () => []);
 
 type TcpServer = ReturnType<typeof TcpSocket.createServer>;
 type TcpConnection = InstanceType<typeof TcpSocket.Socket>;
@@ -129,7 +127,7 @@ async function startProxy(remote: SavedRemote, secret: Uint8Array): Promise<numb
       remote,
       identitySecret: secret,
       createSocket,
-      locate: (subject) => locate(subject),
+      locate,
       random,
       onMoved: (gatewayUrl) => {
         void persistMove(remote.deviceId, gatewayUrl);
@@ -244,7 +242,7 @@ export async function pairN4Server(input: {
       name: Device.deviceName?.trim() || Device.modelName?.trim() || "Phone",
       staticKeyPair: keyPairFromSecret(secret),
       createSocket,
-      locate: (subject) => locate(subject),
+      locate,
       random,
     });
     const remotes = (await readRemotes()).filter(

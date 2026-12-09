@@ -97,7 +97,9 @@ function DevicesSection({
         ? gt`Paused. No device can connect; paired devices stay paired.`
         : snapshot.gatewayPort === null
           ? gt`The gateway is not running, so devices cannot reach this server.`
-          : gt`Paired devices connect through the encrypted gateway on port ${{ port: String(snapshot.gatewayPort) }}.`;
+          : snapshot.publicUrls.length > 0
+            ? gt`Paired devices connect through the encrypted gateway on port ${{ port: String(snapshot.gatewayPort) }}, or from anywhere at ${{ url: snapshot.publicUrls[0]! }}.`
+            : gt`Paired devices connect through the encrypted gateway on port ${{ port: String(snapshot.gatewayPort) }}.`;
 
   return (
     <SettingsSection

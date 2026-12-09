@@ -75,5 +75,12 @@
   "4a6143e08f1a907f": [
     ["host"],
     " jest sparowany i połączy się ponownie przy uruchomieniu aplikacji."
+  ],
+  "3a54b1773dfc7996": [
+    "Sparowane urządzenia łączą się przez szyfrowaną bramę na porcie ",
+    ["port"],
+    " lub z dowolnego miejsca przez ",
+    ["url"],
+    "."
   ]
 }

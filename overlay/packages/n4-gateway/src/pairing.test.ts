@@ -1,6 +1,8 @@
-// @effect-diagnostics globalFetch:off - Drives a real N4 server process over real sockets.
+// @effect-diagnostics globalFetch:off nodeBuiltinImport:off - Drives a real N4 server process over real sockets, beside a stand-in n4-meet directory.
 import { generateKeyPair, type KeyPair } from "@t3tools/n4-noise";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
+import * as NodeHttp from "node:http";
+
 import { WebSocket } from "ws";
 
 import {
@@ -11,6 +13,7 @@ import {
   type DiscoverySecret,
 } from "./discovery.ts";
 import type { CarrierSocket } from "./mux.ts";
+import { encodeMeetRecord, meetId, meetLocator, verifyMeetAnnounce } from "./meet.ts";
 import { discoverOnLan } from "./node/discovery.ts";
 import { pairRemote, startRemoteProxy } from "./node/remote.ts";
 import { gatewayUrlFromAddress } from "./remote.ts";
@@ -23,7 +26,7 @@ import {
   hexToBytes,
   keyFingerprint,
 } from "./pairing.ts";
-import { startRealServer, type RealServer } from "./realServer.testkit.ts";
+import { freePort, startRealServer, type RealServer } from "./realServer.testkit.ts";
 
 const createSocket = (url: string) => new WebSocket(url) as unknown as CarrierSocket;
 
@@ -65,9 +68,44 @@ describe("LAN discovery messages", () => {
   });
 });
 
+/** An in-memory n4-meet directory that checks writes like the Worker does. */
+async function startMeetStub() {
+  const records = new Map<string, Uint8Array>();
+  const waiters: Array<() => void> = [];
+  const server = NodeHttp.createServer((request, response) => {
+    const id = /^\/v1\/([0-9a-f]{32})$/.exec(request.url ?? "")?.[1] ?? "";
+    if (request.method === "GET") {
+      const record = records.get(id);
+      response.writeHead(record ? 200 : 404).end(record);
+      return;
+    }
+    const chunks: Buffer[] = [];
+    request.on("data", (chunk: Buffer) => chunks.push(chunk));
+    request.on("end", () => {
+      const announce = verifyMeetAnnounce(id, new Uint8Array(Buffer.concat(chunks)));
+      if (!announce) return void response.writeHead(403).end();
+      if (announce.ttlSeconds === 0) records.delete(id);
+      else records.set(id, encodeMeetRecord(announce.seq, announce.blob));
+      response.writeHead(204).end();
+      for (const wake of waiters.splice(0)) wake();
+    });
+  });
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const { port } = server.address() as { port: number };
+  return {
+    url: `http://127.0.0.1:${port}`,
+    /** Resolves once the record under `id` is present, or absent with `present` false. */
+    until: async (id: string, present = true) => {
+      while (records.has(id) !== present) await new Promise<void>((wake) => waiters.push(wake));
+    },
+    close: () => new Promise<void>((resolve) => server.close(() => resolve())),
+  };
+}
+
 describe("N4 pairing and device control (real server)", () => {
   const identity = generateKeyPair();
   let real: RealServer | undefined;
+  let meet: Awaited<ReturnType<typeof startMeetStub>> | undefined;
   let owner = "";
 
   const api = async (path: string, body?: unknown, token = owner, base?: string) => {
@@ -92,12 +130,20 @@ describe("N4 pairing and device control (real server)", () => {
     });
 
   beforeAll(async () => {
-    real = await startRealServer({ identity });
+    meet = await startMeetStub();
+    real = await startRealServer({
+      identity,
+      env: ({ gatewayPort }) => ({
+        N4_MEET_URL: meet!.url,
+        N4_PUBLIC_URL: `ws://127.0.0.1:${gatewayPort}`,
+      }),
+    });
     owner = real.issueToken();
   });
 
   afterAll(async () => {
     await real?.close();
+    await meet?.close();
   });
 
   it("pairs a device once, then lists, renames and revokes it", async () => {
@@ -106,6 +152,7 @@ describe("N4 pairing and device control (real server)", () => {
     expect(empty.body).toEqual({
       remotePaused: false,
       gatewayPort: real!.gatewayPort,
+      publicUrls: [`ws://127.0.0.1:${real!.gatewayPort}`],
       devices: [],
     });
 
@@ -176,6 +223,47 @@ describe("N4 pairing and device control (real server)", () => {
     } finally {
       await proxy.close();
     }
+  });
+
+  it("pairs and reconnects through the n4-meet directory when the LAN finds nothing", async () => {
+    const publicUrl = `ws://127.0.0.1:${real!.gatewayPort}`;
+    const lookup = meetLocator(meet!.url)!;
+    const silentLan = await freePort();
+    const { body: issued } = await api("/api/n4/pairing", {});
+    await meet!.until(meetId({ kind: "pairing", secret: decodePairingCode(issued.code)! }));
+
+    const device = generateKeyPair();
+    const { response: paired, gatewayUrl } = await pairRemote({
+      code: issued.code,
+      name: "Meet phone",
+      staticKeyPair: device,
+      discoveryPort: silentLan,
+      lookup,
+    });
+    expect(gatewayUrl).toBe(publicUrl);
+
+    const directoryId = meetId({ kind: "directory", secret: hexToBytes(paired.directoryKey) });
+    await meet!.until(directoryId);
+    const moved: string[] = [];
+    const proxy = await startRemoteProxy({
+      remote: { ...paired, gatewayUrl: "ws://127.0.0.1:1", port: 0 },
+      identitySecret: device.secretKey,
+      discoveryPort: silentLan,
+      lookup,
+      onMoved: (url) => moved.push(url),
+    });
+    try {
+      const session = await fetch(`${proxy.origin}/api/auth/session`);
+      expect(session.status).toBe(200);
+      expect(moved).toEqual([publicUrl]);
+    } finally {
+      await proxy.close();
+    }
+
+    await api("/api/n4/remote", { paused: true });
+    await meet!.until(directoryId, false);
+    await api("/api/n4/remote", { paused: false });
+    await meet!.until(directoryId);
   });
 
   it("refuses unknown codes and pairing while remote access is paused", async () => {

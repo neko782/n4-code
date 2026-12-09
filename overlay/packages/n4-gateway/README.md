@@ -49,6 +49,26 @@ while remote access is not paused. Everything the device learns comes from the s
    n4-meet directory key, and a one-time upstream pairing credential. The device redeems the
    credential through its first `IKhfs+psk2` session like any other paired client.
 
+## Off the LAN: tunnel and n4-meet
+
+The server makes the gateway public with a Cloudflare quick tunnel by default (`N4_TUNNEL=off`
+turns it off), or the user's named tunnel with `N4_TUNNEL_TOKEN` and `N4_TUNNEL_HOSTNAME`, plus any
+address in `N4_PUBLIC_URL` (comma-separated). cloudflared is upstream's pinned, checksum-verified
+release, installed on first use. The tunnel carries only Noise frames.
+
+Quick-tunnel hostnames change on every restart, so the server publishes its public URLs to the
+n4-meet directory (`N4_MEET_URL`, default `N4_BRAND.meetUrl`; empty turns it off). Each record
+sits under a self-certifying id, the BLAKE2b hash of an Ed448 key derived from the secret, so the
+directory can check writes without accounts. The URLs inside are sealed with a key derived from
+the same secret. The server writes the directory-key record when its URLs change, when remote
+access is paused (a withdrawal) or resumed, and weekly; and a pairing-code record while a code is
+pending. Devices look up only after the LAN finds nothing, and a saved server's proxy looks it up
+again when a connect fails, then retries at the new address.
+
+The directory sees which ids are written and read and from where, never the hostname. A paired
+device holds the directory key, so it could overwrite the record; the Noise handshake still
+authenticates the server, so the worst it can do is make lookups fail.
+
 Upstream sessions created this way keep the normal paired-client subject so they renew; their
 client label ends in `· N4 <fingerprint>`, which is how revoking the device finds and revokes them.
 
@@ -79,4 +99,4 @@ WebSocket traffic through a capturing relay, and rebuilds the device's handshake
 randomness to decrypt every captured message. It fails if any byte after the upgrade is not part
 of a Noise message, if a credential appears in the raw capture, or if the server listens beyond
 loopback anywhere but the gateway over TCP. `src/pairing.test.ts` pairs, discovers, revokes and
-pauses against a real server.
+pauses against a real server, and pairs and reconnects through a stand-in n4-meet directory.

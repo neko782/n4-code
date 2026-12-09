@@ -119,28 +119,23 @@ export interface RemoteSessionOptions {
 }
 
 /**
- * Session options for one saved server. After a failed connect, the next session first asks
- * where the server is now, so a changed address or tunnel hostname heals itself.
+ * Session options for one saved server. A failed connect asks where the server is now and
+ * retries there, so a changed address or tunnel hostname heals itself.
  */
 export function remoteSessionOptions(options: RemoteSessionOptions): ProxySessionOptions {
   let gatewayUrl = options.remote.gatewayUrl;
-  let stale = false;
   return {
-    url: async () => {
-      if (!stale) return gatewayUrl;
-      stale = false;
-      const found = await options
-        .locate({ kind: "directory", secret: hexToBytes(options.remote.directoryKey) })
-        .catch(() => []);
-      const moved = found.find((url) => url !== gatewayUrl) ?? found[0];
-      if (moved && moved !== gatewayUrl) {
-        gatewayUrl = moved;
-        options.onMoved?.(moved);
-      }
-      return gatewayUrl;
-    },
-    onConnectFailed: () => {
-      stale = true;
+    url: () => gatewayUrl,
+    relocate: async (failedUrl) => {
+      const found = await options.locate({
+        kind: "directory",
+        secret: hexToBytes(options.remote.directoryKey),
+      });
+      const moved = found.find((url) => url !== failedUrl);
+      if (moved === undefined) return undefined;
+      gatewayUrl = moved;
+      options.onMoved?.(moved);
+      return moved;
     },
     createSocket: options.createSocket,
     serverStaticKey: hexToBytes(options.remote.serverPublicKey),

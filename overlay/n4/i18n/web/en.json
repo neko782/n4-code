@@ -73,5 +73,12 @@
   "49d6f36671787886": "Add N4 servers from the desktop or mobile app.",
   "bcc4102e022f1749": "Create a code on the server in Settings → Sharing & access or with the t3 n4 pair command. Enter its address, such as a tunnel URL, only when it's on another network.",
   "119790d0aae9ef37": "Pair with a server's one-time code over an end-to-end encrypted channel.",
-  "4a6143e08f1a907f": [["host"], " is paired and will reconnect on app startup."]
+  "4a6143e08f1a907f": [["host"], " is paired and will reconnect on app startup."],
+  "3a54b1773dfc7996": [
+    "Paired devices connect through the encrypted gateway on port ",
+    ["port"],
+    ", or from anywhere at ",
+    ["url"],
+    "."
+  ]
 }

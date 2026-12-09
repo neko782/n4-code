@@ -47,8 +47,8 @@ export interface ProxySessionOptions {
   readonly psk: Uint8Array;
   readonly random?: RandomBytes | undefined;
   readonly onSessionClosed?: ((reason: string) => void) | undefined;
-  /** A session could not be opened, so the next one may want a fresh address. */
-  readonly onConnectFailed?: (() => void) | undefined;
+  /** After a failed connect: where the gateway is now, or undefined to give up. */
+  readonly relocate?: ((failedUrl: string) => Promise<string | undefined>) | undefined;
 }
 
 export interface ProxySessions {
@@ -67,9 +67,7 @@ export function createProxySessions(options: ProxySessionOptions): ProxySessions
 
   const current = (): Promise<MuxSession> => {
     if (session) return session;
-    const opened = Promise.resolve(
-      typeof options.url === "string" ? options.url : options.url(),
-    ).then((url) =>
+    const connect = (url: string) =>
       connectClient({
         socket: options.createSocket(url),
         serverStaticKey: options.serverStaticKey,
@@ -80,11 +78,18 @@ export function createProxySessions(options: ProxySessionOptions): ProxySessions
           if (session === opened) session = undefined;
           options.onSessionClosed?.(reason);
         },
+      });
+    const opened = Promise.resolve(
+      typeof options.url === "string" ? options.url : options.url(),
+    ).then((url) =>
+      connect(url).catch(async (error: unknown) => {
+        const moved = await options.relocate?.(url).catch(() => undefined);
+        if (moved === undefined || moved === url) throw error;
+        return connect(moved);
       }),
     );
     opened.catch(() => {
       if (session === opened) session = undefined;
-      options.onConnectFailed?.();
     });
     session = opened;
     return opened;

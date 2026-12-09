@@ -74,5 +74,12 @@
   "49d6f36671787886": "Füge N4-Server in der Desktop- oder Mobil-App hinzu.",
   "bcc4102e022f1749": "Erstelle auf dem Server einen Code unter Einstellungen → Teilen & Zugriff oder mit t3 n4 pair. Gib seine Adresse, etwa eine Tunnel-URL, nur ein, wenn er in einem anderen Netzwerk ist.",
   "119790d0aae9ef37": "Mit dem Einmalcode eines Servers über einen Ende-zu-Ende-verschlüsselten Kanal koppeln.",
-  "4a6143e08f1a907f": [["host"], " ist gekoppelt und verbindet sich beim App-Start wieder."]
+  "4a6143e08f1a907f": [["host"], " ist gekoppelt und verbindet sich beim App-Start wieder."],
+  "3a54b1773dfc7996": [
+    "Gekoppelte Geräte verbinden sich über das verschlüsselte Gateway auf Port ",
+    ["port"],
+    " oder von überall über ",
+    ["url"],
+    "."
+  ]
 }

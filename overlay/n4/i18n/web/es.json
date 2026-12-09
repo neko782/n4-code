@@ -75,5 +75,12 @@
   "49d6f36671787886": "Añade servidores N4 desde la app de escritorio o móvil.",
   "bcc4102e022f1749": "Crea un código en el servidor en Ajustes → Compartir y acceso o con t3 n4 pair. Introduce su dirección, como una URL de túnel, solo si está en otra red.",
   "119790d0aae9ef37": "Vincula con el código de un solo uso de un servidor mediante un canal cifrado de extremo a extremo.",
-  "4a6143e08f1a907f": [["host"], " está vinculado y se volverá a conectar al iniciar la app."]
+  "4a6143e08f1a907f": [["host"], " está vinculado y se volverá a conectar al iniciar la app."],
+  "3a54b1773dfc7996": [
+    "Los dispositivos vinculados se conectan a través de la pasarela cifrada en el puerto ",
+    ["port"],
+    ", o desde cualquier lugar en ",
+    ["url"],
+    "."
+  ]
 }

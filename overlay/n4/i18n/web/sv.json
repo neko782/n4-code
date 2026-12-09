@@ -75,5 +75,12 @@
   "49d6f36671787886": "Lägg till N4-servrar från skrivbords- eller mobilappen.",
   "bcc4102e022f1749": "Skapa en kod på servern under Inställningar → Delning och åtkomst eller med t3 n4 pair. Ange adressen, till exempel en tunnel-URL, bara när den är i ett annat nätverk.",
   "119790d0aae9ef37": "Parkoppla med en servers engångskod över en end-to-end-krypterad kanal.",
-  "4a6143e08f1a907f": [["host"], " är parkopplad och ansluter igen när appen startar."]
+  "4a6143e08f1a907f": [["host"], " är parkopplad och ansluter igen när appen startar."],
+  "3a54b1773dfc7996": [
+    "Parkopplade enheter ansluter via den krypterade gatewayen på port ",
+    ["port"],
+    " eller var som helst via ",
+    ["url"],
+    "."
+  ]
 }

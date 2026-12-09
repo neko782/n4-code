@@ -23,6 +23,8 @@ export const N4DevicesSnapshot = Schema.Struct({
   remotePaused: Schema.Boolean,
   /** Null while the gateway is not listening, so no device can reach this server. */
   gatewayPort: Schema.NullOr(Schema.Number),
+  /** Public gateway URLs, such as the tunnel's; empty when only the LAN can reach it. */
+  publicUrls: Schema.Array(Schema.String),
   devices: Schema.Array(N4DeviceSummary),
 });
 export type N4DevicesSnapshot = typeof N4DevicesSnapshot.Type;

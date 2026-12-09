@@ -19,3 +19,5 @@ export {
   N4UpstreamAuthError,
   type N4ControlError,
 } from "./control.ts";
+export { layerMeet, N4Meet } from "./meet.ts";
+export { N4Cloudflared, runTunnel } from "./tunnel.ts";

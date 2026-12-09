@@ -8,9 +8,12 @@ import { isN4Build } from "@t3tools/n4-build";
 import { parseN4SessionLabel } from "@t3tools/n4-gateway";
 import { N4HttpApi } from "@t3tools/n4-gateway/api";
 import * as N4Gateway from "@t3tools/n4-gateway/server";
+import * as HostProcess from "@t3tools/shared/HostProcess";
+import * as RelayClient from "@t3tools/shared/relayClient";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
 import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder";
 
 import * as EnvironmentAuth from "./auth/EnvironmentAuth.ts";
@@ -61,7 +64,35 @@ const layerUpstreamAuth = Layer.effect(
   }),
 );
 
+// The tunnel reuses upstream's pinned, checksum-verified cloudflared, installing it on first use.
+const layerCloudflared = Layer.effect(
+  N4Gateway.N4Cloudflared,
+  Effect.gen(function* () {
+    const relayClient = yield* RelayClient.RelayClient;
+    const env = yield* HostProcess.Environment;
+    return N4Gateway.N4Cloudflared.of({
+      executable: Effect.gen(function* () {
+        const resolved = yield* relayClient.resolve;
+        if (resolved.status === "available") {
+          return Option.some({ path: resolved.executablePath, env });
+        }
+        if (resolved.status !== "missing") return Option.none();
+        yield* Effect.logInfo("Installing cloudflared for the N4 tunnel");
+        return yield* relayClient.install.pipe(
+          Effect.map((installed) => Option.some({ path: installed.executablePath, env })),
+          Effect.catch((error) =>
+            Effect.logWarning("cloudflared install failed", { cause: error }).pipe(
+              Effect.as(Option.none()),
+            ),
+          ),
+        );
+      }),
+    });
+  }),
+);
+
 const layerControl = N4Gateway.layerControl.pipe(
+  Layer.provideMerge(N4Gateway.layerMeet),
   Layer.provideMerge(N4Gateway.layerDevices),
   Layer.provideMerge(
     Layer.effect(
@@ -79,6 +110,7 @@ const layerControl = N4Gateway.layerControl.pipe(
 export const layerGateway = isN4Build()
   ? Layer.effectDiscard(ServerActivation.forkParked(N4Gateway.runGateway)).pipe(
       Layer.provide(layerControl),
+      Layer.provide(layerCloudflared),
     )
   : Layer.empty;
 

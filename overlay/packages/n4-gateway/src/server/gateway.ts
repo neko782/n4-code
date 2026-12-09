@@ -13,6 +13,7 @@ import { startGateway } from "../node/gateway.ts";
 import { N4_GATEWAY_DEFAULT_PORT } from "../pairing.ts";
 import { N4Control } from "./control.ts";
 import { N4Devices, N4Secrets } from "./devices.ts";
+import { runTunnel } from "./tunnel.ts";
 
 const IDENTITY_SECRET = "n4-identity";
 
@@ -80,6 +81,10 @@ export const runGateway = Effect.gen(function* () {
   );
   yield* control.attachGateway(Option.some(gateway));
   yield* Effect.logInfo("N4 gateway listening", { host: config.host, port: gateway.port });
+  yield* runTunnel(gateway.port).pipe(
+    Effect.catchCause((cause) => Effect.logWarning("N4 tunnel stopped", { cause })),
+    Effect.forkScoped,
+  );
 
   // Discovery only helps devices find the gateway; without it they use n4-meet or an address.
   if (config.discoveryPort <= 0) return;

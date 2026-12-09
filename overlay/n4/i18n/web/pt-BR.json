@@ -71,5 +71,12 @@
   "49d6f36671787886": "Adicione servidores N4 pelo app para desktop ou celular.",
   "bcc4102e022f1749": "Crie um código no servidor em Configurações → Compartilhamento e acesso ou com t3 n4 pair. Informe o endereço dele, como uma URL de túnel, só quando estiver em outra rede.",
   "119790d0aae9ef37": "Pareie com o código de uso único de um servidor por um canal com criptografia de ponta a ponta.",
-  "4a6143e08f1a907f": [["host"], " está pareado e vai se reconectar quando o app iniciar."]
+  "4a6143e08f1a907f": [["host"], " está pareado e vai se reconectar quando o app iniciar."],
+  "3a54b1773dfc7996": [
+    "Dispositivos pareados se conectam pelo gateway criptografado na porta ",
+    ["port"],
+    ", ou de qualquer lugar em ",
+    ["url"],
+    "."
+  ]
 }

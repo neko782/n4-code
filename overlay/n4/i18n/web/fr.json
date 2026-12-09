@@ -75,5 +75,12 @@
   "49d6f36671787886": "Ajoutez des serveurs N4 depuis l’app de bureau ou mobile.",
   "bcc4102e022f1749": "Créez un code sur le serveur dans Réglages → Partage et accès ou avec t3 n4 pair. Saisissez son adresse, comme une URL de tunnel, seulement s’il est sur un autre réseau.",
   "119790d0aae9ef37": "Associez-vous avec le code à usage unique d’un serveur via un canal chiffré de bout en bout.",
-  "4a6143e08f1a907f": [["host"], " est associé et se reconnectera au démarrage de l’app."]
+  "4a6143e08f1a907f": [["host"], " est associé et se reconnectera au démarrage de l’app."],
+  "3a54b1773dfc7996": [
+    "Les appareils associés se connectent via la passerelle chiffrée sur le port ",
+    ["port"],
+    ", ou de n’importe où via ",
+    ["url"],
+    "."
+  ]
 }

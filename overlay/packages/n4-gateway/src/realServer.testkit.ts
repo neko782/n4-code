@@ -41,6 +41,7 @@ export interface RealServer {
 export async function startRealServer(options: {
   readonly identity: KeyPair;
   readonly devices?: ReadonlyArray<SeededDevice>;
+  readonly env?: (ports: { readonly gatewayPort: number }) => Record<string, string>;
 }): Promise<RealServer> {
   const home = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "n4-e2e-"));
   const serverPort = await freePort();
@@ -58,7 +59,10 @@ export async function startRealServer(options: {
     N4CODE_HOME: NodePath.join(home, ".n4"),
     N4_GATEWAY_PORT: String(gatewayPort),
     N4_DISCOVERY_PORT: String(discoveryPort),
+    N4_TUNNEL: "off",
+    N4_MEET_URL: "",
     NO_COLOR: "1",
+    ...options.env?.({ gatewayPort }),
   };
   const secrets = NodePath.join(home, ".n4", "userdata", "secrets");
   NodeFS.mkdirSync(secrets, { recursive: true, mode: 0o700 });
