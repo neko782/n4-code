@@ -23,7 +23,7 @@ const CLOUD_PLUGINS = new Set(["@clerk/expo"]);
 /**
  * N4 builds drop everything in the Expo config that reaches T3 services: EAS updates and
  * project, Observe, Clerk, Firebase, push entitlements, and app.t3.codes universal links. CI's
- * N4_VERSION and N4_BUILD_NUMBER (scripts/n4/release.ts) set the versions the in-app update
+ * N4_VERSION and N4_BUILD_NUMBER (n4-code tools/release.ts) set the versions the in-app update
  * check and SideStore compare, and Android may hand downloaded updates to the system installer.
  */
 export function withN4MobileConfig<C extends ExpoConfigLike>(config: C, env: Env = process.env): C {
@@ -68,10 +68,7 @@ export function withN4MobileConfig<C extends ExpoConfigLike>(config: C, env: Env
     android: {
       ...android,
       ...versions.android,
-      permissions: [
-        ...(android.permissions ?? []),
-        "android.permission.REQUEST_INSTALL_PACKAGES",
-      ],
+      permissions: [...(android.permissions ?? []), "android.permission.REQUEST_INSTALL_PACKAGES"],
     },
     plugins: [...plugins, "./plugins/n4WithoutIosPushEntitlements.cjs"],
     extra: {

@@ -40,13 +40,21 @@ const offered = async (channel: "latest" | "nightly", currentVersion: string) =>
   const request = async ({ path = "" }: { readonly path?: string | null }) => {
     requested.push(path ?? "");
     if (path === `${REPO}/releases.atom`) {
-      return atomFeed(["update-feed", `v${nightlyB}`, `v${stable2}`, `v${nightlyA}`, `v${stable1}`]);
+      return atomFeed([
+        "update-feed",
+        `v${nightlyB}`,
+        `v${stable2}`,
+        `v${nightlyA}`,
+        `v${stable1}`,
+      ]);
     }
     if (path === `${REPO}/releases/latest`) return JSON.stringify({ tag_name: `v${stable2}` });
     if (path === `${REPO}/releases/download/update-feed/nightly.json`) {
       return JSON.stringify({ tag_name: `v${nightlyB}`, name: nightlyB, body: "pointer notes" });
     }
-    const manifest = /\/releases\/download\/v([^/]+)\/(latest|nightly)-linux\.yml$/.exec(path ?? "");
+    const manifest = /\/releases\/download\/v([^/]+)\/(latest|nightly)-linux\.yml$/.exec(
+      path ?? "",
+    );
     if (manifest) {
       return `version: ${manifest[1]}\nfiles:\n  - url: N4-Code-${manifest[1]}-x86_64.AppImage\n    sha512: abc\n    size: 1\npath: N4-Code-${manifest[1]}-x86_64.AppImage\nsha512: abc\n`;
     }
@@ -107,9 +115,15 @@ describe("macOS manual update notice", () => {
       expect(url).toBe("https://api.github.com/repos/neko782/n4-code/releases?per_page=30");
       return releases;
     };
-    expect((await findManualUpdate(stable1, fetchJson))?.html_url).toBe("https://example.invalid/s2");
-    expect((await findManualUpdate(nightlyA, fetchJson))?.html_url).toBe("https://example.invalid/nb");
+    expect((await findManualUpdate(stable1, fetchJson))?.html_url).toBe(
+      "https://example.invalid/s2",
+    );
+    expect((await findManualUpdate(nightlyA, fetchJson))?.html_url).toBe(
+      "https://example.invalid/nb",
+    );
     expect(await findManualUpdate(stable2, fetchJson)).toBeUndefined();
-    expect(await findManualUpdate(stable1, async () => ({ message: "rate limited" }))).toBeUndefined();
+    expect(
+      await findManualUpdate(stable1, async () => ({ message: "rate limited" })),
+    ).toBeUndefined();
   });
 });

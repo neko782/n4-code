@@ -51,7 +51,10 @@ export function N4UpdatesSection() {
       setStatus({ kind: "idle" });
       presentN4Update(update, openUrl);
     } catch (error) {
-      setStatus({ kind: "failed", message: error instanceof Error ? error.message : String(error) });
+      setStatus({
+        kind: "failed",
+        message: error instanceof Error ? error.message : String(error),
+      });
     }
   };
 

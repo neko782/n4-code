@@ -1,8 +1,6 @@
-// N4's desktop updates. Windows and Linux use upstream's updater unchanged against the GitHub feed
-// the build bakes in (neko782/n4-code, see scripts/n4/release.ts and n4-code's workflows). macOS
-// builds are unsigned: Squirrel.Mac installs only an update whose code signature satisfies the
-// running app's designated requirement, and an ad hoc signature's requirement is its own cdhash,
-// so no other build can ever satisfy it. There, N4 turns the updater off and notifies instead.
+// Squirrel.Mac installs only updates satisfying the running app's designated requirement, and an
+// ad hoc signature's requirement is its own cdhash, so unsigned macOS builds can never update.
+// There N4 turns the updater off and notifies instead; Windows and Linux use upstream's updater.
 import { isN4Build } from "@t3tools/n4-build";
 import { n4ReleaseUrls, offeredUpdate, type GitHubRelease } from "@t3tools/n4-build/release";
 import * as Duration from "effect/Duration";
@@ -28,7 +26,9 @@ export async function findManualUpdate(
   fetchJson: (url: string) => Promise<unknown> = defaultFetchJson,
 ): Promise<GitHubRelease | undefined> {
   const releases = await fetchJson(n4ReleaseUrls().list);
-  return Array.isArray(releases) ? offeredUpdate(currentVersion, releases as GitHubRelease[]) : undefined;
+  return Array.isArray(releases)
+    ? offeredUpdate(currentVersion, releases as GitHubRelease[])
+    : undefined;
 }
 
 async function defaultFetchJson(url: string): Promise<unknown> {

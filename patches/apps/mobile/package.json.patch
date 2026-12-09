@@ -1,15 +1,15 @@
 diff --git a/apps/mobile/package.json b/apps/mobile/package.json
-index 5c3371002bce76de2cb118016a297d84761cc784..c89a6bf32771d4efd01482231011ad86946055fc 100644
+index 5c3371002bce76de2cb118016a297d84761cc784..865c234d925f62c25ab136d018552fa7ca237cad 100644
 --- a/apps/mobile/package.json
 +++ b/apps/mobile/package.json
-@@ -65,6 +65,7 @@
-     "@formatjs/intl-locale": "catalog:",
+@@ -66,6 +66,7 @@
      "@formatjs/intl-pluralrules": "catalog:",
      "@legendapp/list": "catalog:",
-+    "@noble/hashes": "catalog:",
      "@material/material-color-utilities": "0.3.0",
++    "@noble/hashes": "catalog:",
      "@pierre/diffs": "catalog:",
      "@pierre/highlights": "catalog:",
+     "@react-native-menu/menu": "^2.0.0",
 @@ -78,6 +79,10 @@
      "@t3tools/mobile-review-diff-native": "file:./modules/t3-review-diff",
      "@t3tools/mobile-source-text": "file:./modules/t3-source-text",

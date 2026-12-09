@@ -1,10 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 
 // Upstream's own channel logic and version order, which N4 versions must satisfy unchanged.
-import {
-  cliReleaseChannelOf,
-  desktopUpdateChannelOf,
-} from "../../shared/src/cliRelease.ts";
+import { cliReleaseChannelOf, desktopUpdateChannelOf } from "../../shared/src/cliRelease.ts";
 import { compareSemverVersions } from "../../shared/src/semver.ts";
 import {
   compareVersions,
@@ -55,7 +52,12 @@ describe("N4 versions", () => {
   });
 
   it("never reads a T3 release as N4", () => {
-    for (const t3 of ["0.1.15", "v0.1.15", "0.1.16-nightly.20261210.4580", "0.1.16-preview.20261210.12"]) {
+    for (const t3 of [
+      "0.1.15",
+      "v0.1.15",
+      "0.1.16-nightly.20261210.4580",
+      "0.1.16-preview.20261210.12",
+    ]) {
       expect(n4ChannelOf(t3)).toBeNull();
     }
     expect(N4_NIGHTLY_BUILD_BASE).toBeGreaterThan(1_000_000);
@@ -83,11 +85,11 @@ describe("N4 versions", () => {
   });
 
   it("numbers mobile builds so later builds install over earlier ones", () => {
-    const a = n4MobileBuildNumber(new Date("2026-12-10T04:17:00Z"));
-    const b = n4MobileBuildNumber(new Date("2026-12-10T04:18:00Z"));
+    const a = n4MobileBuildNumber(Date.parse("2026-12-10T04:17:00Z"));
+    const b = n4MobileBuildNumber(Date.parse("2026-12-10T04:18:00Z"));
     expect(b).toBe(a + 1);
     // Android's versionCode ceiling, about 4,000 years away.
-    expect(n4MobileBuildNumber(new Date("2100-01-01T00:00:00Z"))).toBeLessThan(2_100_000_000);
+    expect(n4MobileBuildNumber(Date.parse("2100-01-01T00:00:00Z"))).toBeLessThan(2_100_000_000);
   });
 });
 
@@ -122,7 +124,9 @@ describe("release selection", () => {
 
 describe("feeds", () => {
   it("parses sha256sum output", () => {
-    const sums = parseChecksums(`${"A".repeat(64)}  N4-Code-1.apk\n${"b".repeat(64)} *x y.ipa\n\njunk\n`);
+    const sums = parseChecksums(
+      `${"A".repeat(64)}  N4-Code-1.apk\n${"b".repeat(64)} *x y.ipa\n\njunk\n`,
+    );
     expect(sums.get("N4-Code-1.apk")).toBe("a".repeat(64));
     expect(sums.get("x y.ipa")).toBe("b".repeat(64));
     expect(sums.size).toBe(2);

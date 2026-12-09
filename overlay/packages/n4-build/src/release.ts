@@ -39,7 +39,8 @@ export function n4NightlyVersion(desktopVersion: string, date: string, runNumber
   const match = CORE.exec(desktopVersion.replace(/[-+].*$/, ""));
   if (!match) throw new Error(`not a version: ${desktopVersion}`);
   if (!/^\d{8}$/.test(date)) throw new Error(`not a YYYYMMDD date: ${date}`);
-  if (!Number.isInteger(runNumber) || runNumber < 1) throw new Error(`bad run number: ${runNumber}`);
+  if (!Number.isInteger(runNumber) || runNumber < 1)
+    throw new Error(`bad run number: ${runNumber}`);
   return `${match[1]}.${match[2]}.${Number(match[3]) + 1}-nightly.${date}.${N4_NIGHTLY_BUILD_BASE + runNumber}`;
 }
 
@@ -91,8 +92,8 @@ const MOBILE_BUILD_EPOCH = Date.UTC(2025, 0, 1);
  * Android versionCode and iOS CFBundleVersion: minutes since 2025-01-01 UTC at build time, so a
  * later build of either channel always installs over an earlier one.
  */
-export function n4MobileBuildNumber(at: Date): number {
-  return Math.floor((at.getTime() - MOBILE_BUILD_EPOCH) / 60_000);
+export function n4MobileBuildNumber(atMs: number): number {
+  return Math.floor((atMs - MOBILE_BUILD_EPOCH) / 60_000);
 }
 
 export interface GitHubReleaseAsset {

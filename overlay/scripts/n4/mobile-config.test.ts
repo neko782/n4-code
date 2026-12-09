@@ -36,7 +36,9 @@ describe("withN4MobileConfig", () => {
     expect(config.updates).toEqual({ enabled: false });
     expect(config.extra).toEqual({ appVariant: "production", n4Build: true });
     expect(config.plugins).toContainEqual(["expo-widgets", { enablePushNotifications: false }]);
-    expect(config.android?.permissions).toEqual(["android.permission.REQUEST_INSTALL_PACKAGES"]);
+    expect(config.android).toMatchObject({
+      permissions: ["android.permission.REQUEST_INSTALL_PACKAGES"],
+    });
   });
 
   it("stamps CI's N4 version and build number", () => {
