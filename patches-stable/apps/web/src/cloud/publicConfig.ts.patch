@@ -1,0 +1,17 @@
+diff --git a/apps/web/src/cloud/publicConfig.ts b/apps/web/src/cloud/publicConfig.ts
+index 60f5d1f89fc8e111b4e9c9871310a8f40a72b6ff..0bf49b809b6c66ce1dc1cdb0741457a4b7b0d20b 100644
+--- a/apps/web/src/cloud/publicConfig.ts
++++ b/apps/web/src/cloud/publicConfig.ts
+@@ -1,3 +1,4 @@
++import { isN4Build } from "@t3tools/n4-build";
+ import {
+   clerkFrontendApiHostnameFromPublishableKey,
+   relayClerkTokenOptions,
+@@ -71,6 +72,7 @@ export function setServerRelayTelemetry(allowed: boolean | null): void {
+ }
+ 
+ export function relayTelemetryEnabled(): boolean | null {
++  if (isN4Build()) return false;
+   if (typeof window === "undefined") return true;
+   if (window.desktopBridge) {
+     desktopRelayTelemetry ??= window.desktopBridge.getRelayTelemetryEnabled();
