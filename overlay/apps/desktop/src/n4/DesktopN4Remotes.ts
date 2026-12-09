@@ -26,6 +26,7 @@ import * as Semaphore from "effect/Semaphore";
 
 import * as DesktopEnvironment from "../app/DesktopEnvironment.ts";
 import * as ElectronSafeStorage from "../electron/ElectronSafeStorage.ts";
+import * as DesktopN4Updates from "./updates.ts";
 
 const SavedRemoteSchema = Schema.Struct({
   deviceId: Schema.String,
@@ -249,4 +250,8 @@ const make = Effect.gen(function* () {
   return DesktopN4Remotes.of({ startSaved, pair, forget, identityFingerprint });
 });
 
-export const layer = Layer.effect(DesktopN4Remotes, make);
+// The macOS update notice rides along so main.ts keeps a single N4 layer hook.
+export const layer = Layer.merge(
+  Layer.effect(DesktopN4Remotes, make),
+  DesktopN4Updates.layerManualUpdateNotice,
+);
