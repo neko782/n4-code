@@ -2,43 +2,75 @@
 
 > **N4 Code is an unofficial fork based on the T3 Code source code, not affiliated with T3 Tools, Inc.**
 
-N4 Code is [T3 Code](https://github.com/pingdotgg/t3code) with end-to-end encrypted remote access
-(a Noise gateway with ML-KEM hybrid forward secrecy), device pairing, data isolated in `~/.n4`,
-T3's services switched off, and its own name and icons. See [overlay/N4.md](overlay/N4.md) for the
-fork's rules and design.
+N4 Code is [T3 Code](https://github.com/pingdotgg/t3code), the GUI for coding agents (Codex,
+Claude Code, Cursor, OpenCode and more), rebuilt so you can reach your machine from your phone or
+another computer without trusting anyone in between.
 
-This repo holds only what N4 changes. Upstream is never copied here.
+- **End-to-end encrypted.** Every byte between your devices and your server travels inside a
+  Noise channel that only the two ends can read. The server itself listens only on your own machine.
+- **Post-quantum.** Sessions combine X448 with ML-KEM-1024, so recorded traffic stays private even
+  against a future quantum computer.
+- **Pair with a QR code.** Scan a one-time code once; after that the device is known by its key.
+  List, rename, pause or unpair devices at any time.
+- **Works anywhere.** Devices find the server on your network, or through a free Cloudflare tunnel
+  when you are away. The tunnel only ever sees encrypted bytes.
+- **No account.** No sign-in, no analytics, and nothing calls T3's services. Your data lives in
+  `~/.n4`, apart from any T3 Code install.
 
-## Layout
+## Install
 
-| Path                             | What it is                                                                     |
-| -------------------------------- | ------------------------------------------------------------------------------ |
-| `upstream.lock`                  | The pinned pingdotgg/t3code commit                                             |
-| `overlay/`                       | Every file N4 adds, at its real path in the tree                               |
-| `patches/`                       | One `<upstream path>.patch` per upstream file N4 changes                       |
-| `tools/`                         | `materialize`, `export` and `bump`, plain Node (24+) with no dependencies      |
-| `.github/workflows/nightly.yml`  | Bumps the pin and builds unsigned desktop, Android and iOS artifacts           |
+Downloads are on the [Releases page](https://github.com/neko782/n4-code/releases). Pick
+**Latest** for the stable channel.
 
-Not stored: `pnpm-lock.yaml` and the translation catalogs (`apps/*/src/i18n/translations/*.json`).
-Materialize regenerates them with `pnpm install` and `scripts/n4/i18n.ts`, and export skips them.
+| Platform | Download                       | Notes                                                                                          |
+| -------- | ------------------------------ | ---------------------------------------------------------------------------------------------- |
+| Windows  | `N4-Code-<version>-x64.exe`    | Unsigned: on the SmartScreen warning choose **More info → Run anyway**. Updates install itself. |
+| macOS    | `N4-Code-<version>-arm64.dmg`  | Unsigned: see below. N4 Code tells you when an update is out; download it from the release.     |
+| Linux    | `N4-Code-x86_64.AppImage`      | `chmod +x` it and run it. It updates itself in place.                                          |
+| Android  | `N4-Code-<version>.apk`        | Allow installs from your browser when asked. N4 Code downloads and verifies updates for you.    |
+| iOS      | SideStore or AltStore source   | See below.                                                                                     |
 
-## Commands
+**macOS.** The app is not notarized, so the first launch is blocked. Open it once with
+right-click → **Open**, or run `xattr -dr com.apple.quarantine "/Applications/N4 Code.app"`.
 
-```sh
-node tools/materialize.ts ../n4-work [--reference ../t3code] [--pin <rev>]
-node tools/export.ts ../n4-work [--pin <rev>]
-node tools/bump.ts [upstream/main] [--dir ../n4-code-bump] [--reference ../t3code]
+**iOS.** Install [SideStore](https://sidestore.io) or [AltStore](https://altstore.io), then add
+this source:
+
+```
+https://github.com/neko782/n4-code/releases/latest/download/sidestore-stable.json
 ```
 
-- **materialize** checks out upstream at the pin (a fresh blob-less clone, or with `--reference` a
-  worktree of a local t3code clone), copies `overlay/` in, applies `patches/` with
-  `git apply --3way`, regenerates the generated files, and commits `n4: overlay + patches` and
-  `n4: generated` on a detached HEAD. A conflict where N4 only added single-line imports merges by
-  itself; any other conflict is named per patch and left as markers in the tree.
-- **export** writes the tree's whole change against the pin back into `overlay/` and `patches/`,
-  deleting what no longer applies. Materialize then export gives no diff.
-- **bump** materializes at a newer upstream, typechecks the packages N4 touches, runs the N4 tests,
-  `vp run i18n:check` and a rebrand dry run, and only then rewrites `patches/` and `upstream.lock`.
+Your Apple ID signs the app, and the store refreshes and updates it. Home screen widgets, Live
+Activities and push notifications are not available in this build. N4 Code also shows a notice
+when a new version is out.
 
-Dev loop: materialize (or reuse a tree), edit and test there, export, commit here. Tests for the
-tools: `node --test tools/`. Building and CI setup: [overlay/n4/BUILDING.md](overlay/n4/BUILDING.md).
+## Pair a device
+
+1. On the computer running N4 Code, open **Settings → Sharing & access**, turn on remote access
+   and choose **Pair a device**. A QR code and an `n4pair:` code appear; they work once, for about
+   ten minutes.
+2. On your phone, open N4 Code, choose **Pair with a server** and scan the code (or paste it). On
+   another computer, open the code in its N4 Code.
+3. The device finds the server on your network or through its tunnel and connects. The server shows
+   a notice with the new device's key fingerprint; if it isn't yours, unpair it.
+
+## Stable and nightly
+
+- **Stable** follows T3 Code's stable releases, with N4's changes on top. Versions look like
+  `0.1.15-n4.1`. This is the right choice for most people.
+- **Nightly** follows T3 Code's latest code every day. Versions look like
+  `0.1.16-nightly.20261210.4000123` and are marked **Pre-release**. Expect rough edges. The iOS
+  source for nightly is
+  `https://github.com/neko782/n4-code/releases/download/update-feed/sidestore-nightly.json`.
+
+The desktop and Android apps update within the channel they were installed from. Switch channel
+by installing a build from the other one.
+
+## License and trademarks
+
+The source is MIT licensed, like T3 Code; see [LICENSE](https://github.com/pingdotgg/t3code/blob/main/LICENSE).
+T3 Code's name and logos belong to T3 Tools, Inc. and are not used here; see
+[TRADEMARK.md](https://github.com/pingdotgg/t3code/blob/main/TRADEMARK.md).
+
+Building, contributing and releasing: [docs/DEVELOPING.md](docs/DEVELOPING.md) and
+[docs/RELEASING.md](docs/RELEASING.md).

@@ -1,0 +1,125 @@
+# Releasing N4 Code
+
+N4 Code is an unofficial fork based on the T3 Code source code, not affiliated with T3 Tools, Inc.
+
+CI publishes GitHub Releases on `neko782/n4-code` for two channels. Nothing goes to app stores,
+EAS, npm or AUR, and nothing touches T3's release feeds. The versioning and URLs below live in one
+module, `overlay/packages/n4-build/src/release.ts`, which the workflows (through
+`overlay/scripts/n4/release.ts`), the desktop updater and the mobile update check all use.
+
+## Channels and versions
+
+| Channel | Follows                              | Version                                     | Release                     |
+| ------- | ------------------------------------ | ------------------------------------------- | --------------------------- |
+| stable  | upstream's latest stable release     | `X.Y.Z-n4.K`, e.g. `0.1.15-n4.2`            | marked **Latest**           |
+| nightly | upstream `main`, daily               | `X.Y.Z-nightly.YYYYMMDD.N`                  | **Pre-release**, not latest |
+
+- **Stable.** `X.Y.Z` is upstream's tag; `K` counts N4 releases on that tag, so a fix shipped on
+  the same upstream release sorts after the first (`-n4.1` < `-n4.2`) and before the next upstream
+  release. Upstream's `desktopUpdateChannelOf` reads it as stable.
+- **Nightly.** `X.Y.Z` is the desktop package's patch + 1 (upstream's own nightly rule) and `N` is
+  `4000000 + run number` of the nightly workflow. Upstream's channel logic reads it as nightly; T3's
+  run numbers are four digits, so an N4 nightly never shares a version with a T3 one.
+- **Mobile build number** (Android `versionCode`, iOS `CFBundleVersion`): minutes since 2025-01-01
+  UTC, so every build of either channel installs over the previous one.
+- Tags are `v<version>`. Never reuse or retag a published version.
+
+## Workflows
+
+All of them run only on `schedule` and `workflow_dispatch`, and every job has
+`if: ${{ !github.event.repository.private }}`, so a private repo spends no runner minutes. Keep it
+that way. They use the workflow's own `GITHUB_TOKEN`.
+
+- **N4 nightly** (`nightly.yml`, daily): bumps `upstream.lock` to upstream `main` with
+  `tools/bump.ts` and pushes it, or files "N4 nightly: …" and builds the last good pin. It also
+  checks the patches at the stable pin and keeps one issue open while they don't apply. Then it
+  builds desktop (Linux AppImage, Windows NSIS, macOS dmg), Android and iOS, and publishes a
+  prerelease.
+- **N4 stable** (`stable.yml`, daily): when upstream's latest release is newer than
+  `upstream-stable.lock`, runs `tools/bump.ts --channel stable`. On success it commits the lock and
+  starts **N4 stable release**; on failure it keeps one issue open and the previous stable stays
+  the latest release.
+- **N4 stable release** (`stable-release.yml`, dispatch only): builds the stable pin with
+  `patches-stable/` overrides and publishes `X.Y.Z-n4.K` as the latest release. Run it by hand to
+  ship an N4 fix on the same upstream release (it picks the next `K`).
+
+A failed build or publish files "N4 nightly/stable: build or release fails" and publishes nothing.
+Releases are created as drafts and published once every asset is up, so updaters never see half a
+release. Rerunning a failed run reuses the same version and replaces assets.
+
+## Release assets and URLs
+
+Each release carries the desktop installers with electron-updater metadata (`latest*.yml` or
+`nightly*.yml` plus blockmaps), `N4-Code-<version>.apk`, `N4-Code-<version>.ipa`, `n4-icon.png`,
+`sidestore-<channel>.json` and `SHA256SUMS` over all of them.
+
+| What                    | URL                                                                                       |
+| ----------------------- | ----------------------------------------------------------------------------------------- |
+| Stable SideStore source | `https://github.com/neko782/n4-code/releases/latest/download/sidestore-stable.json`       |
+| Nightly SideStore source| `https://github.com/neko782/n4-code/releases/download/update-feed/sidestore-nightly.json` |
+| Releases API (mobile)   | `https://api.github.com/repos/neko782/n4-code/releases?per_page=30`                       |
+
+`releases/latest` never points at a prerelease, so the nightly source and the desktop nightly
+pointer live on a fixed prerelease tagged `update-feed`, refreshed by every nightly. Don't delete
+it. Nightlies are pruned to the newest 10; stable releases are kept.
+
+## What updates how
+
+- **Windows (NSIS) and Linux (AppImage):** electron-updater installs updates from this repo's
+  releases, staying in the channel the build came from (`app-update.yml` is baked with
+  `neko782/n4-code`). Stable reads `releases/latest`; nightly reads the `update-feed` pointer.
+- **macOS:** Squirrel.Mac only installs an update whose code signature satisfies the running app's
+  designated requirement, and an ad hoc signature's requirement is its own hash, so unsigned
+  builds can't update themselves. N4 turns the updater off on macOS and shows a notification that
+  opens the release page. Signing with a Developer ID would make the normal updater work.
+- **Android:** the app checks the releases API at launch (Settings → Updates can turn it off, or
+  check by hand), downloads the APK, checks it against `SHA256SUMS`, and opens the system
+  installer. It installs over the old app only because every build is signed with the same key.
+- **iOS:** SideStore/AltStore update from the source. The app also shows a one-time notice per
+  version with the release link.
+- **Server CLI:** the N4 build produces no CLI archive, so none is attached; npm self-update stays
+  off.
+
+## One-time setup when the repo goes public
+
+1. Make the repository public. Every job then runs; there is no other switch in the workflows.
+2. Open **Actions**, enable workflows if GitHub asks.
+3. Add the Android keystore secrets (below). Without them the Android job fails, and so does the
+   release.
+4. Run **N4 nightly**, then **N4 stable**, with **Run workflow**. N4 stable publishes the first
+   stable release only when upstream has a release newer than the lock; to publish the current
+   pin, run **N4 stable release** directly.
+5. Check the first releases: the SideStore source URLs load, `SHA256SUMS` matches, and a desktop
+   build from the previous release offers the update.
+
+### Android signing keystore
+
+Android only installs an update over an existing app when both are signed with the same key, so
+every build is signed with one long-lived keystore kept in repository secrets. Generate it once,
+offline, and back it up; losing it means every user has to uninstall before updating.
+
+```sh
+keytool -genkeypair -v -storetype PKCS12 \
+  -keystore n4-release.jks -alias n4 \
+  -keyalg RSA -keysize 4096 -validity 10000 \
+  -dname "CN=N4 Code"
+base64 -w0 n4-release.jks > n4-release.jks.b64   # macOS: base64 -i n4-release.jks
+```
+
+Add these repository secrets (**Settings → Secrets and variables → Actions**):
+
+| Secret                         | Value                                    |
+| ------------------------------ | ---------------------------------------- |
+| `N4_ANDROID_KEYSTORE_BASE64`   | contents of `n4-release.jks.b64`         |
+| `N4_ANDROID_KEYSTORE_PASSWORD` | the keystore password you chose          |
+| `N4_ANDROID_KEY_ALIAS`         | `n4`                                     |
+| `N4_ANDROID_KEY_PASSWORD`      | the key password (PKCS12: same as above) |
+
+Delete `n4-release.jks.b64` afterwards and keep `n4-release.jks` somewhere safe.
+
+## When a stable bump fails
+
+The issue names the failing patch or check. Usually upstream changed a file between its last
+stable release and `main`, and the shared patch was refreshed for `main`. Either make the patch
+apply at both pins, or add a stable-only override as described in
+[DEVELOPING.md](DEVELOPING.md#a-patch-that-differs-between-channels), commit, and rerun N4 stable.
