@@ -1,3 +1,4 @@
 # CI materializes upstream here.
 /t3code/
+/t3code-stable/
 node_modules/

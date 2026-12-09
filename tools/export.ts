@@ -1,25 +1,77 @@
 #!/usr/bin/env node
 // node tools/export.ts <worktree> [--pin <rev>]
+// node tools/export.ts <worktree> --stable-override <path>
 //
 // Writes the worktree's whole change against the pin back into overlay/ and patches/: new paths go
 // to the overlay, changed upstream paths become one patch each, generated files are skipped, and
 // overlay files or patches that no longer exist are deleted. --pin also rewrites upstream.lock.
+//
+// --stable-override writes only patches-stable/<path>.patch: the change to <path> in a tree
+// materialized at the stable pin (upstream-stable.lock), for a file the shared patch cannot serve
+// there. An empty change deletes the override.
+import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
 
-import { exportTree, flag, git, N4_ROOT, option, PIN_REF, readLock, tryGit, writeLock } from "./lib.ts";
+import {
+  diffPath,
+  exportTree,
+  flag,
+  git,
+  hasLock,
+  N4_ROOT,
+  option,
+  PIN_REF,
+  readLock,
+  STABLE_PATCHES_DIR,
+  tryGit,
+  writeLock,
+} from "./lib.ts";
 
 const args = process.argv.slice(2);
 const pinArg = option(args, "--pin");
+const overridePath = option(args, "--stable-override");
 const quiet = flag(args, "--quiet");
 const [worktree, ...rest] = args;
-if (worktree === undefined || rest.length > 0) {
-  console.error("usage: node tools/export.ts <worktree> [--pin <rev>]");
+if (worktree === undefined || rest.length > 0 || (pinArg !== undefined && overridePath !== undefined)) {
+  console.error("usage: node tools/export.ts <worktree> [--pin <rev> | --stable-override <path>]");
   process.exit(2);
 }
 const dir = NodePath.resolve(worktree);
+const recorded = tryGit(dir, ["rev-parse", "--verify", "--quiet", PIN_REF]).stdout.trim();
+
+if (overridePath !== undefined) {
+  const stable = git(dir, ["rev-parse", "--verify", `${readLock(N4_ROOT, "stable")}^{commit}`]);
+  if (recorded !== "" && recorded !== stable) {
+    console.error(`export: ${dir} was materialized at ${recorded.slice(0, 10)}, not the stable pin ${stable.slice(0, 10)}.`);
+    process.exit(1);
+  }
+  const target = NodePath.join(N4_ROOT, STABLE_PATCHES_DIR, `${overridePath}.patch`);
+  const patch = diffPath(dir, stable, overridePath);
+  if (patch.length === 0) {
+    NodeFS.rmSync(target, { force: true });
+    console.log(`export: no change to ${overridePath} at the stable pin; removed ${STABLE_PATCHES_DIR}/${overridePath}.patch`);
+  } else {
+    NodeFS.mkdirSync(NodePath.dirname(target), { recursive: true });
+    NodeFS.writeFileSync(target, patch);
+    console.log(`export: wrote ${STABLE_PATCHES_DIR}/${overridePath}.patch`);
+  }
+  process.exit(0);
+}
+
 const lock = readLock(N4_ROOT);
 const pin = git(dir, ["rev-parse", "--verify", `${pinArg ?? lock}^{commit}`]);
-const recorded = tryGit(dir, ["rev-parse", "--verify", "--quiet", PIN_REF]).stdout.trim();
+if (
+  pinArg === undefined &&
+  recorded !== "" &&
+  recorded !== pin &&
+  hasLock(N4_ROOT, "stable") &&
+  recorded === readLock(N4_ROOT, "stable")
+) {
+  console.error(
+    `export: ${dir} is at the stable pin. Patches are kept against the nightly pin (upstream.lock): make the change in a tree materialized there, or use --stable-override <path> for a file the shared patch cannot serve at the stable pin (docs/RELEASING.md).`,
+  );
+  process.exit(1);
+}
 if (pinArg === undefined && recorded !== "" && recorded !== pin) {
   console.error(
     `export: ${dir} was materialized at ${recorded.slice(0, 10)} but upstream.lock is ${pin.slice(0, 10)}. Pass --pin ${recorded.slice(0, 10)} to move the pin, or re-materialize.`,

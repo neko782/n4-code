@@ -56,12 +56,57 @@ export function tryGit(cwd: string, args: ReadonlyArray<string>, options: GitOpt
   return { ok: result.status === 0, stdout: result.stdout ?? "", stderr: result.stderr ?? "" };
 }
 
-export function readLock(n4Root: string): string {
-  return NodeFS.readFileSync(NodePath.join(n4Root, "upstream.lock"), "utf8").trim();
+/**
+ * Two pins share one overlay and patch set: `upstream.lock` (nightly, upstream main) holds a
+ * commit, and `upstream-stable.lock` holds upstream's latest stable release as `<commit> <tag>`.
+ * Patches are exported against the nightly pin and must also apply at the stable one.
+ */
+export type Channel = "nightly" | "stable";
+export const LOCK_FILES: Readonly<Record<Channel, string>> = {
+  nightly: "upstream.lock",
+  stable: "upstream-stable.lock",
+};
+
+export interface LockEntry {
+  readonly pin: string;
+  readonly tag?: string;
 }
 
-export function writeLock(n4Root: string, pin: string): void {
-  NodeFS.writeFileSync(NodePath.join(n4Root, "upstream.lock"), `${pin}\n`);
+export function parseChannel(value: string | undefined): Channel {
+  if (value === undefined || value === "nightly") return "nightly";
+  if (value === "stable") return "stable";
+  throw new Error(`--channel must be stable or nightly, not ${value}`);
+}
+
+export function hasLock(n4Root: string, channel: Channel): boolean {
+  return NodeFS.existsSync(NodePath.join(n4Root, LOCK_FILES[channel]));
+}
+
+/**
+ * `patches-stable/<path>.patch` replaces `patches/<path>.patch` when materializing the stable pin,
+ * for the rare upstream file that differs too much between the two pins for one patch to serve
+ * both. Export never writes it; `export.ts --stable-override <path>` does.
+ */
+export const STABLE_PATCHES_DIR = "patches-stable";
+
+export function readLockEntry(n4Root: string, channel: Channel = "nightly"): LockEntry {
+  const [pin = "", tag] = NodeFS.readFileSync(NodePath.join(n4Root, LOCK_FILES[channel]), "utf8").trim().split(/\s+/);
+  return tag === undefined ? { pin } : { pin, tag };
+}
+
+export function readLock(n4Root: string, channel: Channel = "nightly"): string {
+  return readLockEntry(n4Root, channel).pin;
+}
+
+export function writeLock(n4Root: string, pin: string, channel: Channel = "nightly", tag?: string): void {
+  NodeFS.writeFileSync(NodePath.join(n4Root, LOCK_FILES[channel]), `${tag === undefined ? pin : `${pin} ${tag}`}\n`);
+}
+
+/** Upstream's newest stable release tag (`vX.Y.Z`, no prerelease part) among `git ls-remote` refs. */
+export function newestStableTag(lsRemote: string): string | undefined {
+  const tags = [...lsRemote.matchAll(/refs\/tags\/(v(\d+)\.(\d+)\.(\d+))$/gm)];
+  tags.sort((a, b) => Number(a[2]) - Number(b[2]) || Number(a[3]) - Number(b[3]) || Number(a[4]) - Number(b[4]));
+  return tags.at(-1)?.[1];
 }
 
 /** Every file under `dir`, as sorted `/`-separated paths relative to it. */
@@ -167,6 +212,19 @@ const DIFF_ARGS = [
  * files) into `<out>/overlay` (paths new since the pin) and `<out>/patches` (one patch per changed
  * upstream path), dropping generated files and anything those dirs held before.
  */
+/** The tree's whole change to `path` against `pin` (committed, staged and unstaged), as export writes patches. */
+export function diffPath(worktree: string, pin: string, path: string): Buffer {
+  const index = git(worktree, ["rev-parse", "--path-format=absolute", "--git-path", "n4-export.index"]);
+  const env = { GIT_INDEX_FILE: index };
+  try {
+    git(worktree, ["read-tree", "HEAD"], { env });
+    git(worktree, ["add", "-A", "--", `:(literal)${path}`], { env });
+    return gitBuffer(worktree, [...DIFF_ARGS, pin, "--", `:(literal)${path}`], { env });
+  } finally {
+    NodeFS.rmSync(index, { force: true });
+  }
+}
+
 export function exportTree(worktree: string, pin: string, out: string): ExportResult {
   if (!tryGit(worktree, ["merge-base", "--is-ancestor", pin, "HEAD"]).ok) {
     throw new Error(
@@ -234,8 +292,10 @@ function syncDir(dir: string, files: ReadonlyMap<string, { mode: string; data: B
 
 export interface MaterializeOptions {
   readonly dir: string;
-  /** A commit (or a ref in the checkout, fetched from upstream when missing). Default: upstream.lock. */
+  /** A commit (or a ref in the checkout, fetched from upstream when missing). Default: the channel's lock. */
   readonly pin?: string;
+  /** Which lock gives the default pin. Default nightly (upstream.lock). */
+  readonly channel?: Channel;
   readonly n4Root?: string;
   readonly reference?: string;
   readonly upstreamUrl?: string;
@@ -251,12 +311,18 @@ export interface PatchFailure {
   readonly reason: string;
 }
 
+/** Where a patch lives in n4-code: `patches/<patch>`, or its stable override. */
+export const patchSource = (patch: string, overridden: ReadonlyArray<string> = []) =>
+  `${overridden.includes(patch) ? STABLE_PATCHES_DIR : "patches"}/${patch}`;
+
 export interface MaterializeResult {
   readonly pin: string;
   readonly head: string;
   readonly failures: ReadonlyArray<PatchFailure>;
   readonly merged: ReadonlyArray<string>;
   readonly importMerged: ReadonlyArray<string>;
+  /** Patches replaced by their patches-stable/ copy (stable channel only). */
+  readonly overridden: ReadonlyArray<string>;
   readonly warnings: ReadonlyArray<string>;
 }
 
@@ -280,6 +346,10 @@ export function resolvePin(dir: string, rev: string): string {
     const fetch = /^[0-9a-f]{7,40}$/.test(rev) ? ["fetch", "-q", "upstream", rev] : ["fetch", "-q", "upstream", branch];
     tryGit(dir, fetch);
     found = verify();
+    if (!found.ok && /^v\d/.test(rev)) {
+      tryGit(dir, ["fetch", "-q", "--no-tags", "upstream", "tag", rev]);
+      found = verify();
+    }
     if (!found.ok && /^[0-9a-f]{7,40}$/.test(rev)) {
       tryGit(dir, ["fetch", "-q", "upstream"]);
       found = verify();
@@ -346,7 +416,7 @@ export function materialize(options: MaterializeOptions): MaterializeResult {
   const dir = NodePath.resolve(options.dir);
   const fresh = prepareCheckout({ ...options, dir }, log);
   if (options.upstreamUrl) git(dir, ["remote", "set-url", "upstream", options.upstreamUrl]);
-  const pin = resolvePin(dir, options.pin ?? readLock(n4Root));
+  const pin = resolvePin(dir, options.pin ?? readLock(n4Root, options.channel));
   if (!fresh && !options.force) checkUnexported(dir, pin);
   log(`materialize: ${dir} at ${pin.slice(0, 10)} ${git(dir, ["log", "-1", "--format=%s", pin])}`);
 
@@ -375,10 +445,15 @@ export function materialize(options: MaterializeOptions): MaterializeResult {
   const failures: PatchFailure[] = [];
   const merged: string[] = [];
   const importMerged: string[] = [];
+  const overridden: string[] = [];
   const patchDir = NodePath.join(n4Root, "patches");
+  const stableDir = NodePath.join(n4Root, STABLE_PATCHES_DIR);
   for (const patch of listFiles(patchDir).filter((path) => path.endsWith(".patch"))) {
     const path = patch.slice(0, -".patch".length);
-    const applied = tryGit(dir, ["apply", "--3way", "--whitespace=nowarn", NodePath.join(patchDir, patch)]);
+    const override = options.channel === "stable" && NodeFS.existsSync(NodePath.join(stableDir, patch));
+    if (override) overridden.push(patch);
+    const source = NodePath.join(override ? stableDir : patchDir, patch);
+    const applied = tryGit(dir, ["apply", "--3way", "--whitespace=nowarn", source]);
     const output = `${applied.stdout}${applied.stderr}`.trim();
     if (applied.ok) {
       if (/three-way|3-way/i.test(output)) merged.push(path);
@@ -415,7 +490,7 @@ export function materialize(options: MaterializeOptions): MaterializeResult {
   const head = (): string => git(dir, ["rev-parse", "HEAD"]);
   if (failures.length > 0) {
     git(dir, ["update-ref", PIN_REF, pin]);
-    return { pin, head: head(), failures, merged, importMerged, warnings };
+    return { pin, head: head(), failures, merged, importMerged, overridden, warnings };
   }
 
   const env = commitEnv(git(dir, ["log", "-1", "--format=%cI", pin]));
@@ -441,7 +516,7 @@ export function materialize(options: MaterializeOptions): MaterializeResult {
     }
   }
   git(dir, ["update-ref", PIN_REF, pin]);
-  return { pin, head: head(), failures, merged, importMerged, warnings };
+  return { pin, head: head(), failures, merged, importMerged, overridden, warnings };
 }
 
 function run(cwd: string, command: string, args: ReadonlyArray<string>, log: (line: string) => void): void {
@@ -465,7 +540,10 @@ export function printMaterialize(result: MaterializeResult): void {
   for (const warning of result.warnings) console.warn(`materialize: warning: ${warning}`);
   for (const path of result.merged) console.log(`materialize: 3-way merged ${path}`);
   for (const path of result.importMerged) console.log(`materialize: merged N4's imports into upstream's ${path}`);
-  for (const { patch, reason } of result.failures) console.error(`materialize: FAILED patches/${patch}: ${reason}`);
+  for (const patch of result.overridden) console.log(`materialize: stable pin uses ${STABLE_PATCHES_DIR}/${patch}`);
+  for (const { patch, reason } of result.failures) {
+    console.error(`materialize: FAILED ${patchSource(patch, result.overridden)}: ${reason}`);
+  }
 }
 
 // ---------------------------------------------------------------------------------------------

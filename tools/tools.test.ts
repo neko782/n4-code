@@ -5,7 +5,18 @@ import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 import { after, test } from "node:test";
 
-import { exportTree, git, listFiles, materialize, mergeAddedImports, writeLock } from "./lib.ts";
+import {
+  diffPath,
+  exportTree,
+  git,
+  listFiles,
+  materialize,
+  mergeAddedImports,
+  newestStableTag,
+  readLock,
+  readLockEntry,
+  writeLock,
+} from "./lib.ts";
 
 const scratch = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "n4-tools-test-"));
 after(() => NodeFS.rmSync(scratch, { recursive: true, force: true }));
@@ -144,4 +155,54 @@ test("mergeAddedImports keeps upstream's side and puts N4's imports back on top"
   const mine = 'import { n4 } from "n4";\nimport { a } from "a";\nconst v = 1;\n';
   assert.equal(mergeAddedImports(base, up, mine), 'import { n4 } from "n4";\nimport { a, b } from "a";\nconst v = 1;\n');
   assert.equal(mergeAddedImports(base, 'import { a } from "a";\nconst v = 2;\n', 'import { a } from "a";\nconst v = 3;\n'), null);
+});
+
+test("the stable lock holds a commit and its tag; materialize --channel stable uses it", () => {
+  const stableRoot = NodePath.join(scratch, "n4-stable");
+  NodeFS.mkdirSync(stableRoot);
+  writeLock(stableRoot, pin);
+  writeLock(stableRoot, pin, "stable", "v0.1.15");
+  assert.equal(NodeFS.readFileSync(NodePath.join(stableRoot, "upstream-stable.lock"), "utf8"), `${pin} v0.1.15\n`);
+  assert.deepEqual(readLockEntry(stableRoot, "stable"), { pin, tag: "v0.1.15" });
+  assert.deepEqual(readLockEntry(stableRoot), { pin });
+  assert.equal(readLock(stableRoot, "stable"), pin);
+  const dir = NodePath.join(scratch, "stable-tree");
+  const result = materialize({ dir, n4Root: stableRoot, channel: "stable", upstreamUrl: upstream, generate: false, log: quiet });
+  assert.equal(result.pin, pin);
+});
+
+test("newestStableTag picks the highest vX.Y.Z and skips prereleases", () => {
+  const refs = [
+    "a\trefs/tags/v0.1.9",
+    "b\trefs/tags/v0.1.15",
+    "c\trefs/tags/v0.1.16-nightly.20261210.5900",
+    "d\trefs/tags/v0.1.10",
+    "e\trefs/tags/v0.1.15^{}",
+    "f\trefs/tags/desktop-v9.0.0",
+  ].join("\n");
+  assert.equal(newestStableTag(refs), "v0.1.15");
+  assert.equal(newestStableTag(""), undefined);
+});
+
+test("a stable override replaces a patch the stable pin cannot take, only on the stable channel", () => {
+  write(upstream, { "src/app.ts": APP.replace("  return 1;", "  return 4;") });
+  const stablePin = commit(upstream, "an older upstream release");
+  const root = NodePath.join(scratch, "n4-override");
+  NodeFS.cpSync(n4, root, { recursive: true });
+  writeLock(root, stablePin, "stable", "v9.9.9");
+  const dir = NodePath.join(scratch, "override-tree");
+  const failed = materialize({ dir, n4Root: root, channel: "stable", upstreamUrl: upstream, generate: false, log: quiet });
+  assert.deepEqual(failed.failures.map((f) => f.patch), ["src/app.ts.patch"]);
+  // Resolve by hand at the stable pin, then record it as the override.
+  write(dir, { "src/app.ts": APP.replace("  return 1;", "  return 4;").replace('import { x }', 'import { n4 } from "./n4/hook.ts";\nimport { x }') });
+  const override = NodePath.join(root, "patches-stable/src/app.ts.patch");
+  NodeFS.mkdirSync(NodePath.dirname(override), { recursive: true });
+  NodeFS.writeFileSync(override, diffPath(dir, stablePin, "src/app.ts"));
+  const ok = materialize({ dir, n4Root: root, channel: "stable", upstreamUrl: upstream, generate: false, force: true, log: quiet });
+  assert.deepEqual(ok.failures, []);
+  assert.deepEqual(ok.overridden, ["src/app.ts.patch"]);
+  assert.match(NodeFS.readFileSync(NodePath.join(dir, "src/app.ts"), "utf8"), /^import \{ n4 \}.*\n[\s\S]*return 4;/);
+  // The nightly channel never reads the override.
+  const nightly = materialize({ dir, n4Root: root, upstreamUrl: upstream, generate: false, force: true, log: quiet });
+  assert.deepEqual(nightly.overridden, []);
 });

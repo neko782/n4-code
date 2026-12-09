@@ -1,10 +1,16 @@
 #!/usr/bin/env node
-// node tools/bump.ts [upstream-ref] [--dir <checkout>] [--reference <t3code clone>] [--no-checks]
+// node tools/bump.ts [upstream-ref] [--channel nightly|stable] [--dir <checkout>] [--reference <t3code clone>]
+//                    [--no-checks] [--report <file>] [--stable-report <file>]
 //
-// Moves the pin to upstream-ref (default upstream/main): materializes there, then typechecks the
-// packages N4 touches, runs the N4 tests, `vp run i18n:check` and a rebrand dry run. Only when all
-// of that passes does it rewrite patches/ and upstream.lock. On failure it names each failing patch
-// or check and leaves the pin alone.
+// Moves a pin: nightly (upstream.lock) to upstream-ref (default upstream/main), stable
+// (upstream-stable.lock) to a release tag (default: upstream's newest vX.Y.Z tag). Materializes
+// there, then typechecks the packages N4 touches, runs the N4 tests, `vp run i18n:check` and a
+// rebrand dry run. Only when all of that passes does it write the lock. On failure it names each
+// failing patch or check and leaves the pin alone.
+//
+// Both pins share one patch set, exported against the nightly pin: a nightly bump refreshes
+// patches/ and then checks they still apply at the stable pin (reported in --stable-report, without
+// failing the bump); a stable bump never rewrites patches/.
 import * as NodeChildProcess from "node:child_process";
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
@@ -13,60 +19,92 @@ import {
   exportTree,
   flag,
   git,
+  hasLock,
+  LOCK_FILES,
   listFiles,
   materialize,
   N4_ROOT,
+  newestStableTag,
   option,
+  parseChannel,
+  patchSource,
   printMaterialize,
-  readLock,
+  readLockEntry,
   resolvePin,
+  STABLE_PATCHES_DIR,
   tryGit,
+  UPSTREAM_URL,
   writeLock,
 } from "./lib.ts";
 
 const args = process.argv.slice(2);
+const channel = parseChannel(option(args, "--channel"));
 const dir = NodePath.resolve(option(args, "--dir") ?? NodePath.join(N4_ROOT, "..", "n4-code-bump"));
 const reference = option(args, "--reference");
 const report = option(args, "--report");
+const stableReport = option(args, "--stable-report");
 const checks = !flag(args, "--no-checks");
-const [ref = "upstream/main", ...rest] = args;
+const [refArg, ...rest] = args;
 if (rest.length > 0) {
-  console.error("usage: node tools/bump.ts [upstream-ref] [--dir <checkout>] [--reference <t3code clone>] [--no-checks] [--report <file>]");
+  console.error(
+    "usage: node tools/bump.ts [upstream-ref] [--channel nightly|stable] [--dir <checkout>] [--reference <t3code clone>] [--no-checks] [--report <file>] [--stable-report <file>]",
+  );
   process.exit(2);
 }
+const lockFile = LOCK_FILES[channel];
+const hasCheckout = () => NodeFS.existsSync(NodePath.join(dir, ".git"));
+
+/** The stable tag to move to: the argument, or upstream's newest vX.Y.Z tag. */
+function stableTarget(): string {
+  if (refArg !== undefined) return refArg;
+  const remote = hasCheckout() ? "upstream" : UPSTREAM_URL;
+  const tag = newestStableTag(git(hasCheckout() ? dir : N4_ROOT, ["ls-remote", "--tags", remote, "v*"]));
+  if (tag === undefined) throw new Error("bump: upstream has no vX.Y.Z tag");
+  return tag;
+}
+const ref = channel === "stable" ? stableTarget() : (refArg ?? "upstream/main");
 
 const failures: string[] = [];
 const finish = (): never => {
   if (report !== undefined) NodeFS.writeFileSync(report, failures.map((line) => `- ${line}\n`).join(""));
   if (failures.length > 0) {
-    console.error(`bump: FAILED, pin stays at ${readLock(N4_ROOT).slice(0, 10)}:`);
+    console.error(`bump: FAILED, ${lockFile} stays at ${lockLabel()}:`);
     for (const failure of failures) console.error(`  - ${failure}`);
     process.exit(1);
   }
   process.exit(0);
 };
 
-if (git(N4_ROOT, ["status", "--porcelain", "--", "overlay", "patches", "upstream.lock"]) !== "") {
-  console.error("bump: commit or discard your changes to overlay/, patches/ and upstream.lock first.");
+function lockLabel(): string {
+  if (!hasLock(N4_ROOT, channel)) return "(none)";
+  const entry = readLockEntry(N4_ROOT, channel);
+  return entry.tag ?? entry.pin.slice(0, 10);
+}
+
+if (git(N4_ROOT, ["status", "--porcelain", "--", "overlay", "patches", STABLE_PATCHES_DIR, ...Object.values(LOCK_FILES)]) !== "") {
+  console.error("bump: commit or discard your changes to overlay/, patches/, patches-stable/ and the locks first.");
   process.exit(1);
 }
 
-const old = readLock(N4_ROOT);
+const old = lockLabel();
 // A fresh fetch so upstream/main means today's upstream, not the checkout's last fetch.
-if (NodeFS.existsSync(NodePath.join(dir, ".git")) && ref.startsWith("upstream/")) {
+if (hasCheckout() && ref.startsWith("upstream/")) {
   tryGit(dir, ["fetch", "-q", "upstream", ref.slice("upstream/".length)]);
 }
 const result = materialize({
   dir,
   reference,
   force: true,
-  pin: NodeFS.existsSync(NodePath.join(dir, ".git")) ? resolvePin(dir, ref) : ref,
+  pin: hasCheckout() ? resolvePin(dir, ref) : ref,
+  channel,
 });
 printMaterialize(result);
-for (const { patch, reason } of result.failures) failures.push(`patch \`patches/${patch}\`: ${reason}`);
+for (const { patch, reason } of result.failures) {
+  failures.push(`patch \`${patchSource(patch, result.overridden)}\`: ${reason}`);
+}
 for (const path of result.importMerged) console.log(`bump: imports auto-merged in ${path}`);
 if (failures.length > 0) finish();
-console.log(`bump: ${old.slice(0, 10)} -> ${result.pin.slice(0, 10)}, every patch applied`);
+console.log(`bump: ${channel} ${old} -> ${channel === "stable" ? ref : result.pin.slice(0, 10)}, every patch applied`);
 
 const logs = git(dir, ["rev-parse", "--path-format=absolute", "--git-path", "n4-bump"]);
 NodeFS.mkdirSync(logs, { recursive: true });
@@ -140,10 +178,48 @@ if (checks) {
 }
 if (failures.length > 0) finish();
 
+if (channel === "stable") {
+  writeLock(N4_ROOT, result.pin, "stable", ref);
+  console.log(`bump: ${lockFile} -> ${ref} (${result.pin.slice(0, 10)}); patches/ unchanged`);
+  finish();
+}
+
 const exported = exportTree(dir, result.pin, N4_ROOT);
 writeLock(N4_ROOT, result.pin);
 const changed = git(N4_ROOT, ["status", "--short", "--", "overlay", "patches", "upstream.lock"]);
 console.log(
   `bump: upstream.lock -> ${result.pin.slice(0, 10)}; ${exported.patches.length} patches, ${exported.overlay.length} overlay files${changed ? `\n${changed}` : ", nothing else changed"}`,
 );
+
+// The refreshed patches must still serve the stable pin.
+if (hasLock(N4_ROOT, "stable")) {
+  const stable = readLockEntry(N4_ROOT, "stable");
+  const stableDir = `${dir}-stable`;
+  const stableFailures: string[] = [];
+  try {
+    const applied = materialize({
+      dir: stableDir,
+      reference: NodeFS.existsSync(stableDir) ? undefined : dir,
+      pin: stable.pin,
+      channel: "stable",
+      generate: false,
+      force: true,
+      log: () => undefined,
+    });
+    for (const { patch, reason } of applied.failures) {
+      stableFailures.push(`patch \`${patchSource(patch, applied.overridden)}\`: ${reason}`);
+    }
+  } catch (error) {
+    stableFailures.push(`could not materialize the stable pin: ${error instanceof Error ? error.message : String(error)}`);
+  }
+  const label = stable.tag ?? stable.pin.slice(0, 10);
+  if (stableFailures.length === 0) console.log(`bump: every patch still applies at the stable pin ${label}`);
+  else {
+    console.error(`bump: WARNING, ${stableFailures.length} patch(es) no longer apply at the stable pin ${label}:`);
+    for (const failure of stableFailures) console.error(`  - ${failure}`);
+  }
+  if (stableReport !== undefined) {
+    NodeFS.writeFileSync(stableReport, stableFailures.map((line) => `- ${line}\n`).join(""));
+  }
+}
 finish();
