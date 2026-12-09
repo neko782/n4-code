@@ -22,6 +22,10 @@
     "./desktop": {
       "types": "./src/desktop.ts",
       "import": "./src/desktop.ts"
+    },
+    "./meet": {
+      "types": "./src/meet.ts",
+      "import": "./src/meet.ts"
     }
   },
   "scripts": {
@@ -31,8 +35,10 @@
   },
   "dependencies": {
     "@noble/ciphers": "2.4.0",
+    "@noble/curves": "2.4.0",
     "@noble/hashes": "catalog:",
     "@t3tools/contracts": "workspace:*",
+    "@t3tools/n4-build": "workspace:*",
     "@t3tools/n4-noise": "workspace:*",
     "effect": "catalog:",
     "ws": "catalog:"

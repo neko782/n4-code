@@ -1,0 +1,11 @@
+{
+  "name": "n4-meet",
+  "main": "src/worker.ts",
+  "compatibility_date": "2026-11-01",
+  "workers_dev": true,
+  "durable_objects": {
+    "bindings": [{ "name": "DIRECTORY", "class_name": "MeetDirectory" }],
+  },
+  // SQLite-backed Durable Objects are available on the Workers free plan.
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["MeetDirectory"] }],
+}
