@@ -1,0 +1,14 @@
+{
+  "name": "n4-code",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "materialize": "node tools/materialize.ts",
+    "export": "node tools/export.ts",
+    "bump": "node tools/bump.ts",
+    "test": "node --test tools/"
+  }
+}
