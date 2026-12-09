@@ -114,6 +114,15 @@ export const IDENTITY_REPLACEMENTS: ReadonlyArray<Replacement> = [
   ...r("apps/mobile/src/components/T3Wordmark.tsx", [
     ['accessibilityLabel="T3"', 'accessibilityLabel="N4"'],
   ]),
+  ...r("apps/web/src/components/sidebar/SidebarChrome.tsx", [
+    ['<T3Wordmark aria-label="T3"', '<T3Wordmark aria-label="N4"'],
+  ]),
+  ...r("apps/mobile/src/widgets/subscriptionUsageSnapshot.ts", [
+    ['{ app: "T3" }', '{ app: "N4" }'],
+  ]),
+  ...r("apps/mobile/src/features/settings/SettingsThreadRowsRouteScreen.tsx", [
+    ['text: "T3", color', 'text: "N4", color'],
+  ]),
 ];
 
 export function applyReplacements(
@@ -137,6 +146,11 @@ const DISPLAY_ROOTS = [
   "apps/web/src",
   "apps/web/index.html",
   "apps/web/public/manifest.webmanifest",
+  "apps/web/vite.config.ts",
+  "apps/web/vite",
+  "apps/desktop/resources",
+  "apps/desktop/scripts",
+  "apps/desktop/gnome-extension",
   "apps/mobile/src",
   "apps/mobile/app.config.ts",
   "apps/desktop/src",
@@ -146,7 +160,16 @@ const DISPLAY_ROOTS = [
   "packages/contracts/src",
   "scripts/build-desktop-artifact.ts",
 ];
-const DISPLAY_EXTENSIONS = new Set([".ts", ".tsx", ".html", ".webmanifest", ".json"]);
+const DISPLAY_EXTENSIONS = new Set([
+  ".ts",
+  ".tsx",
+  ".mjs",
+  ".html",
+  ".webmanifest",
+  ".json",
+  ".svg",
+  ".nsh",
+]);
 
 function* walk(relative: string): Generator<string> {
   const stat = NodeFS.statSync(at(relative));

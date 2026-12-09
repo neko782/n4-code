@@ -1,0 +1,32 @@
+diff --git a/apps/web/src/components/onboarding/WelcomePage.tsx b/apps/web/src/components/onboarding/WelcomePage.tsx
+index cf17d65a4940da1a8abc6fc1f8d93491027d0fd4..1320d4fa9e33294b90c875d9fe87ed3dd577c729 100644
+--- a/apps/web/src/components/onboarding/WelcomePage.tsx
++++ b/apps/web/src/components/onboarding/WelcomePage.tsx
+@@ -51,6 +51,7 @@ import { usePersistEnvironmentProviderInstanceMutation } from "../../hooks/useSe
+ import { useCloudLinkState } from "../../cloud/cloudLinkState";
+ import { hasCloudPublicConfig } from "../../cloud/publicConfig";
+ import { PRIVACY_POLICY_URL } from "../../legalLinks";
++import { isN4Build } from "@t3tools/n4-build";
+ import { workspaceAreaProps } from "../../lib/workspaceFocus";
+ import { retryClerkLoad, useClerkLoadFailed } from "../clerk/clerkLoadFailure";
+ import { useT3ConnectAuthPrompt } from "../clerk/useT3ConnectAuthPrompt";
+@@ -336,7 +337,9 @@ export function WelcomePage({
+                 )}
+               </div>
+             ) : null}
+-            {projectsOpen && showPhone ? <PhoneSection environmentId={environmentId} /> : null}
++            {projectsOpen && showPhone && !isN4Build() ? (
++              <PhoneSection environmentId={environmentId} />
++            ) : null}
+             <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
+               {projectsOpen ? (
+                 <span />
+@@ -370,7 +373,7 @@ export function WelcomePage({
+                 </Button>
+               </div>
+             </div>
+-            <TelemetryNotice environmentId={environmentId} />
++            {isN4Build() ? null : <TelemetryNotice environmentId={environmentId} />}
+           </div>
+         </div>
+       </div>

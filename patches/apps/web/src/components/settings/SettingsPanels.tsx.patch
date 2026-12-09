@@ -1,13 +1,14 @@
 diff --git a/apps/web/src/components/settings/SettingsPanels.tsx b/apps/web/src/components/settings/SettingsPanels.tsx
-index 36fa88a046d9d72847e53c078345a6a5a3b093c2..c2e7597fb63770411a5ec20ce47a4469c52c6f92 100644
+index 36fa88a046d9d72847e53c078345a6a5a3b093c2..3ff5bd0390ff02bf56e396fe41881c0e8903f1ee 100644
 --- a/apps/web/src/components/settings/SettingsPanels.tsx
 +++ b/apps/web/src/components/settings/SettingsPanels.tsx
-@@ -1,3 +1,4 @@
+@@ -1,3 +1,5 @@
++import { isN4Build } from "@t3tools/n4-build";
 +import { N4AboutNotice } from "~/n4/N4AboutNotice";
  import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
  import { m as resolveMessage } from "~/i18n/messages";
  import { useAtomValue } from "@effect/atom-react";
-@@ -2535,6 +2536,7 @@ export function AboutSettingsPanel() {
+@@ -2535,6 +2537,7 @@ export function AboutSettingsPanel() {
            </>
          )}
          <MobileAppSettingsRow />
@@ -15,3 +16,11 @@ index 36fa88a046d9d72847e53c078345a6a5a3b093c2..c2e7597fb63770411a5ec20ce47a4469
          {primaryEnvironmentId === null ? null : (
            <SettingsRow
              {...setting("welcome-page")}
+@@ -2551,6 +2554,7 @@ export function AboutSettingsPanel() {
+       <SettingsSection id="legal" title={gt`Legal`}>
+         <SettingsRow
+           {...setting("privacy-policy")}
++          hidden={isN4Build()}
+           description={
+             telemetryOff === undefined
+               ? gt`How we handle your data, including the pseudonymous product usage data T3 Code collects.`

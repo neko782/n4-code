@@ -1,0 +1,18 @@
+diff --git a/apps/web/src/components/settings/MobileAppSettingsRow.tsx b/apps/web/src/components/settings/MobileAppSettingsRow.tsx
+index e12908f0d77fe52346bc1a9d576aaa0229880bfb..25cfc2a84fd56fd054823f68c2555354f803e4a0 100644
+--- a/apps/web/src/components/settings/MobileAppSettingsRow.tsx
++++ b/apps/web/src/components/settings/MobileAppSettingsRow.tsx
+@@ -1,3 +1,4 @@
++import { isN4Build } from "@t3tools/n4-build";
+ import { msg, T, useGT, useMessages, Var } from "gt-react";
+ 
+ import { AndroidIcon, AppleIcon } from "../Icons";
+@@ -26,6 +27,8 @@ export function MobileAppSettingsRow() {
+   const searchableSetting = useSearchableSetting();
+   const gt = useGT();
+   const m = useMessages();
++  // N4 builds have no app in the stores; N4.md.
++  if (isN4Build()) return null;
+   return (
+     <SettingsRow
+       {...searchableSetting("mobile-app")}
