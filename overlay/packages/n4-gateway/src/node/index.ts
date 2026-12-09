@@ -15,3 +15,12 @@ export {
   type DiscoveredGateway,
   type DiscoveryResponderOptions,
 } from "./discovery.ts";
+export {
+  gatewayUrlFromAddress,
+  pairRemote,
+  RemoteAddressError,
+  startRemoteProxy,
+  type PairRemoteOptions,
+  type RemoteProxyOptions,
+  type SavedRemote,
+} from "./remote.ts";

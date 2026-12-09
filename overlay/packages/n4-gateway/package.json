@@ -18,6 +18,10 @@
     "./api": {
       "types": "./src/api.ts",
       "import": "./src/api.ts"
+    },
+    "./desktop": {
+      "types": "./src/desktop.ts",
+      "import": "./src/desktop.ts"
     }
   },
   "scripts": {

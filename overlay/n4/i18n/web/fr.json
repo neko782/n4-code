@@ -63,5 +63,17 @@
       "i": 1,
       "v": "v"
     }
-  ]
+  ],
+  "a5e2477649198b49": "Trouvé automatiquement sur ce réseau",
+  "ef47854ab3206640": "Association…",
+  "29a07c4351753f34": "Ce n’est pas un code d’association N4. Il commence par n4pair:.",
+  "b891324fd1a0d09c": "Aucun serveur avec ce code n’a répondu sur ce réseau. Saisissez l’adresse du serveur.",
+  "dfe57de30b0f8d2b": "Cette adresse ne ressemble pas à une adresse de serveur.",
+  "b0ec7ab24f38d585": "Le serveur n’a pas accepté ce code. Il a peut-être expiré ou déjà été utilisé.",
+  "fb5dcffe76b88fe6": "Impossible de joindre le serveur. Vérifiez l’adresse et que l’accès à distance est activé.",
+  "382c2405d29da580": "Ce système n’a pas de stockage sécurisé pour les clés du serveur.",
+  "49d6f36671787886": "Ajoutez des serveurs N4 depuis l’app de bureau ou mobile.",
+  "bcc4102e022f1749": "Créez un code sur le serveur dans Réglages → Partage et accès ou avec t3 n4 pair. Saisissez son adresse, comme une URL de tunnel, seulement s’il est sur un autre réseau.",
+  "119790d0aae9ef37": "Associez-vous avec le code à usage unique d’un serveur via un canal chiffré de bout en bout.",
+  "4a6143e08f1a907f": [["host"], " est associé et se reconnectera au démarrage de l’app."]
 }

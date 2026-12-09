@@ -62,5 +62,17 @@
       "i": 1,
       "v": "v"
     }
-  ]
+  ],
+  "a5e2477649198b49": "Wird in diesem Netzwerk automatisch gefunden",
+  "ef47854ab3206640": "Wird gekoppelt…",
+  "29a07c4351753f34": "Das ist kein N4-Kopplungscode. Er beginnt mit n4pair:.",
+  "b891324fd1a0d09c": "Kein Server mit diesem Code hat in diesem Netzwerk geantwortet. Gib die Adresse des Servers ein.",
+  "dfe57de30b0f8d2b": "Das sieht nicht nach einer Serveradresse aus.",
+  "b0ec7ab24f38d585": "Der Server hat diesen Code nicht angenommen. Er ist vielleicht abgelaufen oder wurde schon verwendet.",
+  "fb5dcffe76b88fe6": "Der Server ist nicht erreichbar. Prüfe die Adresse und ob der Fernzugriff aktiv ist.",
+  "382c2405d29da580": "Dieses System hat keinen sicheren Speicher für die Schlüssel des Servers.",
+  "49d6f36671787886": "Füge N4-Server in der Desktop- oder Mobil-App hinzu.",
+  "bcc4102e022f1749": "Erstelle auf dem Server einen Code unter Einstellungen → Teilen & Zugriff oder mit t3 n4 pair. Gib seine Adresse, etwa eine Tunnel-URL, nur ein, wenn er in einem anderen Netzwerk ist.",
+  "119790d0aae9ef37": "Mit dem Einmalcode eines Servers über einen Ende-zu-Ende-verschlüsselten Kanal koppeln.",
+  "4a6143e08f1a907f": [["host"], " ist gekoppelt und verbindet sich beim App-Start wieder."]
 }

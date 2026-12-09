@@ -63,5 +63,17 @@
       "i": 1,
       "v": "v"
     }
-  ]
+  ],
+  "a5e2477649198b49": "Hittas automatiskt i det här nätverket",
+  "ef47854ab3206640": "Parkopplar…",
+  "29a07c4351753f34": "Det är ingen N4-parkopplingskod. Den börjar med n4pair:.",
+  "b891324fd1a0d09c": "Ingen server med den här koden svarade i det här nätverket. Ange serverns adress.",
+  "dfe57de30b0f8d2b": "Det ser inte ut som en serveradress.",
+  "b0ec7ab24f38d585": "Servern godtog inte koden. Den kan ha gått ut eller redan använts.",
+  "fb5dcffe76b88fe6": "Det gick inte att nå servern. Kontrollera adressen och att fjärråtkomst är på.",
+  "382c2405d29da580": "Systemet har ingen säker lagring för serverns nycklar.",
+  "49d6f36671787886": "Lägg till N4-servrar från skrivbords- eller mobilappen.",
+  "bcc4102e022f1749": "Skapa en kod på servern under Inställningar → Delning och åtkomst eller med t3 n4 pair. Ange adressen, till exempel en tunnel-URL, bara när den är i ett annat nätverk.",
+  "119790d0aae9ef37": "Parkoppla med en servers engångskod över en end-to-end-krypterad kanal.",
+  "4a6143e08f1a907f": [["host"], " är parkopplad och ansluter igen när appen startar."]
 }

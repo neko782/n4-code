@@ -59,5 +59,17 @@
       "i": 1,
       "v": "v"
     }
-  ]
+  ],
+  "a5e2477649198b49": "Encontrado automaticamente nesta rede",
+  "ef47854ab3206640": "Pareando…",
+  "29a07c4351753f34": "Esse não é um código de pareamento do N4. Ele começa com n4pair:.",
+  "b891324fd1a0d09c": "Nenhum servidor com este código respondeu nesta rede. Informe o endereço do servidor.",
+  "dfe57de30b0f8d2b": "Esse endereço não parece ser de um servidor.",
+  "b0ec7ab24f38d585": "O servidor não aceitou este código. Ele pode ter expirado ou já ter sido usado.",
+  "fb5dcffe76b88fe6": "Não foi possível alcançar o servidor. Verifique o endereço e se o acesso remoto está ativado.",
+  "382c2405d29da580": "Este sistema não tem armazenamento seguro para as chaves do servidor.",
+  "49d6f36671787886": "Adicione servidores N4 pelo app para desktop ou celular.",
+  "bcc4102e022f1749": "Crie um código no servidor em Configurações → Compartilhamento e acesso ou com t3 n4 pair. Informe o endereço dele, como uma URL de túnel, só quando estiver em outra rede.",
+  "119790d0aae9ef37": "Pareie com o código de uso único de um servidor por um canal com criptografia de ponta a ponta.",
+  "4a6143e08f1a907f": [["host"], " está pareado e vai se reconectar quando o app iniciar."]
 }

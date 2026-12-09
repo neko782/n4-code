@@ -1,6 +1,7 @@
 import {
   AuthAccessReadScope,
   AuthAccessWriteScope,
+  AuthStandardClientScopes,
   type AuthEnvironmentScope,
 } from "@t3tools/contracts";
 import { N4HttpApi, N4DeviceName, type N4DevicesSnapshot } from "@t3tools/n4-gateway/api";
@@ -101,7 +102,8 @@ const printSnapshot = (json: boolean) => (snapshot: N4DevicesSnapshot) =>
 const pairCommand = Command.make("pair", { ...authLocationFlags, json: jsonFlag }).pipe(
   Command.withDescription("Show a one-time code (and QR) that pairs a new device."),
   Command.withHandler((flags) =>
-    withServer(flags, [AuthAccessWriteScope], (client) =>
+    // The paired device gets this session's scopes, so ask for what `t3 pair` grants.
+    withServer(flags, AuthStandardClientScopes, (client) =>
       Effect.gen(function* () {
         const issued = yield* client.n4.createPairingCode({ headers: {} });
         if (flags.json) {

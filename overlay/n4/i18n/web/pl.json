@@ -60,5 +60,20 @@
       "i": 1,
       "v": "v"
     }
+  ],
+  "a5e2477649198b49": "Wykrywany automatycznie w tej sieci",
+  "ef47854ab3206640": "Parowanie…",
+  "29a07c4351753f34": "To nie jest kod parowania N4. Zaczyna się od n4pair:.",
+  "b891324fd1a0d09c": "Żaden serwer z tym kodem nie odpowiedział w tej sieci. Wpisz adres serwera.",
+  "dfe57de30b0f8d2b": "Ten adres nie wygląda na adres serwera.",
+  "b0ec7ab24f38d585": "Serwer nie przyjął tego kodu. Mógł wygasnąć lub zostać już użyty.",
+  "fb5dcffe76b88fe6": "Nie udało się połączyć z serwerem. Sprawdź adres i czy dostęp zdalny jest włączony.",
+  "382c2405d29da580": "Ten system nie ma bezpiecznego magazynu na klucze serwera.",
+  "49d6f36671787886": "Dodawaj serwery N4 w aplikacji na komputer lub telefon.",
+  "bcc4102e022f1749": "Utwórz kod na serwerze w Ustawienia → Udostępnianie i dostęp lub poleceniem t3 n4 pair. Wpisz jego adres, np. URL tunelu, tylko gdy jest w innej sieci.",
+  "119790d0aae9ef37": "Sparuj za pomocą jednorazowego kodu serwera przez kanał szyfrowany end-to-end.",
+  "4a6143e08f1a907f": [
+    ["host"],
+    " jest sparowany i połączy się ponownie przy uruchomieniu aplikacji."
   ]
 }

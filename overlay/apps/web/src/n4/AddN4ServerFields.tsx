@@ -1,0 +1,145 @@
+import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
+import {
+  isAtomCommandInterrupted,
+  squashAtomCommandFailure,
+} from "@t3tools/client-runtime/state/runtime";
+import type { EnvironmentId } from "@t3tools/contracts";
+import type { N4PairServerResult } from "@t3tools/n4-gateway/desktop";
+import { T, useGT } from "gt-react";
+import { PlusIcon } from "lucide-react";
+import { useState } from "react";
+
+import { Alert, AlertDescription } from "~/components/ui/alert";
+import { Button } from "~/components/ui/button";
+import { Input } from "~/components/ui/input";
+import { connectPairing as connectPairingAtom } from "~/connection/onboarding";
+import { m } from "~/i18n/messages";
+import { useAtomCommand } from "~/state/use-atom-command";
+
+type FailureReason = Extract<N4PairServerResult, { type: "failed" }>["reason"];
+
+function failureText(gt: ReturnType<typeof useGT>, reason: FailureReason): string {
+  switch (reason) {
+    case "invalid-code":
+      return gt`That is not an N4 pairing code. It starts with n4pair:.`;
+    case "not-found":
+      return gt`No server with this code answered on this network. Enter the server's address.`;
+    case "bad-address":
+      return gt`That address doesn't look like a server address.`;
+    case "rejected":
+      return gt`The server didn't accept this code. It may have expired or been used already.`;
+    case "unreachable":
+      return gt`Couldn't reach the server. Check the address and that remote access is on.`;
+    case "no-secure-storage":
+      return gt`This system has no secure storage for the server's keys.`;
+  }
+}
+
+/** Pairs this desktop with an N4 server and saves it as an environment behind a loopback proxy. */
+export function AddN4ServerFields(props: {
+  readonly expectedEnvironmentId?: EnvironmentId | undefined;
+  readonly addLabel: string;
+  readonly onPaired: (serverName: string) => void;
+}) {
+  const gt = useGT();
+  const bridge = window.desktopBridge?.n4;
+  const connectPairing = useAtomCommand(connectPairingAtom, { reportFailure: false });
+  const [code, setCode] = useState("");
+  const [address, setAddress] = useState("");
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  if (bridge === undefined) {
+    return (
+      <p className="text-xs text-muted-foreground">
+        <T>Add N4 servers from the desktop or mobile app.</T>
+      </p>
+    );
+  }
+
+  /** Resolves with an error to show, or null once the environment is saved. */
+  const pairAndConnect = async (): Promise<string | null> => {
+    const paired = await bridge.pairServer({
+      code: code.trim(),
+      ...(address.trim() === "" ? {} : { address: address.trim() }),
+    });
+    if (paired.type === "failed") return failureText(gt, paired.reason);
+    const result = await connectPairing({
+      host: paired.httpBaseUrl,
+      pairingCode: paired.credential,
+      ...(props.expectedEnvironmentId
+        ? { expectedEnvironmentId: props.expectedEnvironmentId }
+        : {}),
+    });
+    if (result._tag === "Success") {
+      props.onPaired(paired.serverName);
+      return null;
+    }
+    await bridge.forgetServer(paired.httpBaseUrl);
+    if (isAtomCommandInterrupted(result)) return null;
+    const failure = squashAtomCommandFailure(result);
+    return failure instanceof Error
+      ? (thrownErrorMessage(failure, m) ?? failure.message)
+      : gt`Failed to add backend.`;
+  };
+
+  const submit = async () => {
+    setPending(true);
+    setError(null);
+    const failure = await pairAndConnect().catch(() => failureText(gt, "unreachable"));
+    setPending(false);
+    setError(failure);
+  };
+
+  return (
+    <div className="space-y-4">
+      <div className="space-y-3">
+        <label className="block">
+          <span className="mb-1.5 block text-xs font-medium text-foreground">
+            <T>Pairing code</T>
+          </span>
+          <Input
+            value={code}
+            onChange={(event) => setCode(event.target.value)}
+            placeholder="n4pair:…"
+            disabled={pending}
+            spellCheck={false}
+            autoComplete="off"
+          />
+        </label>
+        <label className="block">
+          <span className="mb-1.5 block text-xs font-medium text-foreground">
+            <T>Address</T>
+          </span>
+          <Input
+            value={address}
+            onChange={(event) => setAddress(event.target.value)}
+            placeholder={gt`Found automatically on this network`}
+            disabled={pending}
+            spellCheck={false}
+          />
+          <span className="mt-1 block text-2xs text-muted-foreground">
+            <T>
+              Create a code on the server in Settings → Sharing & access or with the t3 n4 pair
+              command. Enter its address, such as a tunnel URL, only when it's on another network.
+            </T>
+          </span>
+        </label>
+      </div>
+      {error ? (
+        <Alert variant="error">
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
+      ) : null}
+      <Button
+        variant="outline"
+        className="w-full"
+        disabled={pending || code.trim() === ""}
+        onClick={() => void submit()}
+      >
+        <PlusIcon className="size-3.5" />
+        {pending ? gt`Pairing…` : props.addLabel}
+      </Button>
+    </div>
+  );
+}

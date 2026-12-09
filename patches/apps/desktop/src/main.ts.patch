@@ -1,5 +1,5 @@
 diff --git a/apps/desktop/src/main.ts b/apps/desktop/src/main.ts
-index 740dd3c0822ee5a4f81ab8eac022bd92b1efb21e..c68bd55aabc74d357ca3a3f8b9ace2d38ee33c07 100644
+index 740dd3c0822ee5a4f81ab8eac022bd92b1efb21e..2b2798826fc8c6532ceaac03c1bf37434782f5c3 100644
 --- a/apps/desktop/src/main.ts
 +++ b/apps/desktop/src/main.ts
 @@ -4,6 +4,7 @@ import { handleStdioError } from "./app/stdioErrors.ts";
@@ -18,3 +18,19 @@ index 740dd3c0822ee5a4f81ab8eac022bd92b1efb21e..c68bd55aabc74d357ca3a3f8b9ace2d3
  import * as SecureRandom from "effect/crypto/SecureRandom";
  import * as Effect from "effect/Effect";
  import * as FileSystem from "effect/FileSystem";
+@@ -63,6 +65,7 @@ import * as DesktopPreReadyFileSystem from "./app/DesktopPreReadyFileSystem.ts";
+ import * as DesktopPreReadyPlatform from "./app/DesktopPreReadyPlatform.ts";
+ import * as DesktopShellEnvironment from "./shell/DesktopShellEnvironment.ts";
+ import * as DesktopSshEnvironment from "./ssh/DesktopSshEnvironment.ts";
++import * as DesktopN4Remotes from "./n4/DesktopN4Remotes.ts";
+ import * as DesktopSshPasswordPrompts from "./ssh/DesktopSshPasswordPrompts.ts";
+ import * as DesktopState from "./app/DesktopState.ts";
+ import * as DesktopLegacyLocalStorage from "./app/DesktopLegacyLocalStorage.ts";
+@@ -154,6 +157,7 @@ const layerDesktopFoundation = Layer.mergeAll(
+   DesktopAppSettings.layer,
+   DesktopClientSettings.layer,
+   DesktopConnectionCatalogStore.layer.pipe(Layer.provideMerge(DesktopSavedEnvironments.layer)),
++  DesktopN4Remotes.layer,
+   DesktopAssets.layer,
+   DesktopPrimaryPaste.layer,
+   DesktopObservability.layer,

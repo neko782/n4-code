@@ -9,8 +9,8 @@ import type { CarrierSocket, MuxSession } from "../mux.ts";
 import { bridgeSocket } from "./bridge.ts";
 
 export interface ClientProxyOptions {
-  /** The gateway's WebSocket URL (`ws://` on a LAN, `wss://` through a tunnel). */
-  readonly url: string;
+  /** The gateway's WebSocket URL (`ws://` on a LAN, `wss://` through a tunnel), read per session. */
+  readonly url: string | (() => string | Promise<string>);
   readonly serverStaticKey: Uint8Array;
   readonly staticKeyPair: KeyPair;
   readonly psk: Uint8Array;
@@ -18,6 +18,8 @@ export interface ClientProxyOptions {
   readonly port?: number | undefined;
   readonly random?: RandomBytes | undefined;
   readonly onSessionClosed?: ((reason: string) => void) | undefined;
+  /** A session could not be opened, so the next one may want a fresh address. */
+  readonly onConnectFailed?: (() => void) | undefined;
 }
 
 export interface RunningClientProxy {
@@ -39,23 +41,27 @@ export async function startClientProxy(options: ClientProxyOptions): Promise<Run
 
   const currentSession = (): Promise<MuxSession> => {
     if (session) return session;
-    const ws = new WebSocket(options.url, {
-      perMessageDeflate: false,
-      maxPayload: MAX_MESSAGE_LEN,
-    });
-    const opened = connectClient({
-      socket: ws as unknown as CarrierSocket,
-      serverStaticKey: options.serverStaticKey,
-      staticKeyPair: options.staticKeyPair,
-      psk: options.psk,
-      random: options.random,
-      onClose: (reason) => {
-        if (session === opened) session = undefined;
-        options.onSessionClosed?.(reason);
-      },
-    });
+    const opened = Promise.resolve(
+      typeof options.url === "string" ? options.url : options.url(),
+    ).then((url) =>
+      connectClient({
+        socket: new WebSocket(url, {
+          perMessageDeflate: false,
+          maxPayload: MAX_MESSAGE_LEN,
+        }) as unknown as CarrierSocket,
+        serverStaticKey: options.serverStaticKey,
+        staticKeyPair: options.staticKeyPair,
+        psk: options.psk,
+        random: options.random,
+        onClose: (reason) => {
+          if (session === opened) session = undefined;
+          options.onSessionClosed?.(reason);
+        },
+      }),
+    );
     opened.catch(() => {
       if (session === opened) session = undefined;
+      options.onConnectFailed?.();
     });
     session = opened;
     return opened;

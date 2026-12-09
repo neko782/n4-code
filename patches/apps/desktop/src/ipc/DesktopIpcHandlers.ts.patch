@@ -1,0 +1,26 @@
+diff --git a/apps/desktop/src/ipc/DesktopIpcHandlers.ts b/apps/desktop/src/ipc/DesktopIpcHandlers.ts
+index 191baf1c45cbccd26d51a67dd88325e094c3b43d..cbc5d7ff7d4404d9487ca2c86ca7e7a5ebf8e6fb 100644
+--- a/apps/desktop/src/ipc/DesktopIpcHandlers.ts
++++ b/apps/desktop/src/ipc/DesktopIpcHandlers.ts
+@@ -1,4 +1,5 @@
+ import { startFileDrag } from "./methods/fileDrag.ts";
++import { isN4Build } from "@t3tools/n4-build";
+ import * as Effect from "effect/Effect";
+ 
+ import { receiveProviderAuthCallback, cancelProviderAuthCallback } from "./methods/providerAuth.ts";
+@@ -8,6 +9,7 @@ import {
+   appleSpeechTranscribe,
+ } from "./methods/appleSpeech.ts";
+ import * as DesktopIpc from "./DesktopIpc.ts";
++import { installN4Desktop } from "../n4/ipc.ts";
+ import { installNotificationBadge } from "./methods/notificationBadge.ts";
+ import { getClientSettings, setClientSettings } from "./methods/clientSettings.ts";
+ import { getConnectionCatalog, setConnectionCatalog } from "./methods/connectionCatalog.ts";
+@@ -102,6 +104,7 @@ export const installDesktopIpcHandlers = Effect.fn("desktop.ipc.installHandlers"
+   const ipc = yield* DesktopIpc.DesktopIpc;
+   yield* installNotificationBadge();
+   yield* PreviewIpc.installPreviewEventForwarding();
++  if (isN4Build()) yield* installN4Desktop();
+ 
+   yield* ipc.handle(AppActivationIpc.setReady);
+   yield* ipc.handle(AppActivationIpc.complete);

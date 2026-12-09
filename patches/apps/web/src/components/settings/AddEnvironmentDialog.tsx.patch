@@ -1,0 +1,52 @@
+diff --git a/apps/web/src/components/settings/AddEnvironmentDialog.tsx b/apps/web/src/components/settings/AddEnvironmentDialog.tsx
+index bea5a1b54efb1a66b3c9c0d73ef6e6b0a79de81b..091bbb17274786747817009b2ab5a65706690c2c 100644
+--- a/apps/web/src/components/settings/AddEnvironmentDialog.tsx
++++ b/apps/web/src/components/settings/AddEnvironmentDialog.tsx
+@@ -68,6 +68,8 @@ import {
+   formatDesktopSshConnectionError,
+ } from "./ConnectionsSettings.logic";
+ import { SharedTooltipTrigger } from "../ui/shared-tooltip";
++import { isN4Build } from "@t3tools/n4-build";
++import { AddN4ServerFields } from "~/n4/AddN4ServerFields";
+ 
+ const SSH_PROTOCOL_NAME = "SSH";
+ const EMPTY_DISCOVERED_SSH_HOSTS: ReadonlyArray<DesktopDiscoveredSshHost> = [];
+@@ -699,8 +701,10 @@ export function AddEnvironmentDialog({
+             <div className="grid gap-3 sm:grid-cols-2">
+               {renderConnectionModeCard({
+                 mode: "remote",
+-                title: gt`Remote link`,
+-                description: gt`Enter a backend host and pairing code.`,
++                title: isN4Build() ? gt`N4 pairing code` : gt`Remote link`,
++                description: isN4Build()
++                  ? gt`Pair with a server's one-time code over an end-to-end encrypted channel.`
++                  : gt`Enter a backend host and pairing code.`,
+                 icon: <ChevronsLeftRightEllipsisIcon aria-hidden className="size-4" />,
+               })}
+               {desktopBridge
+@@ -713,7 +717,24 @@ export function AddEnvironmentDialog({
+                 : null}
+             </div>
+             <AnimatedHeight>
+-              {savedBackendMode === "ssh" ? renderSshFields() : renderRemoteModeBody()}
++              {savedBackendMode === "ssh" ? (
++                renderSshFields()
++              ) : isN4Build() ? (
++                <AddN4ServerFields
++                  expectedEnvironmentId={(routeTarget ?? prefill)?.environmentId}
++                  addLabel={routeTarget ? gt`Add route` : gt`Add environment`}
++                  onPaired={(serverName) => {
++                    handleOpenChange(false);
++                    toastManager.add({
++                      type: "success",
++                      title: gt`Environment connected`,
++                      description: gt`${{ host: serverName }} is paired and will reconnect on app startup.`,
++                    });
++                  }}
++                />
++              ) : (
++                renderRemoteModeBody()
++              )}
+             </AnimatedHeight>
+           </div>
+         </DialogPanel>

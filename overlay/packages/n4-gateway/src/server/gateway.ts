@@ -10,10 +10,10 @@ import { DHLEN, keyPairFromSecret } from "@t3tools/n4-noise";
 import { N4_DISCOVERY_PORT } from "../discovery.ts";
 import { startDiscoveryResponder } from "../node/discovery.ts";
 import { startGateway } from "../node/gateway.ts";
+import { N4_GATEWAY_DEFAULT_PORT } from "../pairing.ts";
 import { N4Control } from "./control.ts";
 import { N4Devices, N4Secrets } from "./devices.ts";
 
-export const N4_GATEWAY_DEFAULT_PORT = 3774;
 const IDENTITY_SECRET = "n4-identity";
 
 const GatewayConfig = Config.all({

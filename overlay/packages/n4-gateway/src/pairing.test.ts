@@ -11,8 +11,8 @@ import {
   type DiscoverySecret,
 } from "./discovery.ts";
 import type { CarrierSocket } from "./mux.ts";
-import { startClientProxy } from "./node/clientProxy.ts";
 import { discoverOnLan } from "./node/discovery.ts";
+import { gatewayUrlFromAddress, pairRemote, startRemoteProxy } from "./node/remote.ts";
 import { pairDevice } from "./pairDevice.ts";
 import {
   decodeBase32,
@@ -21,7 +21,6 @@ import {
   encodePairingCode,
   hexToBytes,
   keyFingerprint,
-  type PairingResponse,
 } from "./pairing.ts";
 import { startRealServer, type RealServer } from "./realServer.testkit.ts";
 
@@ -38,6 +37,15 @@ describe("pairing codes", () => {
     expect(decodePairingCode(`  ${code.toUpperCase().replace(/(.{8})/g, "$1-")} `)).toEqual(secret);
     expect(decodePairingCode(code.slice(0, -1))).toBeUndefined();
     expect(decodePairingCode("n4pair:0189")).toBeUndefined();
+  });
+
+  it("reads the server addresses people type", () => {
+    expect(gatewayUrlFromAddress(" 192.168.1.20 ")).toBe("ws://192.168.1.20:3774/");
+    expect(gatewayUrlFromAddress("box.lan:9000")).toBe("ws://box.lan:9000/");
+    expect(gatewayUrlFromAddress("https://a.trycloudflare.com/x?y")).toBe(
+      "wss://a.trycloudflare.com/",
+    );
+    expect(() => gatewayUrlFromAddress("ftp://box")).toThrow();
   });
 });
 
@@ -109,7 +117,12 @@ describe("N4 pairing and device control (real server)", () => {
     expect(found).toEqual({ host: "127.0.0.1", port: real!.gatewayPort });
 
     const device = generateKeyPair();
-    const paired: PairingResponse = await pair(issued.code, device);
+    const { response: paired, gatewayUrl } = await pairRemote({
+      code: issued.code,
+      address: `127.0.0.1:${real!.gatewayPort}`,
+      name: "Test phone",
+      staticKeyPair: device,
+    });
     expect(hexToBytes(paired.serverPublicKey)).toEqual(identity.publicKey);
     expect(paired.directoryKey).toMatch(/^[0-9a-f]{64}$/);
     const again = await discoverOnLan(
@@ -119,11 +132,9 @@ describe("N4 pairing and device control (real server)", () => {
     expect(again?.port).toBe(real!.gatewayPort);
     await expect(pair(issued.code, generateKeyPair())).rejects.toThrow();
 
-    const proxy = await startClientProxy({
-      url: `ws://127.0.0.1:${real!.gatewayPort}/`,
-      serverStaticKey: hexToBytes(paired.serverPublicKey),
-      staticKeyPair: device,
-      psk: hexToBytes(paired.psk),
+    const proxy = await startRemoteProxy({
+      remote: { ...paired, gatewayUrl, port: 0 },
+      identitySecret: device.secretKey,
     });
     try {
       const exchange = await fetch(`${proxy.origin}/oauth/token`, {

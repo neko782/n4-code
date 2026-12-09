@@ -9,12 +9,7 @@ export {
   N4Secrets,
   N4SecretsError,
 } from "./devices.ts";
-export {
-  N4_GATEWAY_DEFAULT_PORT,
-  N4GatewayStartError,
-  runGateway,
-  serverIdentity,
-} from "./gateway.ts";
+export { N4GatewayStartError, runGateway, serverIdentity } from "./gateway.ts";
 export {
   layerControl,
   N4Control,

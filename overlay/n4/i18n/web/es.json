@@ -63,5 +63,17 @@
       "i": 1,
       "v": "v"
     }
-  ]
+  ],
+  "a5e2477649198b49": "Se encuentra automáticamente en esta red",
+  "ef47854ab3206640": "Vinculando…",
+  "29a07c4351753f34": "Ese no es un código de vinculación de N4. Empieza por n4pair:.",
+  "b891324fd1a0d09c": "Ningún servidor con este código respondió en esta red. Introduce la dirección del servidor.",
+  "dfe57de30b0f8d2b": "Esa dirección no parece la de un servidor.",
+  "b0ec7ab24f38d585": "El servidor no aceptó este código. Puede que haya caducado o que ya se haya usado.",
+  "fb5dcffe76b88fe6": "No se pudo conectar con el servidor. Comprueba la dirección y que el acceso remoto esté activado.",
+  "382c2405d29da580": "Este sistema no tiene almacenamiento seguro para las claves del servidor.",
+  "49d6f36671787886": "Añade servidores N4 desde la app de escritorio o móvil.",
+  "bcc4102e022f1749": "Crea un código en el servidor en Ajustes → Compartir y acceso o con t3 n4 pair. Introduce su dirección, como una URL de túnel, solo si está en otra red.",
+  "119790d0aae9ef37": "Vincula con el código de un solo uso de un servidor mediante un canal cifrado de extremo a extremo.",
+  "4a6143e08f1a907f": [["host"], " está vinculado y se volverá a conectar al iniciar la app."]
 }
