@@ -22,6 +22,5 @@ export {
   N4RemotePausedError,
   N4UpstreamAuth,
   N4UpstreamAuthError,
-  upstreamLabelMarker,
   type N4ControlError,
 } from "./control.ts";

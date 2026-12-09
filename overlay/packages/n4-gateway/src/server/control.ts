@@ -21,6 +21,7 @@ import {
   encodePairingCode,
   hexToBytes,
   keyFingerprint,
+  n4SessionLabel,
   PAIRING_SECRET_LEN,
   pairingLookupId,
   pairingPsk,
@@ -51,8 +52,8 @@ export class N4UpstreamAuth extends Context.Service<
       readonly label: string;
       readonly scopes: ReadonlyArray<AuthEnvironmentScope>;
     }) => Effect.Effect<string, N4UpstreamAuthError>;
-    /** Revokes the upstream sessions whose client label ends with the marker. */
-    readonly revokeSessions: (labelMarker: string) => Effect.Effect<number, N4UpstreamAuthError>;
+    /** Revokes the upstream sessions whose client label names this device key. */
+    readonly revokeSessions: (fingerprint: string) => Effect.Effect<number, N4UpstreamAuthError>;
   }
 >()("@t3tools/n4-gateway/server/control/N4UpstreamAuth") {}
 
@@ -91,9 +92,6 @@ export type N4ControlError =
   | N4UpstreamAuthError
   | N4RemotePausedError
   | N4SecretsError;
-
-/** Marks a device's upstream sessions so revoking the device can find them. */
-export const upstreamLabelMarker = (fingerprint: string) => `· N4 ${fingerprint}`;
 
 interface PendingCode {
   readonly secret: Uint8Array;
@@ -180,7 +178,7 @@ export const layerControl = Layer.effect(
       if (Option.isNone(removed)) return yield* new N4DeviceNotFoundError({ deviceId });
       const publicKey = removed.value.publicKey;
       yield* closeSessions((key) => encodeKey(key) === publicKey);
-      yield* upstream.revokeSessions(upstreamLabelMarker(keyFingerprint(decodeKey(publicKey))));
+      yield* upstream.revokeSessions(keyFingerprint(decodeKey(publicKey)));
       yield* Effect.logInfo("N4 device revoked", { deviceId });
       return yield* snapshot;
     });
@@ -234,7 +232,7 @@ export const layerControl = Layer.effect(
       const deviceId = SecureRandom.uuidV4Unsafe();
       const psk = randomBytes(DEVICE_PSK_LEN);
       const credential = yield* upstream.issueCredential({
-        label: `${request.name} ${upstreamLabelMarker(fingerprint)}`,
+        label: n4SessionLabel(request.name, fingerprint),
         scopes: code.scopes,
       });
       yield* devices.add({

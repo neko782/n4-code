@@ -1,0 +1,64 @@
+{
+  "25b93acb997e0268": "Sparuj urządzenie",
+  "43157b62f6597c51": "Zarządzaj sparowanymi urządzeniami",
+  "d5673fb343e0df62": "Nieznany błąd.",
+  "6bb3f3f5cf99a9ae": "Wstrzymano. Żadne urządzenie nie może się połączyć; sparowane urządzenia pozostają sparowane.",
+  "5b8ff0d0d92f1960": "Brama nie działa, więc urządzenia nie mogą połączyć się z tym serwerem.",
+  "60fd4e99cb2763ef": [
+    "Sparowane urządzenia łączą się przez szyfrowaną bramę na porcie ",
+    ["port"],
+    "."
+  ],
+  "30bbb898c5cfde05": "Sparowane urządzenia",
+  "dc3efd230fd7c520": "Dostęp zdalny",
+  "000921abe9e01aad": "Zezwól na dostęp zdalny",
+  "4117587006aa2771": "Wstrzymać dostęp zdalny? Wszystkie połączone urządzenia zostaną od razu rozłączone.",
+  "8b0e95f35a951f50": "Nie udało się zmienić dostępu zdalnego",
+  "c004b5d419264bfc": [
+    "Rozparować ",
+    ["device"],
+    "? Zostanie od razu rozłączone i będzie potrzebować nowego kodu, aby sparować się ponownie."
+  ],
+  "6ee7f018cc1b25f8": "Nie udało się rozparować urządzenia",
+  "51a78111f9b7e7e4": ["Ostatnio widziane ", ["time"]],
+  "f0ddf810578b0df5": "Nigdy nie połączono",
+  "73a3e825faea662a": ["Akcje dla ", ["device"]],
+  "268821b0e1ba2cc5": "Nie udało się zmienić nazwy urządzenia",
+  "d8ce4e449b5ca83a": "Nazwa urządzenia",
+  "34a235917a595f07": "Sparuj urządzenie",
+  "fd63424cae7cc7dc": "Nie sparowano jeszcze żadnych urządzeń.",
+  "4f491a9ddc2de41f": [
+    "Sparowano ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "9b58f2028511dee4": "Rozparuj",
+  "546be46553a8497e": "Zmień nazwę urządzenia",
+  "e2bf8be9635a4ce2": "Nazwa jest widoczna tylko na tym serwerze.",
+  "1a3f775450a7a566": [["device"], " sparowano z ", ["environment"]],
+  "4084261b3f2c644b": ["Klucz ", ["fingerprint"], ". To nie Ty? Rozparuj je w ustawieniach."],
+  "7318a28388701a81": "Przegląd",
+  "32ab188f577e5bcf": "Kod parowania N4",
+  "71c39c3fd834a887": "Kopiuj kod parowania",
+  "772fd689e339f971": "Sparuj urządzenie",
+  "28f6336119859ad0": "W N4 Code na nowym urządzeniu wybierz Dodaj serwer i zeskanuj lub wklej ten kod. Kod działa tylko raz.",
+  "6e51b52719bfb958": [
+    "Sparowano ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "."
+  ],
+  "d05f505f492df111": "Ten kod wygasł.",
+  "c99799f32637c7c3": "Nowy kod",
+  "cfe33a1339881ed3": [
+    "Wygasa za ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ]
+}

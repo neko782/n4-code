@@ -1,0 +1,125 @@
+import {
+  EnvironmentSupervisor,
+  type EnvironmentRegistry,
+} from "@t3tools/client-runtime/connection";
+import {
+  createEnvironmentCommand,
+  createEnvironmentQueryAtomFamily,
+} from "@t3tools/client-runtime/state/runtime";
+import {
+  executeEnvironmentHttpRequest,
+  RemoteEnvironmentAuthFetchError,
+} from "@t3tools/client-runtime/rpc";
+import type { EnvironmentId } from "@t3tools/contracts";
+import { N4HttpApi } from "@t3tools/n4-gateway/api";
+import * as Effect from "effect/Effect";
+import * as Option from "effect/Option";
+import * as SubscriptionRef from "effect/SubscriptionRef";
+import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http";
+import * as HttpApiClient from "effect/http-api/HttpApiClient";
+import type { Atom, AtomRegistry } from "effect/reactivity";
+
+const REQUEST_TIMEOUT_MS = 8_000;
+
+type N4Client = HttpApiClient.ForApi<typeof N4HttpApi>;
+
+/**
+ * Calls `/api/n4/*` on the connected environment with this client's own session. N4 builds have
+ * no T3 Connect, so the session is a bearer token or, for the server's own browser, a cookie.
+ */
+const withN4Client = Effect.fn("n4.withN4Client")(function* <A, E, R>(
+  run: (client: N4Client) => Effect.Effect<A, E, R>,
+) {
+  const supervisor = yield* EnvironmentSupervisor.EnvironmentSupervisor;
+  const prepared = yield* SubscriptionRef.get(supervisor.prepared);
+  if (Option.isNone(prepared)) {
+    return yield* new RemoteEnvironmentAuthFetchError({
+      message: "The environment is not connected.",
+      cause: supervisor.target._tag,
+    });
+  }
+  const { httpBaseUrl, httpAuthorization } = prepared.value;
+  if (httpAuthorization?._tag === "Dpop") {
+    return yield* new RemoteEnvironmentAuthFetchError({
+      message: "N4 device control needs a direct session.",
+      cause: httpAuthorization._tag,
+    });
+  }
+  const baseUrl = new URL("/", httpBaseUrl).toString();
+  const client = yield* HttpApiClient.make(N4HttpApi, {
+    baseUrl,
+    ...(httpAuthorization === null
+      ? {}
+      : {
+          transformClient: (http: HttpClient.HttpClient) =>
+            http.pipe(
+              HttpClient.mapRequest(HttpClientRequest.bearerToken(httpAuthorization.token)),
+            ),
+        }),
+  });
+  const request = run(client);
+  return yield* executeEnvironmentHttpRequest(
+    `${baseUrl}api/n4`,
+    REQUEST_TIMEOUT_MS,
+    httpAuthorization === null
+      ? request.pipe(Effect.provideService(FetchHttpClient.RequestInit, { credentials: "include" }))
+      : request,
+  );
+});
+
+export function createN4EnvironmentAtoms<R, E>(
+  runtime: Atom.AtomRuntime<EnvironmentRegistry.EnvironmentRegistry | HttpClient.HttpClient | R, E>,
+  options: {
+    /**
+     * Devices connect and redeem credentials as upstream sessions, so the environment's access
+     * stream is the signal that the device list changed.
+     */
+    readonly refreshOn?: (environmentId: EnvironmentId) => Atom.Atom<unknown>;
+  } = {},
+) {
+  const devices = createEnvironmentQueryAtomFamily(runtime, {
+    label: "environment-data:n4:devices",
+    execute: (_input: null) => withN4Client((client) => client.n4.devices({ headers: {} })),
+    staleTimeMs: 5_000,
+    ...(options.refreshOn === undefined
+      ? {}
+      : { refreshTrigger: ({ environmentId }) => options.refreshOn!(environmentId) }),
+  });
+  const refresh = (registry: AtomRegistry.AtomRegistry, environmentId: EnvironmentId) =>
+    Effect.sync(() => registry.refresh(devices({ environmentId, input: null })));
+  const mutation = <Input, A, Err>(
+    label: string,
+    execute: (client: N4Client, input: Input) => Effect.Effect<A, Err, HttpClient.HttpClient>,
+  ) =>
+    createEnvironmentCommand(runtime, {
+      label: `environment-data:n4:${label}`,
+      execute: (input: Input, registry, environmentId) =>
+        withN4Client((client) => execute(client, input)).pipe(
+          Effect.tap(() => refresh(registry, environmentId)),
+        ),
+    });
+
+  return {
+    devices,
+    renameDevice: mutation("rename-device", (client, payload: { id: string; name: string }) =>
+      client.n4.renameDevice({ headers: {}, payload }),
+    ),
+    revokeDevice: mutation("revoke-device", (client, payload: { id: string }) =>
+      client.n4.revokeDevice({ headers: {}, payload }),
+    ),
+    setRemotePaused: mutation("set-remote-paused", (client, payload: { paused: boolean }) =>
+      client.n4.setRemotePaused({ headers: {}, payload }),
+    ),
+    /**
+     * A fresh single-use code per `attempt`, minted when a pairing view first reads it. Codes are
+     * never cached past their reader: closing the view drops the code.
+     */
+    pairingCode: createEnvironmentQueryAtomFamily(runtime, {
+      label: "environment-data:n4:pairing-code",
+      execute: (_input: { readonly attempt: number }) =>
+        withN4Client((client) => client.n4.createPairingCode({ headers: {} })),
+      staleTimeMs: Number.POSITIVE_INFINITY,
+      idleTtlMs: 0,
+    }),
+  };
+}

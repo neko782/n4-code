@@ -1,0 +1,17 @@
+diff --git a/apps/web/src/routes/__root.tsx b/apps/web/src/routes/__root.tsx
+index fcdaa14a866450ffae657ac0adfb6aedc5abf252..bee0b138de096a21bc5ff32c5567d56fed565019 100644
+--- a/apps/web/src/routes/__root.tsx
++++ b/apps/web/src/routes/__root.tsx
+@@ -1,3 +1,4 @@
++import { N4NewDeviceNotice } from "../n4/N4NewDeviceNotice";
+ import { type ServerLifecycleWelcomePayload } from "@t3tools/contracts";
+ import { scopedProjectKey, scopeProjectRef } from "@t3tools/client-runtime/environment";
+ import {
+@@ -216,6 +217,7 @@ function RootRouteBranch() {
+       <ProjectCloneToastCoordinator />
+       <ConnectDeviceApprovalCoordinator />
+       <AddProjectToMachineDialogHost />
++      <N4NewDeviceNotice />
+       <UseInAnotherAppDialogHost />
+       {import.meta.env.DEV && primaryEnvironmentAuthenticated ? <DevReplayHost /> : null}
+     </>

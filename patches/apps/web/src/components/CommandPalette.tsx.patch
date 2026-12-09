@@ -1,0 +1,18 @@
+diff --git a/apps/web/src/components/CommandPalette.tsx b/apps/web/src/components/CommandPalette.tsx
+index becf9952825e5e74583615a3fa3156d43e3e89d0..cbfa6c2e31ba391e5a3e1e5b8f590eb690164e1e 100644
+--- a/apps/web/src/components/CommandPalette.tsx
++++ b/apps/web/src/components/CommandPalette.tsx
+@@ -1,3 +1,4 @@
++import { n4CommandPaletteActions } from "~/n4/commandPalette";
+ import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
+ import { msg, T, useGT, useMessages, Var } from "gt-react";
+ import { m, type MessageResolver } from "../i18n/messages";
+@@ -1788,6 +1789,8 @@ function OpenCommandPaletteDialog(props: {
+     },
+   });
+ 
++  actionItems.push(...n4CommandPaletteActions(gt, primaryEnvironmentId, navigate));
++
+   if (newProjectEnvironmentOptions.length > 0) {
+     actionItems.push({
+       kind: "action",

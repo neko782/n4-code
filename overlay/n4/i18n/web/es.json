@@ -1,0 +1,67 @@
+{
+  "25b93acb997e0268": "Emparejar un dispositivo",
+  "43157b62f6597c51": "Administrar dispositivos emparejados",
+  "d5673fb343e0df62": "Error desconocido.",
+  "6bb3f3f5cf99a9ae": "En pausa. Ningún dispositivo puede conectarse; los dispositivos emparejados siguen emparejados.",
+  "5b8ff0d0d92f1960": "La pasarela no está en ejecución, así que los dispositivos no pueden llegar a este servidor.",
+  "60fd4e99cb2763ef": [
+    "Los dispositivos emparejados se conectan a través de la pasarela cifrada en el puerto ",
+    ["port"],
+    "."
+  ],
+  "30bbb898c5cfde05": "Dispositivos emparejados",
+  "dc3efd230fd7c520": "Acceso remoto",
+  "000921abe9e01aad": "Permitir acceso remoto",
+  "4117587006aa2771": "¿Pausar el acceso remoto? Todos los dispositivos conectados se desconectan ahora.",
+  "8b0e95f35a951f50": "No se pudo cambiar el acceso remoto",
+  "c004b5d419264bfc": [
+    "¿Desemparejar ",
+    ["device"],
+    "? Se desconecta ahora y necesitará un código nuevo para volver a emparejarse."
+  ],
+  "6ee7f018cc1b25f8": "No se pudo desemparejar el dispositivo",
+  "51a78111f9b7e7e4": ["Visto por última vez ", ["time"]],
+  "f0ddf810578b0df5": "Nunca conectado",
+  "73a3e825faea662a": ["Acciones para ", ["device"]],
+  "268821b0e1ba2cc5": "No se pudo cambiar el nombre del dispositivo",
+  "d8ce4e449b5ca83a": "Nombre del dispositivo",
+  "34a235917a595f07": "Emparejar dispositivo",
+  "fd63424cae7cc7dc": "Aún no hay dispositivos emparejados.",
+  "4f491a9ddc2de41f": [
+    "Emparejado ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "9b58f2028511dee4": "Desemparejar",
+  "546be46553a8497e": "Cambiar nombre del dispositivo",
+  "e2bf8be9635a4ce2": "El nombre solo se muestra en este servidor.",
+  "1a3f775450a7a566": [["device"], " se emparejó con ", ["environment"]],
+  "4084261b3f2c644b": [
+    "Clave ",
+    ["fingerprint"],
+    ". ¿No fuiste tú? Desemparéjalo en la configuración."
+  ],
+  "7318a28388701a81": "Revisar",
+  "32ab188f577e5bcf": "Código de emparejamiento de N4",
+  "71c39c3fd834a887": "Copiar código de emparejamiento",
+  "772fd689e339f971": "Emparejar un dispositivo",
+  "28f6336119859ad0": "En N4 Code, en el dispositivo nuevo, elige Añadir servidor y escanea o pega este código. El código funciona una sola vez.",
+  "6e51b52719bfb958": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " emparejado."
+  ],
+  "d05f505f492df111": "Este código caducó.",
+  "c99799f32637c7c3": "Código nuevo",
+  "cfe33a1339881ed3": [
+    "Caduca en ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ]
+}

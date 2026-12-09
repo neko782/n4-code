@@ -5,6 +5,7 @@ import {
   type EnvironmentInternalError,
 } from "@t3tools/contracts";
 import { isN4Build } from "@t3tools/n4-build";
+import { parseN4SessionLabel } from "@t3tools/n4-gateway";
 import { N4HttpApi } from "@t3tools/n4-gateway/api";
 import * as N4Gateway from "@t3tools/n4-gateway/server";
 import * as Duration from "effect/Duration";
@@ -42,10 +43,10 @@ const layerUpstreamAuth = Layer.effect(
         return issued.credential;
       }),
       revokeSessions: Effect.fn("N4UpstreamAuth.revokeSessions")(
-        function* (labelMarker) {
+        function* (fingerprint) {
           const sessions = yield* auth.listSessions();
-          const matching = sessions.filter((session) =>
-            session.client.label?.endsWith(labelMarker),
+          const matching = sessions.filter(
+            (session) => parseN4SessionLabel(session.client.label)?.fingerprint === fingerprint,
           );
           yield* Effect.forEach(matching, (session) => auth.revokeSession(session.sessionId), {
             discard: true,

@@ -1,0 +1,66 @@
+{
+  "25b93acb997e0268": "Gerät koppeln",
+  "43157b62f6597c51": "Gekoppelte Geräte verwalten",
+  "d5673fb343e0df62": "Unbekannter Fehler.",
+  "6bb3f3f5cf99a9ae": "Pausiert. Kein Gerät kann sich verbinden; gekoppelte Geräte bleiben gekoppelt.",
+  "5b8ff0d0d92f1960": "Das Gateway läuft nicht, daher können Geräte diesen Server nicht erreichen.",
+  "60fd4e99cb2763ef": [
+    "Gekoppelte Geräte verbinden sich über das verschlüsselte Gateway auf Port ",
+    ["port"],
+    "."
+  ],
+  "30bbb898c5cfde05": "Gekoppelte Geräte",
+  "dc3efd230fd7c520": "Fernzugriff",
+  "000921abe9e01aad": "Fernzugriff erlauben",
+  "4117587006aa2771": "Fernzugriff pausieren? Alle verbundenen Geräte werden sofort getrennt.",
+  "8b0e95f35a951f50": "Fernzugriff konnte nicht geändert werden",
+  "c004b5d419264bfc": [
+    ["device"],
+    " entkoppeln? Das Gerät wird sofort getrennt und braucht einen neuen Code, um sich wieder zu koppeln."
+  ],
+  "6ee7f018cc1b25f8": "Gerät konnte nicht entkoppelt werden",
+  "51a78111f9b7e7e4": ["Zuletzt gesehen ", ["time"]],
+  "f0ddf810578b0df5": "Nie verbunden",
+  "73a3e825faea662a": ["Aktionen für ", ["device"]],
+  "268821b0e1ba2cc5": "Gerät konnte nicht umbenannt werden",
+  "d8ce4e449b5ca83a": "Gerätename",
+  "34a235917a595f07": "Gerät koppeln",
+  "fd63424cae7cc7dc": "Noch keine Geräte gekoppelt.",
+  "4f491a9ddc2de41f": [
+    "Gekoppelt ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "9b58f2028511dee4": "Entkoppeln",
+  "546be46553a8497e": "Gerät umbenennen",
+  "e2bf8be9635a4ce2": "Der Name ist nur auf diesem Server sichtbar.",
+  "1a3f775450a7a566": [["device"], " wurde mit ", ["environment"], " gekoppelt"],
+  "4084261b3f2c644b": [
+    "Schlüssel ",
+    ["fingerprint"],
+    ". Nicht du? Entkopple es in den Einstellungen."
+  ],
+  "7318a28388701a81": "Prüfen",
+  "32ab188f577e5bcf": "N4-Kopplungscode",
+  "71c39c3fd834a887": "Kopplungscode kopieren",
+  "772fd689e339f971": "Gerät koppeln",
+  "28f6336119859ad0": "Wähle in N4 Code auf dem neuen Gerät „Server hinzufügen“ und scanne oder füge diesen Code ein. Der Code funktioniert nur einmal.",
+  "6e51b52719bfb958": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " ist gekoppelt."
+  ],
+  "d05f505f492df111": "Dieser Code ist abgelaufen.",
+  "c99799f32637c7c3": "Neuer Code",
+  "cfe33a1339881ed3": [
+    "Läuft ab in ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ]
+}

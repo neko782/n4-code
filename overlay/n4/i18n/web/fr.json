@@ -1,0 +1,67 @@
+{
+  "25b93acb997e0268": "Appairer un appareil",
+  "43157b62f6597c51": "Gérer les appareils appairés",
+  "d5673fb343e0df62": "Erreur inconnue.",
+  "6bb3f3f5cf99a9ae": "En pause. Aucun appareil ne peut se connecter ; les appareils appairés le restent.",
+  "5b8ff0d0d92f1960": "La passerelle ne fonctionne pas, les appareils ne peuvent donc pas joindre ce serveur.",
+  "60fd4e99cb2763ef": [
+    "Les appareils appairés se connectent via la passerelle chiffrée sur le port ",
+    ["port"],
+    "."
+  ],
+  "30bbb898c5cfde05": "Appareils appairés",
+  "dc3efd230fd7c520": "Accès à distance",
+  "000921abe9e01aad": "Autoriser l’accès à distance",
+  "4117587006aa2771": "Mettre en pause l’accès à distance ? Tous les appareils connectés sont déconnectés immédiatement.",
+  "8b0e95f35a951f50": "Impossible de modifier l’accès à distance",
+  "c004b5d419264bfc": [
+    "Désappairer ",
+    ["device"],
+    " ? Il est déconnecté immédiatement et aura besoin d’un nouveau code pour s’appairer à nouveau."
+  ],
+  "6ee7f018cc1b25f8": "Impossible de désappairer l’appareil",
+  "51a78111f9b7e7e4": ["Vu ", ["time"]],
+  "f0ddf810578b0df5": "Jamais connecté",
+  "73a3e825faea662a": ["Actions pour ", ["device"]],
+  "268821b0e1ba2cc5": "Impossible de renommer l’appareil",
+  "d8ce4e449b5ca83a": "Nom de l’appareil",
+  "34a235917a595f07": "Appairer un appareil",
+  "fd63424cae7cc7dc": "Aucun appareil appairé pour l’instant.",
+  "4f491a9ddc2de41f": [
+    "Appairé ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "9b58f2028511dee4": "Désappairer",
+  "546be46553a8497e": "Renommer l’appareil",
+  "e2bf8be9635a4ce2": "Le nom n’apparaît que sur ce serveur.",
+  "1a3f775450a7a566": [["device"], " appairé avec ", ["environment"]],
+  "4084261b3f2c644b": [
+    "Clé ",
+    ["fingerprint"],
+    ". Ce n’était pas vous ? Désappairez-le dans les réglages."
+  ],
+  "7318a28388701a81": "Examiner",
+  "32ab188f577e5bcf": "Code d’appairage N4",
+  "71c39c3fd834a887": "Copier le code d’appairage",
+  "772fd689e339f971": "Appairer un appareil",
+  "28f6336119859ad0": "Dans N4 Code sur le nouvel appareil, choisissez Ajouter un serveur, puis scannez ou collez ce code. Le code ne fonctionne qu’une fois.",
+  "6e51b52719bfb958": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " est appairé."
+  ],
+  "d05f505f492df111": "Ce code a expiré.",
+  "c99799f32637c7c3": "Nouveau code",
+  "cfe33a1339881ed3": [
+    "Expire dans ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ]
+}

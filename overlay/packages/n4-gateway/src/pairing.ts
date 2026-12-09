@@ -73,6 +73,23 @@ export function keyFingerprint(publicKey: Uint8Array): string {
   return hex.match(/.{4}/g)!.join(" ");
 }
 
+const SESSION_LABEL_MARKER = " · N4 ";
+
+/**
+ * The client label of a device's upstream sessions. Revoking the device finds them by it, and
+ * clients use it to tell N4 devices from other paired clients.
+ */
+export const n4SessionLabel = (name: string, fingerprint: string) =>
+  `${name}${SESSION_LABEL_MARKER}${fingerprint}`;
+
+export function parseN4SessionLabel(
+  label: string | undefined,
+): { readonly name: string; readonly fingerprint: string } | undefined {
+  const at = label?.lastIndexOf(SESSION_LABEL_MARKER) ?? -1;
+  if (!label || at < 0) return undefined;
+  return { name: label.slice(0, at), fingerprint: label.slice(at + SESSION_LABEL_MARKER.length) };
+}
+
 export interface PairingRequest {
   readonly name: string;
   /** X448 static key, hex. */
