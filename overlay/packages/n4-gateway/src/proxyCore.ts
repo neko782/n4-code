@@ -1,0 +1,110 @@
+import type { KeyPair, RandomBytes } from "@t3tools/n4-noise";
+
+import { connectClient } from "./handshake.ts";
+import type { CarrierSocket, MuxSession, MuxStream } from "./mux.ts";
+
+/** The part of a TCP socket the proxy uses; Node's `net.Socket` and react-native-tcp-socket fit. */
+export interface ProxiedSocket {
+  write(bytes: Uint8Array, callback: () => void): unknown;
+  end(): unknown;
+  destroy(): unknown;
+  pause(): unknown;
+  resume(): unknown;
+  readonly destroyed: boolean;
+  on(event: "data", listener: (chunk: Uint8Array | string) => void): unknown;
+  on(event: "end" | "close" | "error", listener: () => void): unknown;
+}
+
+const toBytes = (chunk: Uint8Array | string) =>
+  typeof chunk === "string" ? new TextEncoder().encode(chunk) : chunk;
+
+/** Pipes a TCP socket through a mux stream both ways, with the stream's window as backpressure. */
+export function bridgeSocket(stream: MuxStream, socket: ProxiedSocket): void {
+  stream.onData = (bytes) => {
+    socket.write(bytes, () => stream.consumed(bytes.length));
+  };
+  stream.onEnd = () => socket.end();
+  stream.onDrain = () => socket.resume();
+  stream.onClose = (error) => {
+    if (error) socket.destroy();
+  };
+  socket.on("data", (chunk) => {
+    if (!stream.write(toBytes(chunk))) socket.pause();
+  });
+  socket.on("end", () => stream.end());
+  socket.on("close", () => {
+    if (!stream.isClosed) stream.reset();
+  });
+  socket.on("error", () => stream.reset());
+}
+
+export interface ProxySessionOptions {
+  /** The gateway's WebSocket URL (`ws://` on a LAN, `wss://` through a tunnel), read per session. */
+  readonly url: string | (() => string | Promise<string>);
+  readonly createSocket: (url: string) => CarrierSocket;
+  readonly serverStaticKey: Uint8Array;
+  readonly staticKeyPair: KeyPair;
+  readonly psk: Uint8Array;
+  readonly random?: RandomBytes | undefined;
+  readonly onSessionClosed?: ((reason: string) => void) | undefined;
+  /** A session could not be opened, so the next one may want a fresh address. */
+  readonly onConnectFailed?: (() => void) | undefined;
+}
+
+export interface ProxySessions {
+  /** Bridges a freshly accepted loopback socket into the shared session, opening it if needed. */
+  readonly attach: (socket: ProxiedSocket) => void;
+  /** Drops the current session so the next connection opens a new one, as after an app resume. */
+  readonly reset: (reason: string) => void;
+}
+
+/**
+ * One Noise session shared by every loopback connection. It opens on first use and again after
+ * it drops, so the app's own reconnects drive recovery.
+ */
+export function createProxySessions(options: ProxySessionOptions): ProxySessions {
+  let session: Promise<MuxSession> | undefined;
+
+  const current = (): Promise<MuxSession> => {
+    if (session) return session;
+    const opened = Promise.resolve(
+      typeof options.url === "string" ? options.url : options.url(),
+    ).then((url) =>
+      connectClient({
+        socket: options.createSocket(url),
+        serverStaticKey: options.serverStaticKey,
+        staticKeyPair: options.staticKeyPair,
+        psk: options.psk,
+        random: options.random,
+        onClose: (reason) => {
+          if (session === opened) session = undefined;
+          options.onSessionClosed?.(reason);
+        },
+      }),
+    );
+    opened.catch(() => {
+      if (session === opened) session = undefined;
+      options.onConnectFailed?.();
+    });
+    session = opened;
+    return opened;
+  };
+
+  return {
+    attach: (socket) => {
+      socket.pause();
+      current()
+        .then((live) => {
+          if (socket.destroyed) return;
+          bridgeSocket(live.openStream(), socket);
+          socket.resume();
+        })
+        .catch(() => socket.destroy());
+    },
+    reset: (reason) => {
+      const dropped = session;
+      session = undefined;
+      void dropped?.then((live) => live.close(reason)).catch(() => undefined);
+    },
+  };
+}

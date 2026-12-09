@@ -107,6 +107,17 @@ export function createN4EnvironmentAtoms<R, E>(
     revokeDevice: mutation("revoke-device", (client, payload: { id: string }) =>
       client.n4.revokeDevice({ headers: {}, payload }),
     ),
+    /** Unpairs this client's own device, found by its key fingerprint, before it forgets the server. */
+    unpairSelf: mutation("unpair-self", (client, fingerprint: string) =>
+      client.n4.devices({ headers: {} }).pipe(
+        Effect.flatMap((snapshot) => {
+          const self = snapshot.devices.find((device) => device.fingerprint === fingerprint);
+          return self === undefined
+            ? Effect.void
+            : client.n4.revokeDevice({ headers: {}, payload: { id: self.id } });
+        }),
+      ),
+    ),
     setRemotePaused: mutation("set-remote-paused", (client, payload: { paused: boolean }) =>
       client.n4.setRemotePaused({ headers: {}, payload }),
     ),

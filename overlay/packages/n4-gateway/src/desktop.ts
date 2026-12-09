@@ -36,6 +36,8 @@ export const N4ForgetServerInput = Schema.Struct({ httpBaseUrl: Schema.String })
 export interface N4DesktopBridge {
   /** Pairs with a server and starts its loopback proxy. */
   readonly pairServer: (input: N4PairServerInput) => Promise<N4PairServerResult>;
+  /** This desktop's device key fingerprint, as servers list it; null before the first pairing. */
+  readonly identityFingerprint: () => Promise<string | null>;
   /** Stops the proxy behind a saved environment and drops its keys. */
   readonly forgetServer: (httpBaseUrl: string) => Promise<void>;
 }

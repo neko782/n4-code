@@ -8,7 +8,11 @@ import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
 import * as DesktopIpc from "../ipc/DesktopIpc.ts";
-import { N4_FORGET_SERVER_CHANNEL, N4_PAIR_SERVER_CHANNEL } from "./channels.ts";
+import {
+  N4_FORGET_SERVER_CHANNEL,
+  N4_IDENTITY_FINGERPRINT_CHANNEL,
+  N4_PAIR_SERVER_CHANNEL,
+} from "./channels.ts";
 import * as DesktopN4Remotes from "./DesktopN4Remotes.ts";
 
 /** Registers the N4 IPC methods and reopens the proxies of saved servers in the background. */
@@ -35,6 +39,16 @@ export const installN4Desktop = Effect.fn("desktop.n4.install")(function* () {
       result: Schema.Void,
       handler: Effect.fn("desktop.ipc.n4.forgetServer")(function* ({ httpBaseUrl }) {
         yield* remotes.forget(httpBaseUrl);
+      }),
+    }),
+  );
+  yield* ipc.handle(
+    DesktopIpc.makeIpcMethod({
+      channel: N4_IDENTITY_FINGERPRINT_CHANNEL,
+      payload: Schema.Void,
+      result: Schema.NullOr(Schema.String),
+      handler: Effect.fn("desktop.ipc.n4.identityFingerprint")(function* () {
+        return yield* remotes.identityFingerprint;
       }),
     }),
   );

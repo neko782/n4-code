@@ -15,3 +15,20 @@ export { PROLOGUE } from "./protocol.ts";
 export * from "./pairing.ts";
 export { pairDevice, type PairDeviceOptions } from "./pairDevice.ts";
 export * from "./discovery.ts";
+export {
+  bridgeSocket,
+  createProxySessions,
+  type ProxiedSocket,
+  type ProxySessionOptions,
+  type ProxySessions,
+} from "./proxyCore.ts";
+export {
+  gatewayUrlFromAddress,
+  pairRemoteWith,
+  RemoteAddressError,
+  remoteSessionOptions,
+  type LocateGateway,
+  type PairRemoteWithOptions,
+  type RemoteSessionOptions,
+  type SavedRemote,
+} from "./remote.ts";

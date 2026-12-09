@@ -12,7 +12,8 @@ import {
 } from "./discovery.ts";
 import type { CarrierSocket } from "./mux.ts";
 import { discoverOnLan } from "./node/discovery.ts";
-import { gatewayUrlFromAddress, pairRemote, startRemoteProxy } from "./node/remote.ts";
+import { pairRemote, startRemoteProxy } from "./node/remote.ts";
+import { gatewayUrlFromAddress } from "./remote.ts";
 import { pairDevice } from "./pairDevice.ts";
 import {
   decodeBase32,

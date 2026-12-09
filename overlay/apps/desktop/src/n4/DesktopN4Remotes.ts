@@ -4,16 +4,14 @@ import * as NodeOS from "node:os";
 import type { N4PairServerInput, N4PairServerResult } from "@t3tools/n4-gateway/desktop";
 import {
   bytesToHex,
+  decodePairingCode,
   HandshakeFailedError,
   hexToBytes,
-  decodePairingCode,
-} from "@t3tools/n4-gateway";
-import {
-  pairRemote,
+  keyFingerprint,
   RemoteAddressError,
-  startRemoteProxy,
   type SavedRemote,
-} from "@t3tools/n4-gateway/node";
+} from "@t3tools/n4-gateway";
+import { pairRemote, startRemoteProxy } from "@t3tools/n4-gateway/node";
 import { generateKeyPair, keyPairFromSecret } from "@t3tools/n4-noise";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -79,6 +77,7 @@ export class DesktopN4Remotes extends Context.Service<
     readonly startSaved: Effect.Effect<void>;
     readonly pair: (input: N4PairServerInput) => Effect.Effect<N4PairServerResult>;
     readonly forget: (httpBaseUrl: string) => Effect.Effect<void, DesktopN4RemotesError>;
+    readonly identityFingerprint: Effect.Effect<string | null>;
   }
 >()("@t3tools/desktop/n4/DesktopN4Remotes") {}
 
@@ -232,7 +231,13 @@ const make = Effect.gen(function* () {
     }));
   });
 
-  return DesktopN4Remotes.of({ startSaved, pair, forget });
+  const identityFingerprint = Effect.gen(function* () {
+    if (!(yield* fileSystem.exists(documentPath))) return null;
+    const document = yield* read;
+    return keyFingerprint(keyPairFromSecret(hexToBytes(document.identitySecret)).publicKey);
+  }).pipe(Effect.orElseSucceed(() => null));
+
+  return DesktopN4Remotes.of({ startSaved, pair, forget, identityFingerprint });
 });
 
 export const layer = Layer.effect(DesktopN4Remotes, make);

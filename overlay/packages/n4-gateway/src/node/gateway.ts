@@ -8,7 +8,7 @@ import { WebSocketServer } from "ws";
 import { acceptClient, acceptPairing, type AuthorizedPeer } from "../handshake.ts";
 import type { CarrierSocket, MuxSession } from "../mux.ts";
 import { PAIRING_PATH_PREFIX } from "../pairing.ts";
-import { bridgeSocket } from "./bridge.ts";
+import { bridgeSocket } from "../proxyCore.ts";
 
 const MAX_PENDING_HANDSHAKES = 64;
 
