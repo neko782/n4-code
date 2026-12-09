@@ -1,0 +1,21 @@
+diff --git a/apps/mobile/src/features/settings/SettingsEnvironmentDetailRouteScreen.tsx b/apps/mobile/src/features/settings/SettingsEnvironmentDetailRouteScreen.tsx
+index b647eef1b5884ddecc872560955985174d43b9a9..160ada6e2db6945a27b4ad96c4394678f6cd48a4 100644
+--- a/apps/mobile/src/features/settings/SettingsEnvironmentDetailRouteScreen.tsx
++++ b/apps/mobile/src/features/settings/SettingsEnvironmentDetailRouteScreen.tsx
+@@ -33,6 +33,8 @@ import { useAtomCommand } from "../../state/use-atom-command";
+ import { useRemoteConnections } from "../../state/use-remote-environment-registry";
+ import { ConnectionEnvironmentRow } from "../connection/ConnectionEnvironmentRow";
+ import { EnvironmentRoutesSection } from "./EnvironmentRoutesSection";
++import { isN4Build } from "@t3tools/n4-build";
++import { N4DevicesSection } from "../../n4/N4DevicesSection";
+ import { OutdatedServerUpdateSection } from "./OutdatedServerUpdateSection";
+ import { ListActionRow as SettingsActionRow } from "../../components/ui/ListActionRow";
+ import { SettingsScreen } from "./components/SettingsScreen";
+@@ -249,6 +251,7 @@ function EnvironmentDetail({ environmentId }: { readonly environmentId: Environm
+                 navigation.navigate("SettingsEnvironmentNew", { routeFor: environmentId })
+               }
+             />
++            {isN4Build() && connected ? <N4DevicesSection environmentId={environmentId} /> : null}
+             {outdated ? (
+               <OutdatedServerUpdateSection
+                 environmentId={environmentId}

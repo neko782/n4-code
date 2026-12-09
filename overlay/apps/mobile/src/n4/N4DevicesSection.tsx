@@ -1,0 +1,263 @@
+import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
+import {
+  isAtomCommandInterrupted,
+  squashAtomCommandFailure,
+  type AtomCommandResult,
+} from "@t3tools/client-runtime/state/runtime";
+import { AuthAccessReadScope, AuthAccessWriteScope, type EnvironmentId } from "@t3tools/contracts";
+import type { N4DeviceSummary } from "@t3tools/n4-gateway/api";
+import { QrCode } from "@t3tools/shared/qrCode";
+import * as Clipboard from "expo-clipboard";
+import { useGT, useMessages } from "gt-react-native";
+import { useState } from "react";
+import { View } from "react-native";
+import Svg, { Path, Rect } from "react-native-svg";
+
+import { AppText as Text } from "../components/ui/AppText";
+import { Button } from "../components/ui/Button";
+import * as Dialog from "../components/ui/Dialog";
+import { ListActionRow } from "../components/ui/ListActionRow";
+import { ListRow } from "../components/ui/ListRow";
+import { SettingsSection } from "../features/settings/components/SettingsSection";
+import { SettingsSwitchRow } from "../features/settings/components/SettingsSwitchRow";
+import { m as resolveMessage } from "../i18n/messages";
+import { relativeTime } from "../lib/time";
+import { useEnvironmentQuery } from "../state/query";
+import { useEnvironmentScope } from "../state/session";
+import { useAtomCommand } from "../state/use-atom-command";
+import { n4Environment } from "./state";
+
+const QR_SIZE = 200;
+
+function qrPath(value: string): { readonly path: string; readonly size: number } {
+  const code = QrCode.encodeText(value, QrCode.Ecc.MEDIUM);
+  const commands: string[] = [];
+  for (let y = 0; y < code.size; y += 1) {
+    let start = -1;
+    for (let x = 0; x <= code.size; x += 1) {
+      const dark = x < code.size && code.getModule(x, y);
+      if (dark && start === -1) start = x;
+      if (dark || start === -1) continue;
+      commands.push(`M${start + 2} ${y + 2}h${x - start}v1H${start + 2}z`);
+      start = -1;
+    }
+  }
+  return { path: commands.join(""), size: code.size + 4 };
+}
+
+function useReportFailure() {
+  const gt = useGT();
+  return (title: string, result: AtomCommandResult<unknown, unknown>) => {
+    if (result._tag === "Success" || isAtomCommandInterrupted(result)) return;
+    const failure = squashAtomCommandFailure(result);
+    Dialog.alert(
+      title,
+      failure instanceof Error
+        ? (thrownErrorMessage(failure, resolveMessage) ?? failure.message)
+        : gt`Unknown error.`,
+    );
+  };
+}
+
+/** Devices paired with this server through the N4 gateway, and its remote access switch. */
+export function N4DevicesSection({ environmentId }: { readonly environmentId: EnvironmentId }) {
+  const gt = useGT();
+  const canRead = useEnvironmentScope(environmentId, AuthAccessReadScope);
+  const canWrite = useEnvironmentScope(environmentId, AuthAccessWriteScope);
+  const query = useEnvironmentQuery(
+    canRead ? n4Environment.devices({ environmentId, input: null }) : null,
+  );
+  const setRemotePaused = useAtomCommand(n4Environment.setRemotePaused, { reportFailure: false });
+  const reportFailure = useReportFailure();
+  const [pairingAttempt, setPairingAttempt] = useState<number | null>(null);
+  const snapshot = query.data;
+  if (!canRead) return null;
+
+  const changeRemote = async (enabled: boolean) => {
+    reportFailure(
+      gt`Could not change remote access`,
+      await setRemotePaused({ environmentId, input: { paused: !enabled } }),
+    );
+  };
+
+  return (
+    <SettingsSection title={gt`Paired devices`}>
+      <SettingsSwitchRow
+        icon="wifi"
+        label={gt`Remote access`}
+        subtitle={
+          snapshot === null
+            ? gt`Loading…`
+            : snapshot.remotePaused
+              ? gt`Paused. No device can connect; paired devices stay paired.`
+              : gt`Paired devices connect through the encrypted gateway.`
+        }
+        disabled={!canWrite || snapshot === null}
+        value={snapshot === null ? false : !snapshot.remotePaused}
+        onValueChange={(enabled) => {
+          if (enabled) return void changeRemote(true);
+          Dialog.confirm({
+            title: gt`Pause remote access?`,
+            message: gt`Every connected device is disconnected now.`,
+            confirmText: gt`Pause`,
+            destructive: true,
+            onConfirm: () => void changeRemote(false),
+          });
+        }}
+      />
+      {snapshot?.devices.map((device) => (
+        <DeviceRow
+          key={device.id}
+          environmentId={environmentId}
+          device={device}
+          canWrite={canWrite}
+        />
+      ))}
+      {query.error !== null ? (
+        <Text className="px-4 py-3 text-sm text-danger-foreground">{query.error}</Text>
+      ) : null}
+      {canWrite && pairingAttempt !== null ? (
+        <PairingCodeCard
+          environmentId={environmentId}
+          attempt={pairingAttempt}
+          onRenew={() => setPairingAttempt(pairingAttempt + 1)}
+          onDone={() => setPairingAttempt(null)}
+        />
+      ) : canWrite ? (
+        <ListActionRow
+          icon="qrcode.viewfinder"
+          label={gt`Pair a device`}
+          disabled={snapshot?.remotePaused ?? true}
+          onPress={() => setPairingAttempt(Date.now())}
+        />
+      ) : null}
+    </SettingsSection>
+  );
+}
+
+function DeviceRow({
+  environmentId,
+  device,
+  canWrite,
+}: {
+  readonly environmentId: EnvironmentId;
+  readonly device: N4DeviceSummary;
+  readonly canWrite: boolean;
+}) {
+  const gt = useGT();
+  const messages = useMessages();
+  const rename = useAtomCommand(n4Environment.renameDevice, { reportFailure: false });
+  const revoke = useAtomCommand(n4Environment.revokeDevice, { reportFailure: false });
+  const reportFailure = useReportFailure();
+  const seen = device.online
+    ? gt`Connected`
+    : device.lastSeenAt
+      ? gt`Last seen ${{ time: relativeTime(device.lastSeenAt, undefined, messages) }}`
+      : gt`Never connected`;
+
+  const openActions = () =>
+    Dialog.alert(device.name, device.fingerprint, [
+      { text: gt`Cancel`, style: "cancel" },
+      {
+        text: gt`Rename…`,
+        onPress: () =>
+          Dialog.prompt({
+            title: gt`Rename device`,
+            message: gt`The name only shows on this server.`,
+            initialValue: device.name,
+            confirmText: gt`Save`,
+            onConfirm: (value) => {
+              const name = value.trim().slice(0, 64);
+              if (name === "" || name === device.name) return;
+              void rename({ environmentId, input: { id: device.id, name } }).then((result) =>
+                reportFailure(gt`Could not rename the device`, result),
+              );
+            },
+          }),
+      },
+      {
+        text: gt`Unpair`,
+        style: "destructive",
+        onPress: () =>
+          Dialog.confirm({
+            title: gt`Unpair ${{ device: device.name }}?`,
+            message: gt`It is disconnected now and needs a new code to pair again.`,
+            confirmText: gt`Unpair`,
+            destructive: true,
+            onConfirm: () =>
+              void revoke({ environmentId, input: { id: device.id } }).then((result) =>
+                reportFailure(gt`Could not unpair the device`, result),
+              ),
+          }),
+      },
+    ]);
+
+  return (
+    <ListRow
+      icon={{ ios: "iphone", android: "smartphone" }}
+      label={device.name}
+      description={`${seen} · ${device.fingerprint}`}
+      disabled={!canWrite}
+      onPress={openActions}
+    />
+  );
+}
+
+function PairingCodeCard({
+  environmentId,
+  attempt,
+  onRenew,
+  onDone,
+}: {
+  readonly environmentId: EnvironmentId;
+  readonly attempt: number;
+  readonly onRenew: () => void;
+  readonly onDone: () => void;
+}) {
+  const gt = useGT();
+  const query = useEnvironmentQuery(
+    n4Environment.pairingCode({ environmentId, input: { attempt } }),
+  );
+  const issued = query.data;
+  const qr = issued ? qrPath(issued.code) : null;
+  const expires = issued
+    ? new Date(issued.expiresAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+    : null;
+
+  return (
+    <View className="items-center gap-3 px-4 py-4">
+      {qr ? (
+        <View className="rounded-2xl bg-white p-2">
+          <Svg width={QR_SIZE} height={QR_SIZE} viewBox={`0 0 ${qr.size} ${qr.size}`}>
+            <Rect width={qr.size} height={qr.size} fill="#ffffff" />
+            <Path d={qr.path} fill="#000000" />
+          </Svg>
+        </View>
+      ) : (
+        <Text className="text-sm text-foreground-muted">{query.error ?? gt`Creating a code…`}</Text>
+      )}
+      {issued ? (
+        <>
+          <Text selectable className="text-center font-mono text-xs text-foreground">
+            {issued.code}
+          </Text>
+          <Text className="text-center text-sm text-foreground-muted">
+            {gt`Scan or paste it in N4 Code on the new device. It works once and expires at ${{ time: expires ?? "" }}.`}
+          </Text>
+        </>
+      ) : null}
+      <View className="w-full flex-row justify-center gap-2 pt-1">
+        {issued ? (
+          <Button
+            tone="text"
+            size="compact"
+            label={gt`Copy`}
+            onPress={() => void Clipboard.setStringAsync(issued.code)}
+          />
+        ) : null}
+        <Button tone="text" size="compact" label={gt`New code`} onPress={onRenew} />
+        <Button tone="text" size="compact" label={gt`Done`} onPress={onDone} />
+      </View>
+    </View>
+  );
+}

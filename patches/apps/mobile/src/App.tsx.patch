@@ -1,0 +1,17 @@
+diff --git a/apps/mobile/src/App.tsx b/apps/mobile/src/App.tsx
+index 01172459917473514528c39bcf9d876a80e922e9..bfabc98b5a82c8c847f4e86a973d46a5e7a0f9c7 100644
+--- a/apps/mobile/src/App.tsx
++++ b/apps/mobile/src/App.tsx
+@@ -1,3 +1,4 @@
++import { installN4AppServices } from "./n4/remotes";
+ import { installPermissionUpdateNotice } from "./features/connection/permissionUpdateNotice";
+ import { installComposerAttachmentUploads } from "./state/composer-attachment-uploads";
+ import { installThreadOutboxDelivery } from "./state/threadOutboxDelivery";
+@@ -227,6 +228,7 @@ function installForegroundReturns(): () => void {
+ }
+ 
+ const appServiceDisposers = [
++  ...installN4AppServices(),
+   // Building the connection runtime connects every saved environment. Starting here rather than at
+   // the first screen read lets the handshakes, several round trips on a slow network, overlap the
+   // first render instead of following it.

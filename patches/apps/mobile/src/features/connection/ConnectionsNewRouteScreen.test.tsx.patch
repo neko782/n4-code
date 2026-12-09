@@ -1,0 +1,12 @@
+diff --git a/apps/mobile/src/features/connection/ConnectionsNewRouteScreen.test.tsx b/apps/mobile/src/features/connection/ConnectionsNewRouteScreen.test.tsx
+index 8c61f84761fec241b8440714e382d8c5d1f59115..c718398e3f8de0ae2ee0dac699ae5fe28ce6d9a4 100644
+--- a/apps/mobile/src/features/connection/ConnectionsNewRouteScreen.test.tsx
++++ b/apps/mobile/src/features/connection/ConnectionsNewRouteScreen.test.tsx
+@@ -53,6 +53,7 @@ vi.mock("expo-haptics", () => ({
+ }));
+ vi.mock("../../components/ui/ListRow", () => ({ ListRow: () => null }));
+ vi.mock("../../components/ui/Dialog", () => ({ alert: vi.fn() }));
++vi.mock("../../n4/N4PairingForm", () => ({ N4PairingForm: () => null }));
+ vi.mock("../../components/ui/ScreenScrollView", () => ({ ScreenScrollView: Children }));
+ vi.mock("../../components/ui/AppText", () => ({
+   AppText: ({ children }: { children?: ReactNode }) => <span>{children}</span>,

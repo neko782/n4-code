@@ -1,0 +1,18 @@
+diff --git a/apps/mobile/src/state/use-remote-environment-registry.ts b/apps/mobile/src/state/use-remote-environment-registry.ts
+index 5a55087e887beec1bc7f9c22936bfca58d1f03e7..5401cb9ab32c4c673e39c3d8ab273bcb818dbee5 100644
+--- a/apps/mobile/src/state/use-remote-environment-registry.ts
++++ b/apps/mobile/src/state/use-remote-environment-registry.ts
+@@ -1,3 +1,4 @@
++import { withN4Removal } from "../n4/forget";
+ import * as Dialog from "../components/ui/Dialog";
+ import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
+ import { useAtomValue } from "@effect/atom-react";
+@@ -200,7 +201,7 @@ export function useRemoteConnections() {
+       text: m(msg("Remove")),
+       style: "destructive",
+       onPress: () => {
+-        void controller.removeEnvironment(environmentId);
++        void withN4Removal(environmentId, () => controller.removeEnvironment(environmentId));
+       },
+     } as const;
+     if (environment.isRelayManaged) {

@@ -1,0 +1,47 @@
+diff --git a/apps/mobile/src/features/connection/ConnectionsNewRouteScreen.tsx b/apps/mobile/src/features/connection/ConnectionsNewRouteScreen.tsx
+index 3e3dc2ddb6e48e75cc2273343779c83c7d84e5fa..abc49c9c58c38420121f16f7e91784ba0ecc86ee 100644
+--- a/apps/mobile/src/features/connection/ConnectionsNewRouteScreen.tsx
++++ b/apps/mobile/src/features/connection/ConnectionsNewRouteScreen.tsx
+@@ -39,6 +39,8 @@ import { splitEnvironmentSections } from "./environmentSections";
+ import { leaveSettingsPage } from "../settings/settings-navigation";
+ import { workspaceHasColumns } from "../layout/workspace/workspace-selection-store";
+ import { m } from "../../i18n/messages";
++import { isN4Build } from "@t3tools/n4-build";
++import { N4PairingForm } from "../../n4/N4PairingForm";
+ 
+ type ConnectionsNewRouteParams = {
+   readonly mode?: string;
+@@ -57,6 +59,15 @@ export function ConnectionsNewRouteScreen({
+   const routePairingUrl = pairingLinksAllowed() ? (params.pairingUrl?.trim() ?? "") : "";
+   const known = useAtomValue(linkedEnvironmentPrefillAtom);
+   const linked = known !== null && known.environmentId === params.linked ? known : null;
++  if (isN4Build()) {
++    return (
++      <N4PairingForm
++        routeFor={params.routeFor ?? linked?.environmentId}
++        ScanCard={PairingScanCard}
++        InputRow={PairingInputRow}
++      />
++    );
++  }
+   // A new prefill link replaces whatever the form held.
+   return (
+     <PairingForm
+@@ -306,6 +317,7 @@ const SCAN_RETICLE_RADIUS = 28;
+ 
+ function PairingScanCard(props: {
+   readonly cameraActive: boolean;
++  readonly caption?: string;
+   readonly onScan: (result: { readonly data: string }) => void;
+   readonly onScanPress: () => void;
+ }) {
+@@ -385,7 +397,8 @@ function PairingScanCard(props: {
+           )}
+         </View>
+         <Text className={cn("text-center text-sm", light ? "text-black/70" : "text-white/80")}>
+-          {gt`Scan the code from ${{ command: "t3 pair" }} or desktop Connections settings`}
++          {props.caption ??
++            gt`Scan the code from ${{ command: "t3 pair" }} or desktop Connections settings`}
+         </Text>
+       </View>
+     </Pressable>

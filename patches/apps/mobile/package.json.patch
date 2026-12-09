@@ -1,12 +1,23 @@
 diff --git a/apps/mobile/package.json b/apps/mobile/package.json
-index 5c3371002bce76de2cb118016a297d84761cc784..b2531f7d619447f23beccfaed63a45f75e246125 100644
+index 5c3371002bce76de2cb118016a297d84761cc784..4a982534cc3fe6be7197bd40169dd482127fbcb3 100644
 --- a/apps/mobile/package.json
 +++ b/apps/mobile/package.json
-@@ -78,6 +78,7 @@
+@@ -78,6 +78,10 @@
      "@t3tools/mobile-review-diff-native": "file:./modules/t3-review-diff",
      "@t3tools/mobile-source-text": "file:./modules/t3-source-text",
      "@t3tools/mobile-terminal-native": "file:./modules/t3-terminal",
 +    "@t3tools/n4-build": "workspace:*",
++    "@t3tools/n4-client": "workspace:*",
++    "@t3tools/n4-gateway": "workspace:*",
++    "@t3tools/n4-noise": "workspace:*",
      "@t3tools/shared": "workspace:*",
      "@tabler/icons-react-native": "^3.44.0",
      "clsx": "^2.1.1",
+@@ -137,6 +141,7 @@
+     "react-native-safe-area-context": "~5.11.1",
+     "react-native-screens": "file:deps/react-native-screens-5.0.0-t3.63.tgz",
+     "react-native-svg": "15.16.1",
++    "react-native-tcp-socket": "6.4.3",
+     "react-native-webview": "14.0.1",
+     "react-native-worklets": "0.14.0",
+     "remark-gfm": "catalog:",
