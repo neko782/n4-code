@@ -58,7 +58,7 @@ export function N4UpdatesSection() {
   return (
     <SettingsSection title={gt`Updates`}>
       <SettingsSwitchRow
-        icon="arrow.triangle.2.circlepath"
+        icon="arrow.clockwise"
         label={gt`Check for updates automatically`}
         subtitle={
           nightly
