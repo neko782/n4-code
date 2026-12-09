@@ -51,10 +51,10 @@ jobs:
           set -euo pipefail
           tag="$(cut -s -d' ' -f2 upstream-stable.lock)"
           gh release list --repo "$GITHUB_REPOSITORY" --limit 200 --json tagName,isDraft --jq '.[] | select(.isDraft | not) | .tagName' > "$RUNNER_TEMP/tags"
-          version="$(node overlay/scripts/n4/release.ts stable-version --upstream-tag "$tag" --tags-file "$RUNNER_TEMP/tags")"
+          version="$(node tools/release.ts stable-version --upstream-tag "$tag" --tags-file "$RUNNER_TEMP/tags")"
           echo "ref=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
           echo "version=$version" >> "$GITHUB_OUTPUT"
-          echo "build-number=$(node overlay/scripts/n4/release.ts mobile-build-number)" >> "$GITHUB_OUTPUT"
+          echo "build-number=$(node tools/release.ts mobile-build-number)" >> "$GITHUB_OUTPUT"
           echo "N4 Code $version on upstream $tag" >> "$GITHUB_STEP_SUMMARY"
       - name: Report the failure
         if: failure()

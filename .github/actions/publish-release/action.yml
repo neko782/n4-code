@@ -53,7 +53,7 @@ runs:
         pin="$(git show "$REF:$lock" | cut -d' ' -f1)"
         upstream_tag="$(git show "$REF:$lock" | cut -s -d' ' -f2)"
         prev="$(gh release list --repo "$REPO" --limit 200 --json tagName \
-          | node overlay/scripts/n4/release.ts previous --channel "$CHANNEL" --before "$VERSION")"
+          | node tools/release.ts previous --channel "$CHANNEL" --before "$VERSION")"
         {
           echo "> N4 Code is an unofficial fork based on the T3 Code source code, not affiliated with T3 Tools, Inc."
           echo
@@ -79,7 +79,7 @@ runs:
         cat "$RUNNER_TEMP/notes.md" >> "$GITHUB_STEP_SUMMARY"
 
         base="https://github.com/$REPO/releases/download/$tag"
-        node overlay/scripts/n4/release.ts sidestore --channel "$CHANNEL" --version "$VERSION" \
+        node tools/release.ts sidestore --channel "$CHANNEL" --version "$VERSION" \
           --build-number "$BUILD_NUMBER" --ipa "release-assets/N4-Code-$VERSION.ipa" \
           --download-url "$base/N4-Code-$VERSION.ipa" --icon-url "$base/n4-icon.png" \
           --notes-file "$RUNNER_TEMP/notes.md" --repository "$REPO" \
@@ -146,7 +146,7 @@ runs:
       run: |
         set -euo pipefail
         gh release list --repo "$REPO" --limit 200 --json tagName \
-          | node overlay/scripts/n4/release.ts prune --keep 10 \
+          | node tools/release.ts prune --keep 10 \
           | while read -r tag; do
               [ -n "$tag" ] || continue
               echo "Deleting $tag"

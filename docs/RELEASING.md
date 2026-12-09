@@ -5,7 +5,7 @@ N4 Code is an unofficial fork based on the T3 Code source code, not affiliated w
 CI publishes GitHub Releases on `neko782/n4-code` for two channels. Nothing goes to app stores,
 EAS, npm or AUR, and nothing touches T3's release feeds. The versioning and URLs below live in one
 module, `overlay/packages/n4-build/src/release.ts`, which the workflows (through
-`overlay/scripts/n4/release.ts`), the desktop updater and the mobile update check all use.
+`tools/release.ts`), the desktop updater and the mobile update check all use.
 
 ## Channels and versions
 

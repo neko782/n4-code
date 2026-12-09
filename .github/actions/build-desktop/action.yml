@@ -5,7 +5,7 @@ description: >-
   electron-updater manifests, as the workflow artifact n4-desktop-<platform>-<arch>.
 inputs:
   version:
-    description: The N4 version (scripts/n4/release.ts)
+    description: The N4 version (tools/release.ts)
     required: true
   platform:
     description: linux, win or mac

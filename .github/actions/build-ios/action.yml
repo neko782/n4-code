@@ -6,10 +6,10 @@ description: >-
 inputs:
   version:
     required: true
-    description: The N4 version (scripts/n4/release.ts)
+    description: The N4 version (tools/release.ts)
   build-number:
     required: true
-    description: CFBundleVersion (scripts/n4/release.ts mobile-build-number)
+    description: CFBundleVersion (tools/release.ts mobile-build-number)
 runs:
   using: composite
   steps:

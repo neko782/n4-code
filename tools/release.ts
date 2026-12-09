@@ -1,19 +1,7 @@
 #!/usr/bin/env node
-// Release helpers for n4-code's workflows. Plain Node 24, no install needed: CI runs it straight
-// from n4-code's overlay/ as well as from a materialized tree.
-//
-//   node scripts/n4/release.ts nightly-version --date YYYYMMDD --run N [--desktop-package <path>]
-//   node scripts/n4/release.ts stable-version --upstream-tag vX.Y.Z [--tags-file <file>]
-//   node scripts/n4/release.ts mobile-build-number [--at <ISO date>]
-//   node scripts/n4/release.ts sidestore --channel C --version V --build-number N --ipa <file>
-//       --download-url <url> --icon-url <url> [--notes-file <file>] [--repository o/r] --out <file>
-//   node scripts/n4/release.ts prune --keep N < releases.json   (prints nightly tags to delete)
-//   node scripts/n4/release.ts previous --channel C --before V < releases.json
-//
-// releases.json is `gh release list --json tagName` output.
+// Release helpers for this repo's workflows: versions, SideStore source, nightly pruning.
 import * as NodeCrypto from "node:crypto";
 import * as NodeFS from "node:fs";
-import * as NodePath from "node:path";
 import * as NodeURL from "node:url";
 
 import {
@@ -24,9 +12,16 @@ import {
   n4StableVersion,
   sideStoreSource,
   type N4Channel,
-} from "../../packages/n4-build/src/release.ts";
+} from "../overlay/packages/n4-build/src/release.ts";
 
-const root = NodePath.resolve(NodePath.dirname(NodeURL.fileURLToPath(import.meta.url)), "../..");
+const USAGE = `node tools/release.ts nightly-version --date YYYYMMDD --run N --desktop-package <path>
+node tools/release.ts stable-version --upstream-tag vX.Y.Z [--tags-file <file>]
+node tools/release.ts mobile-build-number [--at <ISO date>]
+node tools/release.ts sidestore --channel C --version V --build-number N --ipa <file>
+    --download-url <url> --icon-url <url> [--notes-file <file>] [--repository o/r] --out <file>
+node tools/release.ts prune --keep N < releases.json   (prints nightly tags to delete)
+node tools/release.ts previous --channel C --before V < releases.json
+releases.json is \`gh release list --json tagName\` output.`;
 
 function option(args: ReadonlyArray<string>, name: string): string | undefined {
   const index = args.indexOf(name);
@@ -70,18 +65,21 @@ function main(argv: ReadonlyArray<string>): string {
   switch (command) {
     case "nightly-version": {
       const packagePath =
-        option(args, "--desktop-package") ?? NodePath.join(root, "apps/desktop/package.json");
-      const { version } = JSON.parse(NodeFS.readFileSync(packagePath, "utf8")) as { version: string };
+        required(args, "--desktop-package");
+      const { version } = JSON.parse(NodeFS.readFileSync(packagePath, "utf8")) as {
+        version: string;
+      };
       return n4NightlyVersion(version, required(args, "--date"), Number(required(args, "--run")));
     }
     case "stable-version": {
       const file = option(args, "--tags-file");
-      const tags = file === undefined ? [] : NodeFS.readFileSync(file, "utf8").split(/\s+/).filter(Boolean);
+      const tags =
+        file === undefined ? [] : NodeFS.readFileSync(file, "utf8").split(/\s+/).filter(Boolean);
       return n4StableVersion(required(args, "--upstream-tag"), tags);
     }
     case "mobile-build-number": {
       const at = option(args, "--at");
-      return String(n4MobileBuildNumber(at === undefined ? new Date() : new Date(at)));
+      return String(n4MobileBuildNumber(at === undefined ? Date.now() : Date.parse(at)));
     }
     case "sidestore": {
       const channel = required(args, "--channel");
@@ -114,11 +112,14 @@ function main(argv: ReadonlyArray<string>): string {
       return previousTag(releases, channel, required(args, "--before"));
     }
     default:
-      throw new Error(`unknown command ${command ?? "(none)"}`);
+      throw new Error(`unknown command ${command ?? "(none)"}\n${USAGE}`);
   }
 }
 
-if (process.argv[1] !== undefined && NodeURL.pathToFileURL(process.argv[1]).href === import.meta.url) {
+if (
+  process.argv[1] !== undefined &&
+  NodeURL.pathToFileURL(process.argv[1]).href === import.meta.url
+) {
   try {
     const output = main(process.argv.slice(2));
     if (output !== "") console.log(output);

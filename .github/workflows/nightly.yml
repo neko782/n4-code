@@ -153,11 +153,11 @@ jobs:
           set -euo pipefail
           pin="$(cut -d' ' -f1 upstream.lock)"
           git -C t3code show "$pin:apps/desktop/package.json" > "$RUNNER_TEMP/desktop-package.json"
-          version="$(node overlay/scripts/n4/release.ts nightly-version --date "$(date -u +%Y%m%d)" \
+          version="$(node tools/release.ts nightly-version --date "$(date -u +%Y%m%d)" \
             --run "$GITHUB_RUN_NUMBER" --desktop-package "$RUNNER_TEMP/desktop-package.json")"
           echo "ref=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
           echo "version=$version" >> "$GITHUB_OUTPUT"
-          echo "build-number=$(node overlay/scripts/n4/release.ts mobile-build-number)" >> "$GITHUB_OUTPUT"
+          echo "build-number=$(node tools/release.ts mobile-build-number)" >> "$GITHUB_OUTPUT"
           echo "N4 Code $version" >> "$GITHUB_STEP_SUMMARY"
 
   desktop:
