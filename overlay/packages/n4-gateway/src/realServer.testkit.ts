@@ -32,6 +32,8 @@ export interface RealServer {
   readonly discoveryPort: number;
   /** A fresh owner bearer token, minted through the CLI. */
   readonly issueToken: () => string;
+  /** Runs the server CLI against this server's home and returns its output. */
+  readonly cli: (args: ReadonlyArray<string>) => string;
   readonly close: () => Promise<void>;
 }
 
@@ -95,17 +97,20 @@ export async function startRealServer(options: {
     child.once("exit", (code) => reject(new Error(`server exited with ${code}\n${log.join("")}`)));
   });
 
+  const cli = (args: ReadonlyArray<string>) =>
+    NodeChildProcess.execFileSync(process.execPath, [SERVER_BIN, ...args], {
+      cwd: home,
+      env,
+      encoding: "utf8",
+    });
+
   return {
     pid: child.pid!,
     serverPort,
     gatewayPort,
     discoveryPort,
-    issueToken: () =>
-      NodeChildProcess.execFileSync(
-        process.execPath,
-        [SERVER_BIN, "auth", "session", "issue", "--token-only", "--ttl", "10m"],
-        { cwd: home, env, encoding: "utf8" },
-      ).trim(),
+    issueToken: () => cli(["auth", "session", "issue", "--token-only", "--ttl", "10m"]).trim(),
+    cli,
     close: async () => {
       if (child.exitCode === null && child.signalCode === null) {
         const exited = new Promise((resolve) => child.once("exit", resolve));

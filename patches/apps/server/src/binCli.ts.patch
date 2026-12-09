@@ -1,0 +1,20 @@
+diff --git a/apps/server/src/binCli.ts b/apps/server/src/binCli.ts
+index 2ae78f272cd6be1f9a84fb4da7f147c00e4d9f1f..99782ac4bc0619ae2190cfafaa466b984839c502 100644
+--- a/apps/server/src/binCli.ts
++++ b/apps/server/src/binCli.ts
+@@ -1,5 +1,7 @@
+ import { doctorCommand } from "./cli/doctor.ts";
+ import { policyCommand } from "./cli/policy.ts";
++import { isN4Build } from "@t3tools/n4-build";
++import { n4Command } from "./cli/n4.ts";
+ import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
+ import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
+ import * as NodeServices from "@effect/platform-node/NodeServices";
+@@ -116,6 +118,7 @@ export const makeCli = ({ cloudEnabled = hasCloudPublicConfig } = {}) =>
+       traceCommand,
+       doctorCommand,
+       policyCommand,
++      ...(isN4Build() ? [n4Command] : []),
+       triageCommand,
+       cloudEnabled ? connectCommand : connectUnavailableCommand,
+     ]),

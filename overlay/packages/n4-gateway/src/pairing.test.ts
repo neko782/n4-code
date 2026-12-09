@@ -176,7 +176,8 @@ describe("N4 pairing and device control (real server)", () => {
     await expect(pair(issued.code, generateKeyPair())).rejects.toThrow();
     expect((await api("/api/n4/pairing", {})).status).toBe(400);
 
-    await api("/api/n4/remote", { paused: false });
-    expect((await api("/api/n4/pairing", {})).status).toBe(200);
+    expect(real!.cli(["n4", "remote", "resume"])).toContain("Remote access: on");
+    const fromCli = JSON.parse(real!.cli(["n4", "pair", "--json"])) as { code: string };
+    expect(decodePairingCode(fromCli.code)).toBeDefined();
   });
 });
