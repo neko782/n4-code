@@ -2,11 +2,8 @@
 // N4.md: nothing leaves loopback unencrypted. A real N4 server's device traffic crosses a capturing
 // relay (the public network); every captured byte after the upgrade must decrypt as Noise with keys
 // rebuilt from the device's seeded handshake, and only the gateway may listen beyond loopback.
-import * as NodeChildProcess from "node:child_process";
 import * as NodeFS from "node:fs";
 import * as NodeNet from "node:net";
-import * as NodeOS from "node:os";
-import * as NodePath from "node:path";
 
 import { blake2b } from "@noble/hashes/blake2.js";
 import { generateKeyPair, HandshakeState, type RandomBytes } from "@t3tools/n4-noise";
@@ -15,23 +12,14 @@ import { WebSocket } from "ws";
 
 import { startClientProxy, type RunningClientProxy } from "./node/clientProxy.ts";
 import { decodeFrame, FrameType, PROLOGUE } from "./protocol.ts";
+import { startRealServer, type RealServer } from "./realServer.testkit.ts";
 
-const REPO_ROOT = NodePath.resolve(import.meta.dirname, "../../..");
-const SERVER_BIN = NodePath.join(REPO_ROOT, "apps/server/src/bin.ts");
 const EMPTY = new Uint8Array(0);
 const encoder = new TextEncoder();
 
 function seededRandom(seed: string): RandomBytes {
   let counter = 0;
   return (length) => blake2b(encoder.encode(`${seed}/${counter++}`), { dkLen: length });
-}
-
-async function freePort(): Promise<number> {
-  const server = NodeNet.createServer();
-  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
-  const { port } = server.address() as NodeNet.AddressInfo;
-  await new Promise<void>((resolve) => server.close(() => resolve()));
-  return port;
 }
 
 interface Capture {
@@ -163,84 +151,24 @@ const isLoopback = (address: string) =>
   address.startsWith("127.") || address === "::1" || address.startsWith("::ffff:127.");
 
 describe("N4 leak test (real server)", () => {
-  const home = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "n4-leak-"));
   const server = generateKeyPair();
   const device = generateKeyPair();
   const psk = blake2b(encoder.encode("leak-test psk"), { dkLen: 32 });
   const seed = "leak-test device";
-  let child: NodeChildProcess.ChildProcess | undefined;
-  let serverPort = 0;
-  let gatewayPort = 0;
+  let real: RealServer | undefined;
   let relay: Awaited<ReturnType<typeof startCapturingRelay>> | undefined;
   let proxy: RunningClientProxy | undefined;
   let token = "";
-  const serverLog: string[] = [];
-
-  const env = (): NodeJS.ProcessEnv => ({
-    PATH: process.env.PATH,
-    HOME: home,
-    N4_BUILD: "1",
-    N4CODE_HOME: NodePath.join(home, ".n4"),
-    N4_GATEWAY_PORT: String(gatewayPort),
-    NO_COLOR: "1",
-  });
 
   beforeAll(async () => {
-    serverPort = await freePort();
-    gatewayPort = await freePort();
-    const secrets = NodePath.join(home, ".n4", "userdata", "secrets");
-    NodeFS.mkdirSync(secrets, { recursive: true, mode: 0o700 });
-    NodeFS.writeFileSync(NodePath.join(secrets, "n4-identity.bin"), server.secretKey, {
-      mode: 0o600,
+    real = await startRealServer({
+      identity: server,
+      devices: [{ id: "leak-test-device", publicKey: device.publicKey, psk }],
     });
-    NodeFS.writeFileSync(
-      NodePath.join(secrets, "n4-devices.bin"),
-      JSON.stringify({
-        version: 1,
-        remotePaused: false,
-        devices: [
-          {
-            id: "leak-test-device",
-            name: "Leak test",
-            publicKey: Buffer.from(device.publicKey).toString("base64url"),
-            psk: Buffer.from(psk).toString("base64url"),
-            pairedAt: "1970-01-01T00:00:00.000Z",
-          },
-        ],
-      }),
-      { mode: 0o600 },
-    );
-
-    child = NodeChildProcess.spawn(
-      process.execPath,
-      [SERVER_BIN, "serve", "--port", String(serverPort)],
-      {
-        cwd: home,
-        env: env(),
-        stdio: ["ignore", "pipe", "pipe"],
-      },
-    );
-    const spawned = child;
-    await new Promise<void>((resolve, reject) => {
-      const onOutput = (chunk: Buffer) => {
-        serverLog.push(String(chunk));
-        if (serverLog.join("").includes("N4 gateway listening")) resolve();
-      };
-      spawned.stdout?.on("data", onOutput);
-      spawned.stderr?.on("data", onOutput);
-      spawned.once("exit", (code) =>
-        reject(new Error(`server exited with ${code}\n${serverLog.join("")}`)),
-      );
-    });
-
-    token = NodeChildProcess.execFileSync(
-      process.execPath,
-      [SERVER_BIN, "auth", "session", "issue", "--token-only", "--ttl", "10m"],
-      { cwd: home, env: env(), encoding: "utf8" },
-    ).trim();
+    token = real.issueToken();
     expect(token.length).toBeGreaterThan(20);
 
-    relay = await startCapturingRelay(gatewayPort);
+    relay = await startCapturingRelay(real.gatewayPort);
     proxy = await startClientProxy({
       url: `ws://127.0.0.1:${relay.port}/`,
       serverStaticKey: server.publicKey,
@@ -253,25 +181,19 @@ describe("N4 leak test (real server)", () => {
   afterAll(async () => {
     await proxy?.close();
     await relay?.close();
-    if (child?.pid !== undefined && child.exitCode === null) {
-      const exited = new Promise((resolve) => child?.once("exit", resolve));
-      child.kill("SIGTERM");
-      await exited;
-    }
-    NodeFS.rmSync(home, { recursive: true, force: true });
+    await real?.close();
   });
 
   it.skipIf(!NodeFS.existsSync("/proc/net/tcp"))(
     "binds the server to loopback and only the gateway beyond it",
     () => {
-      const pid = child?.pid;
-      if (pid === undefined) throw new Error("server did not start");
-      const listening = listeningAddresses(pid);
-      expect(listening).toContain(`127.0.0.1:${serverPort}`);
+      if (!real) throw new Error("server did not start");
+      const listening = listeningAddresses(real.pid);
+      expect(listening).toContain(`127.0.0.1:${real.serverPort}`);
       const exposed = listening.filter(
         (entry) => !isLoopback(entry.slice(0, entry.lastIndexOf(":"))),
       );
-      expect(exposed).toEqual([`0.0.0.0:${gatewayPort}`]);
+      expect(exposed).toEqual([`0.0.0.0:${real.gatewayPort}`]);
     },
   );
 

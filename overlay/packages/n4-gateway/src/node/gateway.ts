@@ -5,8 +5,9 @@ import * as NodeNet from "node:net";
 import { MAX_MESSAGE_LEN, type KeyPair, type RandomBytes } from "@t3tools/n4-noise";
 import { WebSocketServer } from "ws";
 
-import { acceptClient, type AuthorizedPeer } from "../handshake.ts";
+import { acceptClient, acceptPairing, type AuthorizedPeer } from "../handshake.ts";
 import type { CarrierSocket, MuxSession } from "../mux.ts";
+import { PAIRING_PATH_PREFIX } from "../pairing.ts";
 import { bridgeSocket } from "./bridge.ts";
 
 const MAX_PENDING_HANDSHAKES = 64;
@@ -21,13 +22,23 @@ export interface GatewayOptions {
   readonly authorize: (
     remoteStaticKey: Uint8Array,
   ) => AuthorizedPeer | undefined | Promise<AuthorizedPeer | undefined>;
+  /** The pending pairing a lookup id names; undefined drops the connection. */
+  readonly pairing?: ((lookupId: string) => PendingPairing | undefined) | undefined;
   readonly random?: RandomBytes | undefined;
+}
+
+export interface PendingPairing {
+  readonly psk: Uint8Array;
+  readonly handle: (request: Uint8Array) => Promise<Uint8Array | undefined>;
 }
 
 export interface RunningGateway {
   readonly port: number;
+  readonly publicKey: Uint8Array;
   /** Closes every live session whose device key matches. */
   readonly closeSessions: (match: (remoteStaticKey: Uint8Array) => boolean) => number;
+  /** Device keys with a live session. */
+  readonly connectedKeys: () => ReadonlyArray<Uint8Array>;
   readonly close: () => Promise<void>;
 }
 
@@ -49,8 +60,27 @@ export async function startGateway(options: GatewayOptions): Promise<RunningGate
       socket.destroy();
       return;
     }
+    const path = request.url ?? "/";
+    const pairing = path.startsWith(PAIRING_PATH_PREFIX)
+      ? options.pairing?.(path.slice(PAIRING_PATH_PREFIX.length))
+      : undefined;
+    if (path.startsWith(PAIRING_PATH_PREFIX) && !pairing) {
+      socket.destroy();
+      return;
+    }
     wss.handleUpgrade(request, socket, head, (ws) => {
       pending++;
+      if (pairing) {
+        void acceptPairing({
+          socket: ws as unknown as CarrierSocket,
+          psk: pairing.psk,
+          handle: pairing.handle,
+          random: options.random,
+        }).finally(() => {
+          pending--;
+        });
+        return;
+      }
       acceptClient({
         socket: ws as unknown as CarrierSocket,
         staticKeyPair: options.staticKeyPair,
@@ -90,6 +120,7 @@ export async function startGateway(options: GatewayOptions): Promise<RunningGate
 
   return {
     port,
+    publicKey: options.staticKeyPair.publicKey,
     closeSessions: (match) => {
       let closed = 0;
       for (const session of sessions) {
@@ -100,6 +131,10 @@ export async function startGateway(options: GatewayOptions): Promise<RunningGate
       }
       return closed;
     },
+    connectedKeys: () =>
+      [...sessions].flatMap((session) =>
+        session.remoteStaticKey ? [session.remoteStaticKey] : [],
+      ),
     close: () =>
       new Promise((resolve) => {
         for (const session of sessions) session.close("gateway stopped");

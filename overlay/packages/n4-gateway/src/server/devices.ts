@@ -92,6 +92,14 @@ export class N4Devices extends Context.Service<
       publicKey: Uint8Array,
     ) => Effect.Effect<Option.Option<{ readonly deviceId: string; readonly psk: Uint8Array }>>;
     readonly markSeen: (deviceId: string) => Effect.Effect<void, N4DeviceStoreError>;
+    readonly add: (device: N4Device) => Effect.Effect<void, N4DeviceStoreError>;
+    /** False when no device has that id. */
+    readonly rename: (deviceId: string, name: string) => Effect.Effect<boolean, N4DeviceStoreError>;
+    /** The removed device, if one had that id. */
+    readonly remove: (
+      deviceId: string,
+    ) => Effect.Effect<Option.Option<N4Device>, N4DeviceStoreError>;
+    readonly setRemotePaused: (paused: boolean) => Effect.Effect<void, N4DeviceStoreError>;
     readonly list: Effect.Effect<ReadonlyArray<N4Device>>;
     readonly remotePaused: Effect.Effect<boolean>;
   }
@@ -145,9 +153,49 @@ export const layerDevices = Layer.effect(
       }));
     });
 
+    const add = Effect.fn("N4Devices.add")(function* (device: N4Device) {
+      yield* update((file) => ({
+        ...file,
+        devices: [
+          ...file.devices.filter((existing) => existing.publicKey !== device.publicKey),
+          device,
+        ],
+      }));
+    });
+
+    const rename = Effect.fn("N4Devices.rename")(function* (deviceId: string, name: string) {
+      const found = (yield* Ref.get(state)).devices.some((device) => device.id === deviceId);
+      if (!found) return false;
+      yield* update((file) => ({
+        ...file,
+        devices: file.devices.map((device) =>
+          device.id === deviceId ? { ...device, name } : device,
+        ),
+      }));
+      return true;
+    });
+
+    const remove = Effect.fn("N4Devices.remove")(function* (deviceId: string) {
+      const device = (yield* Ref.get(state)).devices.find((candidate) => candidate.id === deviceId);
+      if (!device) return Option.none<N4Device>();
+      yield* update((file) => ({
+        ...file,
+        devices: file.devices.filter((candidate) => candidate.id !== deviceId),
+      }));
+      return Option.some(device);
+    });
+
+    const setRemotePaused = Effect.fn("N4Devices.setRemotePaused")(function* (paused: boolean) {
+      yield* update((file) => ({ ...file, remotePaused: paused }));
+    });
+
     return N4Devices.of({
       authorize,
       markSeen,
+      add,
+      rename,
+      remove,
+      setRemotePaused,
       list: Effect.map(Ref.get(state), (file) => file.devices),
       remotePaused: Effect.map(Ref.get(state), (file) => file.remotePaused),
     });

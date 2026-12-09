@@ -15,3 +15,13 @@ export {
   runGateway,
   serverIdentity,
 } from "./gateway.ts";
+export {
+  layerControl,
+  N4Control,
+  N4DeviceNotFoundError,
+  N4RemotePausedError,
+  N4UpstreamAuth,
+  N4UpstreamAuthError,
+  upstreamLabelMarker,
+  type N4ControlError,
+} from "./control.ts";

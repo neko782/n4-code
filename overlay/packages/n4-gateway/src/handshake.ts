@@ -1,6 +1,7 @@
 // @effect-diagnostics globalTimers:off extendsNativeError:off - Plain runtime shared with the React Native proxy, outside any Effect runtime.
 import {
   HandshakeState,
+  N4_PAIRING_PATTERN,
   N4_SESSION_PATTERN,
   NoiseTransport,
   type KeyPair,
@@ -183,5 +184,137 @@ export function acceptClient(options: AcceptClientOptions): Promise<MuxSession |
       if (session) session.close("carrier error");
       else dropClient();
     });
+  });
+}
+
+const errorReason = (error: unknown) => (error instanceof Error ? error.message : "pairing failed");
+
+export interface PairClientOptions {
+  /** A freshly created WebSocket to the gateway's pairing path; it may still be connecting. */
+  readonly socket: CarrierSocket;
+  readonly psk: Uint8Array;
+  readonly request: Uint8Array;
+  readonly random?: RandomBytes | undefined;
+  readonly timeoutMs?: number | undefined;
+}
+
+/** Runs the pairing handshake, sends one request and resolves with the server's one reply. */
+export function pairClient(options: PairClientOptions): Promise<Uint8Array> {
+  const { socket } = options;
+  socket.binaryType = "arraybuffer";
+  const handshake = new HandshakeState({
+    pattern: N4_PAIRING_PATTERN,
+    initiator: true,
+    prologue: PROLOGUE,
+    psk: options.psk,
+    random: options.random,
+  });
+  return new Promise((resolve, reject) => {
+    let transport: NoiseTransport | undefined;
+    let settled = false;
+    const finish = (error: string | undefined, reply?: Uint8Array) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      transport?.close();
+      if (error === undefined && reply) {
+        socket.close();
+        resolve(reply);
+      } else {
+        drop(socket);
+        reject(new HandshakeFailedError(error ?? "pairing failed"));
+      }
+    };
+    const timer = setTimeout(
+      () => finish("pairing timed out"),
+      options.timeoutMs ?? HANDSHAKE_TIMEOUT_MS,
+    );
+    socket.addEventListener("open", () => {
+      try {
+        socket.send(handshake.writeMessage());
+      } catch (error) {
+        finish(errorReason(error));
+      }
+    });
+    socket.addEventListener("message", (event) => {
+      try {
+        const message = carrierBytes(event.data);
+        if (!transport) {
+          handshake.readMessage(message);
+          transport = new NoiseTransport(handshake.split());
+          socket.send(transport.encrypt(options.request));
+          return;
+        }
+        finish(undefined, transport.decrypt(message));
+      } catch (error) {
+        finish(errorReason(error));
+      }
+    });
+    socket.addEventListener("close", () => finish("the server closed the pairing connection"));
+    socket.addEventListener("error", () => finish("connection error"));
+  });
+}
+
+export interface AcceptPairingOptions {
+  /** An open server-side WebSocket on the pairing path. */
+  readonly socket: CarrierSocket;
+  readonly psk: Uint8Array;
+  /** Called once the device proved it holds the code; undefined drops it without a reply. */
+  readonly handle: (request: Uint8Array) => Promise<Uint8Array | undefined>;
+  readonly random?: RandomBytes | undefined;
+  readonly timeoutMs?: number | undefined;
+}
+
+/** Resolves true when the device was answered, false when it was dropped. */
+export function acceptPairing(options: AcceptPairingOptions): Promise<boolean> {
+  const { socket } = options;
+  socket.binaryType = "arraybuffer";
+  const handshake = new HandshakeState({
+    pattern: N4_PAIRING_PATTERN,
+    initiator: false,
+    prologue: PROLOGUE,
+    psk: options.psk,
+    random: options.random,
+  });
+  return new Promise((resolve) => {
+    let state: "handshake" | "request" | "handling" | "done" = "handshake";
+    let transport: NoiseTransport | undefined;
+    const finish = (answered: boolean) => {
+      if (state === "done") return;
+      state = "done";
+      clearTimeout(timer);
+      transport?.close();
+      if (!answered) drop(socket);
+      resolve(answered);
+    };
+    const timer = setTimeout(() => finish(false), options.timeoutMs ?? HANDSHAKE_TIMEOUT_MS);
+
+    const handle = async (request: Uint8Array) => {
+      const reply = await options.handle(request);
+      if (!reply || state !== "handling" || !transport) return finish(false);
+      socket.send(transport.encrypt(reply));
+      finish(true);
+    };
+
+    socket.addEventListener("message", (event) => {
+      try {
+        const message = carrierBytes(event.data);
+        if (state === "handshake") {
+          handshake.readMessage(message);
+          const reply = handshake.writeMessage();
+          transport = new NoiseTransport(handshake.split());
+          state = "request";
+          socket.send(reply);
+          return;
+        }
+        if (state !== "request" || !transport) return finish(false);
+        state = "handling";
+        handle(transport.decrypt(message)).catch(() => finish(false));
+      } catch {
+        finish(false);
+      }
+    });
+    socket.addEventListener("close", () => finish(false));
+    socket.addEventListener("error", () => finish(false));
   });
 }

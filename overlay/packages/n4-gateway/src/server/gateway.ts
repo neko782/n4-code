@@ -7,7 +7,10 @@ import * as NetAddress from "effect/net/NetAddress";
 
 import { DHLEN, keyPairFromSecret } from "@t3tools/n4-noise";
 
+import { N4_DISCOVERY_PORT } from "../discovery.ts";
+import { startDiscoveryResponder } from "../node/discovery.ts";
 import { startGateway } from "../node/gateway.ts";
+import { N4Control } from "./control.ts";
 import { N4Devices, N4Secrets } from "./devices.ts";
 
 export const N4_GATEWAY_DEFAULT_PORT = 3774;
@@ -16,6 +19,7 @@ const IDENTITY_SECRET = "n4-identity";
 const GatewayConfig = Config.all({
   host: Config.String("N4_GATEWAY_HOST").pipe(Config.withDefault("0.0.0.0")),
   port: Config.Port("N4_GATEWAY_PORT").pipe(Config.withDefault(N4_GATEWAY_DEFAULT_PORT)),
+  discoveryPort: Config.Int("N4_DISCOVERY_PORT").pipe(Config.withDefault(N4_DISCOVERY_PORT)),
 });
 
 export class N4GatewayStartError extends Schema.TaggedError<N4GatewayStartError>()(
@@ -42,8 +46,11 @@ export const runGateway = Effect.gen(function* () {
   const address = (yield* HttpServer.HttpServer).address;
   if (!("port" in address)) return;
   const devices = yield* N4Devices;
+  const control = yield* N4Control;
   const staticKeyPair = yield* serverIdentity;
-  const run = Effect.runPromiseWith(yield* Effect.context<never>());
+  const context = yield* Effect.context<never>();
+  const run = Effect.runPromiseWith(context);
+  const runSync = Effect.runSyncWith(context);
 
   const gateway = yield* Effect.acquireRelease(
     Effect.tryPromise({
@@ -64,12 +71,37 @@ export const runGateway = Effect.gen(function* () {
                 onConfirmed: () => void run(devices.markSeen(deviceId).pipe(Effect.ignore)),
               }),
             }),
+          pairing: (lookupId) => Option.getOrUndefined(runSync(control.pairingFor(lookupId))),
         }),
       catch: (cause) => new N4GatewayStartError({ host: config.host, port: config.port, cause }),
     }),
-    (running) => Effect.promise(running.close),
+    (running) =>
+      control.attachGateway(Option.none()).pipe(Effect.andThen(Effect.promise(running.close))),
   );
+  yield* control.attachGateway(Option.some(gateway));
   yield* Effect.logInfo("N4 gateway listening", { host: config.host, port: gateway.port });
+
+  // Discovery only helps devices find the gateway; without it they use n4-meet or an address.
+  if (config.discoveryPort <= 0) return;
+  yield* Effect.acquireRelease(
+    Effect.tryPromise({
+      try: () =>
+        startDiscoveryResponder({
+          host: config.host,
+          port: config.discoveryPort,
+          gatewayPort: gateway.port,
+          resolve: (lookupId) =>
+            Option.getOrUndefined(runSync(control.discoverySecretFor(lookupId))),
+        }),
+      catch: (cause) =>
+        new N4GatewayStartError({ host: config.host, port: config.discoveryPort, cause }),
+    }),
+    (responder) => Effect.promise(responder.close),
+  ).pipe(
+    Effect.catch((error) =>
+      Effect.logWarning("N4 LAN discovery is unavailable", { cause: error.cause }),
+    ),
+  );
 }).pipe(
   Effect.catchCause((cause) =>
     Effect.logWarning("N4 gateway did not start; remote access is unavailable", { cause }),
