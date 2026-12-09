@@ -7,8 +7,8 @@
 // overlay files or patches that no longer exist are deleted. --pin also rewrites upstream.lock.
 //
 // --stable-override writes only patches-stable/<path>.patch: the change to <path> in a tree
-// materialized at the stable pin (upstream-stable.lock), for a file the shared patch cannot serve
-// there. An empty change deletes the override.
+// materialized for the stable channel (at upstream-stable.lock or the release a stable bump moves
+// to), for a file the shared patch cannot serve there. An empty change deletes the override.
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
 
@@ -40,11 +40,8 @@ const dir = NodePath.resolve(worktree);
 const recorded = tryGit(dir, ["rev-parse", "--verify", "--quiet", PIN_REF]).stdout.trim();
 
 if (overridePath !== undefined) {
-  const stable = git(dir, ["rev-parse", "--verify", `${readLock(N4_ROOT, "stable")}^{commit}`]);
-  if (recorded !== "" && recorded !== stable) {
-    console.error(`export: ${dir} was materialized at ${recorded.slice(0, 10)}, not the stable pin ${stable.slice(0, 10)}.`);
-    process.exit(1);
-  }
+  // The pin the tree was materialized at: the stable pin, or the release a stable bump moves to.
+  const stable = recorded !== "" ? recorded : git(dir, ["rev-parse", "--verify", `${readLock(N4_ROOT, "stable")}^{commit}`]);
   const target = NodePath.join(N4_ROOT, STABLE_PATCHES_DIR, `${overridePath}.patch`);
   const patch = diffPath(dir, stable, overridePath);
   if (patch.length === 0) {
