@@ -56,8 +56,7 @@ jobs:
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "build-number=$(node overlay/scripts/n4/release.ts mobile-build-number)" >> "$GITHUB_OUTPUT"
           echo "N4 Code $version on upstream $tag" >> "$GITHUB_STEP_SUMMARY"
-      - &report
-        name: Report the failure
+      - name: Report the failure
         if: failure()
         uses: ./.github/actions/report-failure
         with:
@@ -85,13 +84,11 @@ jobs:
       run:
         shell: bash
     steps:
-      - &checkout
-        name: Checkout
+      - name: Checkout
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           ref: ${{ needs.prepare.outputs.ref }}
-      - &materialize
-        name: Materialize the stable pin
+      - name: Materialize the stable pin
         uses: ./.github/actions/materialize
         with:
           channel: stable
@@ -103,7 +100,13 @@ jobs:
           target: ${{ matrix.target }}
           arch: ${{ matrix.arch }}
           rust: ${{ matrix.rust }}
-      - *report
+      - name: Report the failure
+        if: failure()
+        uses: ./.github/actions/report-failure
+        with:
+          title: "N4 stable: build or release fails"
+          body: "A stable build or release step failed. Nothing was published; the last good stable release stays the latest."
+          github-token: ${{ github.token }}
 
   android:
     name: Android APK
@@ -115,8 +118,14 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:
-      - *checkout
-      - *materialize
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          ref: ${{ needs.prepare.outputs.ref }}
+      - name: Materialize the stable pin
+        uses: ./.github/actions/materialize
+        with:
+          channel: stable
       - name: Build
         uses: ./.github/actions/build-android
         with:
@@ -126,7 +135,13 @@ jobs:
           keystore-password: ${{ secrets.N4_ANDROID_KEYSTORE_PASSWORD }}
           key-alias: ${{ secrets.N4_ANDROID_KEY_ALIAS }}
           key-password: ${{ secrets.N4_ANDROID_KEY_PASSWORD }}
-      - *report
+      - name: Report the failure
+        if: failure()
+        uses: ./.github/actions/report-failure
+        with:
+          title: "N4 stable: build or release fails"
+          body: "A stable build or release step failed. Nothing was published; the last good stable release stays the latest."
+          github-token: ${{ github.token }}
 
   ios:
     name: iOS IPA (unsigned)
@@ -138,14 +153,26 @@ jobs:
     runs-on: macos-15
     timeout-minutes: 120
     steps:
-      - *checkout
-      - *materialize
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          ref: ${{ needs.prepare.outputs.ref }}
+      - name: Materialize the stable pin
+        uses: ./.github/actions/materialize
+        with:
+          channel: stable
       - name: Build
         uses: ./.github/actions/build-ios
         with:
           version: ${{ needs.prepare.outputs.version }}
           build-number: ${{ needs.prepare.outputs.build-number }}
-      - *report
+      - name: Report the failure
+        if: failure()
+        uses: ./.github/actions/report-failure
+        with:
+          title: "N4 stable: build or release fails"
+          body: "A stable build or release step failed. Nothing was published; the last good stable release stays the latest."
+          github-token: ${{ github.token }}
 
   release:
     name: Publish stable release
@@ -170,7 +197,13 @@ jobs:
           build-number: ${{ needs.prepare.outputs.build-number }}
           ref: ${{ needs.prepare.outputs.ref }}
           github-token: ${{ github.token }}
-      - *report
+      - name: Report the failure
+        if: failure()
+        uses: ./.github/actions/report-failure
+        with:
+          title: "N4 stable: build or release fails"
+          body: "A stable build or release step failed. Nothing was published; the last good stable release stays the latest."
+          github-token: ${{ github.token }}
       - name: Close the build issue
         uses: ./.github/actions/close-issue
         with:
