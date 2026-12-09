@@ -3,11 +3,13 @@ type Plugin = string | [string, ...unknown[]] | readonly unknown[];
 // The slice of ExpoConfig this touches; scripts/ does not depend on expo.
 interface ExpoConfigLike {
   readonly owner?: string;
+  readonly version?: string;
   readonly updates?: object;
   readonly ios?: object & { readonly associatedDomains?: unknown };
   readonly android?: object & {
     readonly googleServicesFile?: unknown;
     readonly intentFilters?: unknown;
+    readonly permissions?: ReadonlyArray<string>;
   };
   readonly plugins?: ReadonlyArray<Plugin>;
   readonly extra?: Readonly<Record<string, unknown>>;
@@ -20,7 +22,9 @@ const CLOUD_PLUGINS = new Set(["@clerk/expo"]);
 
 /**
  * N4 builds drop everything in the Expo config that reaches T3 services: EAS updates and
- * project, Observe, Clerk, Firebase, push entitlements, and app.t3.codes universal links.
+ * project, Observe, Clerk, Firebase, push entitlements, and app.t3.codes universal links. CI's
+ * N4_VERSION and N4_BUILD_NUMBER (scripts/n4/release.ts) set the versions the in-app update
+ * check and SideStore compare, and Android may hand downloaded updates to the system installer.
  */
 export function withN4MobileConfig<C extends ExpoConfigLike>(config: C, env: Env = process.env): C {
   // Expo loads this outside the workspace graph, so read the flag directly; N4 CI sets it.
@@ -37,6 +41,17 @@ export function withN4MobileConfig<C extends ExpoConfigLike>(config: C, env: Env
         : plugin,
     );
   const { owner: _owner, updates: _updates, ...rest } = config;
+  const n4Version = process.env.N4_VERSION ?? env.N4_VERSION;
+  const buildNumber = process.env.N4_BUILD_NUMBER ?? env.N4_BUILD_NUMBER;
+  const versions =
+    n4Version && buildNumber
+      ? {
+          // iOS needs a numeric CFBundleShortVersionString; the full version lives in extra.
+          version: n4Version.replace(/[-+].*$/, ""),
+          ios: { buildNumber },
+          android: { versionCode: Number(buildNumber) },
+        }
+      : { version: config.version, ios: {}, android: {} };
   const {
     eas: _eas,
     clerk: _clerk,
@@ -47,15 +62,24 @@ export function withN4MobileConfig<C extends ExpoConfigLike>(config: C, env: Env
 
   return {
     ...(rest as C),
+    version: versions.version,
     updates: { enabled: false },
-    ios,
-    android,
+    ios: { ...ios, ...versions.ios },
+    android: {
+      ...android,
+      ...versions.android,
+      permissions: [
+        ...(android.permissions ?? []),
+        "android.permission.REQUEST_INSTALL_PACKAGES",
+      ],
+    },
     plugins: [...plugins, "./plugins/n4WithoutIosPushEntitlements.cjs"],
     extra: {
       ...Object.fromEntries(
         Object.entries(extra).filter(([key]) => !key.startsWith("EXPO_PUBLIC_CLERK_")),
       ),
       n4Build: true,
+      ...(n4Version ? { n4Version } : {}),
     },
   };
 }

@@ -1,8 +1,16 @@
 diff --git a/apps/mobile/package.json b/apps/mobile/package.json
-index 5c3371002bce76de2cb118016a297d84761cc784..4a982534cc3fe6be7197bd40169dd482127fbcb3 100644
+index 5c3371002bce76de2cb118016a297d84761cc784..c89a6bf32771d4efd01482231011ad86946055fc 100644
 --- a/apps/mobile/package.json
 +++ b/apps/mobile/package.json
-@@ -78,6 +78,10 @@
+@@ -65,6 +65,7 @@
+     "@formatjs/intl-locale": "catalog:",
+     "@formatjs/intl-pluralrules": "catalog:",
+     "@legendapp/list": "catalog:",
++    "@noble/hashes": "catalog:",
+     "@material/material-color-utilities": "0.3.0",
+     "@pierre/diffs": "catalog:",
+     "@pierre/highlights": "catalog:",
+@@ -78,6 +79,10 @@
      "@t3tools/mobile-review-diff-native": "file:./modules/t3-review-diff",
      "@t3tools/mobile-source-text": "file:./modules/t3-source-text",
      "@t3tools/mobile-terminal-native": "file:./modules/t3-terminal",
@@ -13,7 +21,15 @@ index 5c3371002bce76de2cb118016a297d84761cc784..4a982534cc3fe6be7197bd40169dd482
      "@t3tools/shared": "workspace:*",
      "@tabler/icons-react-native": "^3.44.0",
      "clsx": "^2.1.1",
-@@ -137,6 +141,7 @@
+@@ -104,6 +109,7 @@
+     "expo-image": "~58.0.18",
+     "expo-image-manipulator": "~58.0.16",
+     "expo-image-picker": "~58.0.10",
++    "expo-intent-launcher": "~58.0.3",
+     "expo-keep-awake": "~58.0.4",
+     "expo-linking": "~58.0.17",
+     "expo-network": "~58.0.5",
+@@ -137,6 +143,7 @@
      "react-native-safe-area-context": "~5.11.1",
      "react-native-screens": "file:deps/react-native-screens-5.0.0-t3.63.tgz",
      "react-native-svg": "15.16.1",

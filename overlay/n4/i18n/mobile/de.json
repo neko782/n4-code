@@ -35,5 +35,16 @@
   "dfe57de30b0f8d2b": "Das sieht nicht nach einer Serveradresse aus.",
   "b0ec7ab24f38d585": "Der Server hat diesen Code nicht angenommen. Er ist vielleicht abgelaufen oder wurde schon verwendet.",
   "fb5dcffe76b88fe6": "Der Server ist nicht erreichbar. Prüfe die Adresse und ob der Fernzugriff aktiv ist.",
+  "7675af089a1ff471": "Automatisch nach Updates suchen",
+  "4bc4acda26034f18": ["Nightly ", ["_gt_1"], ". Sucht beim Öffnen der App in GitHub Releases."],
+  "d94cceb208eb331e": ["Stable ", ["_gt_1"], ". Sucht beim Öffnen der App in GitHub Releases."],
+  "25f32bd7c7dd868d": "Du hast die neueste Version.",
+  "7f1a7fbfe42a71bc": "N4 Code {version} ist verfügbar",
+  "625c661bd526f281": "Herunterladen, Prüfsumme prüfen und den Installer öffnen?",
+  "7c16da895b8f6c2a": "Aktualisieren",
+  "cbe3647436baf8ae": "Aktualisierung fehlgeschlagen",
+  "68e9135f2f25e3c4": "Aktualisiere sie über SideStore oder AltStore oder lade sie von der Release-Seite herunter.",
+  "64ecfabf6bba4a89": "Lade sie von der Release-Seite herunter.",
+  "b90f9461fbe36a86": "Release-Seite öffnen",
   "017b8a6646aff81c": "Mit einem Server koppeln"
 }

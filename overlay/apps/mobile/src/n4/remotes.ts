@@ -20,10 +20,11 @@ import { generateKeyPair, keyPairFromSecret } from "@t3tools/n4-noise";
 import * as Crypto from "expo-crypto";
 import * as Device from "expo-device";
 import * as SecureStore from "expo-secure-store";
-import { AppState } from "react-native";
+import { AppState, Linking } from "react-native";
 import TcpSocket from "react-native-tcp-socket";
 
 import { whenProtectedDataAvailable } from "../lib/protectedData";
+import { installN4UpdateCheck } from "./updates";
 
 /** Keys stay on this device and readable only while it is unlocked once since boot. */
 const STORE_OPTIONS = { keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY };
@@ -172,7 +173,9 @@ function handleResume(): void {
  * must listen before saved environments dial.
  */
 export function installN4AppServices(): ReadonlyArray<() => void> {
-  return isN4Build() ? [installN4Proxies()] : [];
+  return isN4Build()
+    ? [installN4Proxies(), installN4UpdateCheck((url) => void Linking.openURL(url))]
+    : [];
 }
 
 /** Reopens the proxy of every saved server so saved environments reconnect; returns a disposer. */

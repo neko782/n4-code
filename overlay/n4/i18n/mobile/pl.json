@@ -35,5 +35,16 @@
   "dfe57de30b0f8d2b": "Ten adres nie wygląda na adres serwera.",
   "b0ec7ab24f38d585": "Serwer nie przyjął tego kodu. Mógł wygasnąć lub zostać już użyty.",
   "fb5dcffe76b88fe6": "Nie udało się połączyć z serwerem. Sprawdź adres i czy dostęp zdalny jest włączony.",
+  "7675af089a1ff471": "Automatycznie sprawdzaj aktualizacje",
+  "4bc4acda26034f18": ["Nightly ", ["_gt_1"], ". Sprawdza GitHub Releases przy otwarciu aplikacji."],
+  "d94cceb208eb331e": ["Stabilna ", ["_gt_1"], ". Sprawdza GitHub Releases przy otwarciu aplikacji."],
+  "25f32bd7c7dd868d": "Masz najnowszą wersję.",
+  "7f1a7fbfe42a71bc": "N4 Code {version} jest dostępny",
+  "625c661bd526f281": "Pobrać, sprawdzić sumę kontrolną i otworzyć instalator?",
+  "7c16da895b8f6c2a": "Aktualizuj",
+  "cbe3647436baf8ae": "Nie udało się zaktualizować",
+  "68e9135f2f25e3c4": "Zaktualizuj przez SideStore lub AltStore albo pobierz ze strony wydania.",
+  "64ecfabf6bba4a89": "Pobierz ze strony wydania.",
+  "b90f9461fbe36a86": "Otwórz stronę wydania",
   "017b8a6646aff81c": "Sparuj z serwerem"
 }

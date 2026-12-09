@@ -35,5 +35,16 @@
   "dfe57de30b0f8d2b": "Det ser inte ut som en serveradress.",
   "b0ec7ab24f38d585": "Servern godtog inte koden. Den kan ha gått ut eller redan använts.",
   "fb5dcffe76b88fe6": "Det gick inte att nå servern. Kontrollera adressen och att fjärråtkomst är på.",
+  "7675af089a1ff471": "Sök efter uppdateringar automatiskt",
+  "4bc4acda26034f18": ["Nightly ", ["_gt_1"], ". Kollar GitHub Releases när appen öppnas."],
+  "d94cceb208eb331e": ["Stabil ", ["_gt_1"], ". Kollar GitHub Releases när appen öppnas."],
+  "25f32bd7c7dd868d": "Du har den senaste versionen.",
+  "7f1a7fbfe42a71bc": "N4 Code {version} finns",
+  "625c661bd526f281": "Ladda ner, kontrollera kontrollsumman och öppna installationsprogrammet?",
+  "7c16da895b8f6c2a": "Uppdatera",
+  "cbe3647436baf8ae": "Kunde inte uppdatera",
+  "68e9135f2f25e3c4": "Uppdatera via SideStore eller AltStore, eller ladda ner från versionssidan.",
+  "64ecfabf6bba4a89": "Ladda ner från versionssidan.",
+  "b90f9461fbe36a86": "Öppna versionssidan",
   "017b8a6646aff81c": "Parkoppla med en server"
 }

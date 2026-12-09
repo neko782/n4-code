@@ -36,5 +36,20 @@ describe("withN4MobileConfig", () => {
     expect(config.updates).toEqual({ enabled: false });
     expect(config.extra).toEqual({ appVariant: "production", n4Build: true });
     expect(config.plugins).toContainEqual(["expo-widgets", { enablePushNotifications: false }]);
+    expect(config.android?.permissions).toEqual(["android.permission.REQUEST_INSTALL_PACKAGES"]);
+  });
+
+  it("stamps CI's N4 version and build number", () => {
+    const config = withN4MobileConfig(
+      { ...upstream, version: "2.5.0" },
+      { N4_BUILD: "1", N4_VERSION: "0.1.16-nightly.20261210.4000007", N4_BUILD_NUMBER: "1019445" },
+    );
+    expect(config.version).toBe("0.1.16");
+    expect(config.ios).toMatchObject({ buildNumber: "1019445" });
+    expect(config.android).toMatchObject({ versionCode: 1019445 });
+    expect(config.extra).toMatchObject({ n4Version: "0.1.16-nightly.20261210.4000007" });
+    expect(withN4MobileConfig({ ...upstream, version: "2.5.0" }, { N4_BUILD: "1" }).version).toBe(
+      "2.5.0",
+    );
   });
 });
