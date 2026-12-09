@@ -1,0 +1,83 @@
+name: Build N4 desktop
+description: >-
+  Rebrands the materialized ./t3code, stamps the release version, and builds one unsigned desktop
+  artifact whose updater reads this repository's GitHub Releases. Uploads it, with its
+  electron-updater manifests, as the workflow artifact n4-desktop-<platform>-<arch>.
+inputs:
+  version:
+    description: The N4 version (scripts/n4/release.ts)
+    required: true
+  platform:
+    description: linux, win or mac
+    required: true
+  target:
+    description: AppImage, nsis or dmg
+    required: true
+  arch:
+    description: x64 or arm64
+    required: true
+  rust:
+    description: Rust target triple
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Setup Rust
+      uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master
+      with:
+        toolchain: stable
+        targets: ${{ inputs.rust }}
+
+    - name: Install Linux desktop build libraries
+      if: inputs.platform == 'linux'
+      shell: bash
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y libsecret-1-dev pkg-config libgtk-3-0t64 libnss3 libasound2t64 libgbm1 imagemagick
+
+    - name: Rebrand and stamp the version
+      shell: bash
+      working-directory: t3code
+      env:
+        VERSION: ${{ inputs.version }}
+      run: |
+        set -euo pipefail
+        node scripts/n4/rebrand.ts
+        node scripts/update-release-package-versions.ts "$VERSION"
+
+    - name: Build unsigned desktop artifact
+      shell: bash
+      working-directory: t3code
+      env:
+        VERSION: ${{ inputs.version }}
+        PLATFORM: ${{ inputs.platform }}
+        TARGET: ${{ inputs.target }}
+        ARCH: ${{ inputs.arch }}
+      run: |
+        set -euo pipefail
+        # The updater feed baked into app-update.yml: this repository, never T3's.
+        repository="$(node -e 'import("./packages/n4-build/src/brand.ts").then((m) => console.log(m.N4_BRAND.releaseRepository))')"
+        export T3CODE_DESKTOP_UPDATE_REPOSITORY="$repository"
+        vp run dist:desktop:artifact --platform "$PLATFORM" --target "$TARGET" --arch "$ARCH" \
+          --build-version "$VERSION" --output-dir n4-release --verbose
+        rm -f n4-release/builder-debug.yml
+        if [ "$PLATFORM" = mac ]; then
+          # Squirrel.Mac cannot install an unsigned update, so macOS ships no update manifest.
+          rm -f n4-release/*.yml n4-release/*.zip n4-release/*.blockmap
+        fi
+        ls -la n4-release
+
+    - name: Upload
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        name: n4-desktop-${{ inputs.platform }}-${{ inputs.arch }}
+        path: |
+          t3code/n4-release/*.AppImage
+          t3code/n4-release/*.deb
+          t3code/n4-release/*.exe
+          t3code/n4-release/*.dmg
+          t3code/n4-release/*.yml
+          t3code/n4-release/*.blockmap
+        if-no-files-found: error
+        retention-days: 14
+        compression-level: 0

@@ -1,0 +1,26 @@
+name: Close N4 workflow issue
+description: Closes the open issue with this title, if any, with a comment.
+inputs:
+  title:
+    description: The issue title report-failure used
+    required: true
+  comment:
+    description: Why it is fixed
+    required: true
+  github-token:
+    description: A token with issues write on this repository
+    required: true
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.github-token }}
+        TITLE: ${{ inputs.title }}
+        COMMENT: ${{ inputs.comment }}
+      run: |
+        set -euo pipefail
+        for number in $(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "\"$TITLE\" in:title" --json number,title \
+          --jq ".[] | select(.title == env.TITLE) | .number"); do
+          gh issue close "$number" --repo "$GITHUB_REPOSITORY" --comment "$COMMENT"
+        done

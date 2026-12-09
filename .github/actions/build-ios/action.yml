@@ -1,0 +1,86 @@
+name: Build N4 iOS
+description: >-
+  Rebrands the materialized ./t3code and builds an unsigned IPA for SideStore or AltStore, stamped
+  with the N4 version and build number. Uploads it, with the app icon the SideStore source shows,
+  as n4-ios-ipa-unsigned.
+inputs:
+  version:
+    required: true
+    description: The N4 version (scripts/n4/release.ts)
+  build-number:
+    required: true
+    description: CFBundleVersion (scripts/n4/release.ts mobile-build-number)
+runs:
+  using: composite
+  steps:
+    - name: Rebrand
+      shell: bash
+      working-directory: t3code
+      run: node scripts/n4/rebrand.ts
+
+    - name: Prebuild
+      shell: bash
+      working-directory: t3code/apps/mobile
+      env:
+        APP_VARIANT: production
+        EXPO_NO_GIT_STATUS: "1"
+        N4_VERSION: ${{ inputs.version }}
+        N4_BUILD_NUMBER: ${{ inputs.build-number }}
+        # Upstream's personal-team mode drops the widget extension, push, Sign in with Apple
+        # and App Group entitlements, none of which a sideloaded build can sign.
+        T3CODE_IOS_PERSONAL_TEAM: "1"
+      run: |
+        T3CODE_IOS_PERSONAL_TEAM_BUNDLE_ID="$(node -e 'import("../../packages/n4-build/src/brand.ts").then((m) => console.log(m.N4_BRAND.iosBundleId))')"
+        export T3CODE_IOS_PERSONAL_TEAM_BUNDLE_ID
+        vp exec expo prebuild --platform ios --clean
+
+    - name: Strip remaining push entitlements
+      shell: bash
+      working-directory: t3code/apps/mobile/ios
+      run: |
+        for file in $(find . -name '*.entitlements' -not -path './Pods/*'); do
+          /usr/libexec/PlistBuddy -c 'Delete :aps-environment' "$file" 2>/dev/null || true
+          /usr/libexec/PlistBuddy -c 'Delete :com.apple.developer.applesignin' "$file" 2>/dev/null || true
+        done
+
+    - name: Archive without signing
+      shell: bash
+      working-directory: t3code/apps/mobile/ios
+      run: |
+        set -euo pipefail
+        workspace="$(ls -d *.xcworkspace | head -1)"
+        scheme="$(basename "$workspace" .xcworkspace)"
+        xcodebuild archive \
+          -workspace "$workspace" -scheme "$scheme" -configuration Release \
+          -destination 'generic/platform=iOS' \
+          -archivePath "$RUNNER_TEMP/N4.xcarchive" \
+          CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY=""
+
+    - name: Package IPA
+      shell: bash
+      working-directory: t3code
+      env:
+        VERSION: ${{ inputs.version }}
+        BUILD_NUMBER: ${{ inputs.build-number }}
+      run: |
+        set -euo pipefail
+        staging="$RUNNER_TEMP/ipa"
+        mkdir -p "$staging/Payload" "$GITHUB_WORKSPACE/n4-release"
+        cp -R "$RUNNER_TEMP"/N4.xcarchive/Products/Applications/*.app "$staging/Payload/"
+        # SideStore matches the source's version and buildVersion against these.
+        plist="$(ls -d "$staging"/Payload/*.app)/Info.plist"
+        echo "IPA $(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$plist") ($(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$plist"))"
+        test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$plist")" = "$BUILD_NUMBER"
+        (cd "$staging" && zip -qry "$GITHUB_WORKSPACE/n4-release/N4-Code-$VERSION.ipa" Payload)
+        cp apps/web/public/icon-512x512.png "$GITHUB_WORKSPACE/n4-release/n4-icon.png"
+
+    - name: Upload
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        name: n4-ios-ipa-unsigned
+        path: |
+          n4-release/*.ipa
+          n4-release/n4-icon.png
+        if-no-files-found: error
+        retention-days: 14
+        compression-level: 0

@@ -1,27 +1,38 @@
 name: Materialize N4
 description: >-
-  Clones upstream t3code at upstream.lock into ./t3code, sets up Vite+ (Node and pnpm from
-  upstream's package.json) with a pnpm store cache, and runs tools/materialize.ts.
+  Clones upstream t3code at a pin into ./t3code, sets up Vite+ (Node and pnpm from upstream's
+  package.json) with a pnpm store cache, and runs tools/materialize.ts.
   Run it from an n4-code checkout at the workspace root.
 inputs:
   materialize:
     description: Set to "false" to only clone and set up the toolchain (tools/bump.ts materializes itself)
     required: false
     default: "true"
+  channel:
+    description: nightly (upstream.lock) or stable (upstream-stable.lock, with patches-stable/ overrides)
+    required: false
+    default: nightly
 runs:
   using: composite
   steps:
     - name: Clone upstream at the pin
       shell: bash
+      env:
+        CHANNEL: ${{ inputs.channel }}
       run: |
         set -euo pipefail
+        lock=upstream.lock
+        if [ "$CHANNEL" = stable ]; then lock=upstream-stable.lock; fi
+        pin="$(cut -d' ' -f1 "$lock")"
         if [ ! -d t3code/.git ]; then
           git clone --quiet --no-checkout --filter=blob:none --origin upstream \
             https://github.com/pingdotgg/t3code.git t3code
         fi
         git -C t3code fetch --quiet upstream main
-        git -C t3code checkout --quiet --force --detach "$(cat upstream.lock)"
-        git -C t3code log -1 --format='upstream pin: %h %ci %s'
+        # A stable release tag's commit need not be on main.
+        git -C t3code cat-file -e "$pin^{commit}" 2>/dev/null || git -C t3code fetch --quiet upstream "$pin"
+        git -C t3code checkout --quiet --force --detach "$pin"
+        git -C t3code log -1 --format="upstream $CHANNEL pin: %h %ci %s"
 
     - name: Setup Vite+
       uses: voidzero-dev/setup-vp@250f29ce396baf5e8f24498e17c0dfdebabc26eb # v1.15.0
@@ -48,4 +59,6 @@ runs:
     - name: Materialize
       if: inputs.materialize == 'true'
       shell: bash
-      run: node tools/materialize.ts t3code
+      env:
+        CHANNEL: ${{ inputs.channel }}
+      run: node tools/materialize.ts t3code --channel "$CHANNEL"

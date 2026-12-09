@@ -1,0 +1,33 @@
+name: Report N4 workflow failure
+description: >-
+  Opens one issue with this title, or comments on the open one, linking the failed run. Call it
+  from a step with `if: failure()`. Issues are closed by close-issue once the workflow succeeds.
+inputs:
+  title:
+    description: The issue title; one open issue per title
+    required: true
+  body:
+    description: What failed and what keeps working meanwhile
+    required: true
+  github-token:
+    description: A token with issues write on this repository
+    required: true
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.github-token }}
+        TITLE: ${{ inputs.title }}
+        BODY: ${{ inputs.body }}
+        RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      run: |
+        set -euo pipefail
+        number="$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "\"$TITLE\" in:title" --json number,title \
+          --jq ".[] | select(.title == env.TITLE) | .number" | head -1)"
+        if [ -n "$number" ]; then
+          gh issue comment "$number" --repo "$GITHUB_REPOSITORY" --body "Failed again on $(date -u +%Y-%m-%d) ($GITHUB_JOB): $RUN_URL"
+        else
+          printf '%s\n\nFailed on %s (%s): %s\n' "$BODY" "$(date -u +%Y-%m-%d)" "$GITHUB_JOB" "$RUN_URL" > "$RUNNER_TEMP/issue.md"
+          gh issue create --repo "$GITHUB_REPOSITORY" --title "$TITLE" --body-file "$RUNNER_TEMP/issue.md"
+        fi

@@ -1,0 +1,179 @@
+name: N4 stable release
+
+# Builds main's stable pin (upstream-stable.lock: upstream's latest stable release plus the shared
+# patches and patches-stable/ overrides) and publishes it as the latest release of this repository.
+# N4 stable starts it after a stable bump; run it by hand to ship a second N4 release on the same
+# upstream release (0.1.15-n4.1, then 0.1.15-n4.2). A failure files one issue and publishes nothing,
+# so the last good stable stays the latest. See docs/RELEASING.md.
+# Every job is skipped while the repository is private, so a private repo spends no runner minutes.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: n4-stable-release
+  cancel-in-progress: false
+
+env:
+  N4_BUILD: "1"
+  EXPO_NO_TELEMETRY: "1"
+  DO_NOT_TRACK: "1"
+
+jobs:
+  prepare:
+    name: Pick the version
+    if: ${{ !github.event.repository.private }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+    outputs:
+      ref: ${{ steps.version.outputs.ref }}
+      version: ${{ steps.version.outputs.version }}
+      build-number: ${{ steps.version.outputs.build-number }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          ref: main
+      - name: Setup Node
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: "24"
+      - id: version
+        name: Version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag="$(cut -s -d' ' -f2 upstream-stable.lock)"
+          gh release list --repo "$GITHUB_REPOSITORY" --limit 200 --json tagName,isDraft --jq '.[] | select(.isDraft | not) | .tagName' > "$RUNNER_TEMP/tags"
+          version="$(node overlay/scripts/n4/release.ts stable-version --upstream-tag "$tag" --tags-file "$RUNNER_TEMP/tags")"
+          echo "ref=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "build-number=$(node overlay/scripts/n4/release.ts mobile-build-number)" >> "$GITHUB_OUTPUT"
+          echo "N4 Code $version on upstream $tag" >> "$GITHUB_STEP_SUMMARY"
+      - &report
+        name: Report the failure
+        if: failure()
+        uses: ./.github/actions/report-failure
+        with:
+          title: "N4 stable: build or release fails"
+          body: "A stable build or release step failed. Nothing was published; the last good stable release stays the latest."
+          github-token: ${{ github.token }}
+
+  desktop:
+    name: Desktop ${{ matrix.label }}
+    needs: prepare
+    if: ${{ !github.event.repository.private }}
+    permissions:
+      contents: read
+      issues: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { label: Linux AppImage, os: ubuntu-24.04, platform: linux, target: AppImage, arch: x64, rust: x86_64-unknown-linux-gnu }
+          - { label: Windows NSIS, os: windows-2025, platform: win, target: nsis, arch: x64, rust: x86_64-pc-windows-msvc }
+          - { label: macOS dmg, os: macos-15, platform: mac, target: dmg, arch: arm64, rust: aarch64-apple-darwin }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - &checkout
+        name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          ref: ${{ needs.prepare.outputs.ref }}
+      - &materialize
+        name: Materialize the stable pin
+        uses: ./.github/actions/materialize
+        with:
+          channel: stable
+      - name: Build
+        uses: ./.github/actions/build-desktop
+        with:
+          version: ${{ needs.prepare.outputs.version }}
+          platform: ${{ matrix.platform }}
+          target: ${{ matrix.target }}
+          arch: ${{ matrix.arch }}
+          rust: ${{ matrix.rust }}
+      - *report
+
+  android:
+    name: Android APK
+    needs: prepare
+    if: ${{ !github.event.repository.private }}
+    permissions:
+      contents: read
+      issues: write
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - *checkout
+      - *materialize
+      - name: Build
+        uses: ./.github/actions/build-android
+        with:
+          version: ${{ needs.prepare.outputs.version }}
+          build-number: ${{ needs.prepare.outputs.build-number }}
+          keystore-base64: ${{ secrets.N4_ANDROID_KEYSTORE_BASE64 }}
+          keystore-password: ${{ secrets.N4_ANDROID_KEYSTORE_PASSWORD }}
+          key-alias: ${{ secrets.N4_ANDROID_KEY_ALIAS }}
+          key-password: ${{ secrets.N4_ANDROID_KEY_PASSWORD }}
+      - *report
+
+  ios:
+    name: iOS IPA (unsigned)
+    needs: prepare
+    if: ${{ !github.event.repository.private }}
+    permissions:
+      contents: read
+      issues: write
+    runs-on: macos-15
+    timeout-minutes: 120
+    steps:
+      - *checkout
+      - *materialize
+      - name: Build
+        uses: ./.github/actions/build-ios
+        with:
+          version: ${{ needs.prepare.outputs.version }}
+          build-number: ${{ needs.prepare.outputs.build-number }}
+      - *report
+
+  release:
+    name: Publish stable release
+    needs: [prepare, desktop, android, ios]
+    if: ${{ !github.event.repository.private }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: write
+      issues: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          ref: ${{ needs.prepare.outputs.ref }}
+          fetch-depth: 0
+      - name: Publish
+        uses: ./.github/actions/publish-release
+        with:
+          channel: stable
+          version: ${{ needs.prepare.outputs.version }}
+          build-number: ${{ needs.prepare.outputs.build-number }}
+          ref: ${{ needs.prepare.outputs.ref }}
+          github-token: ${{ github.token }}
+      - *report
+      - name: Close the build issue
+        uses: ./.github/actions/close-issue
+        with:
+          title: "N4 stable: build or release fails"
+          comment: "Stable ${{ needs.prepare.outputs.version }} built and published."
+          github-token: ${{ github.token }}

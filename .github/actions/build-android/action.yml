@@ -1,0 +1,81 @@
+name: Build N4 Android
+description: >-
+  Rebrands the materialized ./t3code and builds a release APK signed with the N4 keystore, stamped
+  with the N4 version and build number the in-app updater compares. Uploads it as n4-android-apk.
+inputs:
+  version:
+    required: true
+    description: The N4 version (scripts/n4/release.ts)
+  build-number:
+    required: true
+    description: Android versionCode (scripts/n4/release.ts mobile-build-number)
+  keystore-base64:
+    required: true
+    description: N4_ANDROID_KEYSTORE_BASE64
+  keystore-password:
+    required: true
+    description: N4_ANDROID_KEYSTORE_PASSWORD
+  key-alias:
+    required: true
+    description: N4_ANDROID_KEY_ALIAS
+  key-password:
+    required: true
+    description: N4_ANDROID_KEY_PASSWORD
+runs:
+  using: composite
+  steps:
+    - name: Setup Java
+      uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
+      with:
+        distribution: temurin
+        java-version: "17"
+
+    - name: Rebrand
+      shell: bash
+      working-directory: t3code
+      run: node scripts/n4/rebrand.ts
+
+    - name: Prebuild
+      shell: bash
+      working-directory: t3code/apps/mobile
+      env:
+        APP_VARIANT: production
+        EXPO_NO_GIT_STATUS: "1"
+        N4_VERSION: ${{ inputs.version }}
+        N4_BUILD_NUMBER: ${{ inputs.build-number }}
+      run: vp exec expo prebuild --platform android --no-install --clean
+
+    - name: Build signed release APK
+      shell: bash
+      working-directory: t3code/apps/mobile/android
+      env:
+        N4_VERSION: ${{ inputs.version }}
+        N4_BUILD_NUMBER: ${{ inputs.build-number }}
+        N4_ANDROID_KEYSTORE_BASE64: ${{ inputs.keystore-base64 }}
+        N4_ANDROID_KEYSTORE_PASSWORD: ${{ inputs.keystore-password }}
+        N4_ANDROID_KEY_ALIAS: ${{ inputs.key-alias }}
+        N4_ANDROID_KEY_PASSWORD: ${{ inputs.key-password }}
+      run: |
+        set -euo pipefail
+        if [ -z "$N4_ANDROID_KEYSTORE_BASE64" ]; then
+          echo "N4_ANDROID_KEYSTORE_BASE64 is not set; see docs/RELEASING.md." >&2
+          exit 1
+        fi
+        keystore="$RUNNER_TEMP/n4-release.jks"
+        printf '%s' "$N4_ANDROID_KEYSTORE_BASE64" | base64 -d > "$keystore"
+        ./gradlew :app:assembleRelease --no-daemon \
+          -Pandroid.injected.signing.store.file="$keystore" \
+          -Pandroid.injected.signing.store.password="$N4_ANDROID_KEYSTORE_PASSWORD" \
+          -Pandroid.injected.signing.key.alias="$N4_ANDROID_KEY_ALIAS" \
+          -Pandroid.injected.signing.key.password="$N4_ANDROID_KEY_PASSWORD"
+        rm -f "$keystore"
+        mkdir -p "$GITHUB_WORKSPACE/n4-release"
+        cp app/build/outputs/apk/release/*.apk "$GITHUB_WORKSPACE/n4-release/N4-Code-$N4_VERSION.apk"
+
+    - name: Upload
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        name: n4-android-apk
+        path: n4-release/*.apk
+        if-no-files-found: error
+        retention-days: 14
