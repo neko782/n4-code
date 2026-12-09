@@ -1,0 +1,340 @@
+name: N4 nightly
+
+# N4 Code's patch stack: rebase main onto upstream, check it, rebrand, build every client,
+# and push the rebased main only when all of that succeeded. Artifacts only; nothing is released.
+# See n4/BUILDING.md for the secrets this needs.
+on:
+  schedule:
+    - cron: "17 4 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: n4-nightly
+  cancel-in-progress: false
+
+env:
+  N4_BUILD: "1"
+  EXPO_NO_TELEMETRY: "1"
+  DO_NOT_TRACK: "1"
+
+jobs:
+  rebase:
+    name: Rebase onto upstream
+    if: github.repository != 'pingdotgg/t3code'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      issues: write
+    outputs:
+      base: ${{ steps.rebase.outputs.base }}
+      head: ${{ steps.rebase.outputs.head }}
+      version: ${{ steps.rebase.outputs.version }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Setup dependencies
+        uses: ./.github/actions/setup-ci-deps
+
+      # Drops the generated catalog commit, rebases, reinstalls and remakes it (scripts/n4/rebase.ts).
+      - id: rebase
+        name: Rebase main onto upstream/main
+        run: |
+          set -euo pipefail
+          git config user.name "n4-nightly"
+          git config user.email "n4-nightly@users.noreply.github.com"
+          git remote add upstream https://github.com/pingdotgg/t3code.git
+          git fetch --no-tags upstream main
+          base="$(git rev-parse HEAD)"
+          echo "base=$base" >> "$GITHUB_OUTPUT"
+          set +e
+          node scripts/n4/rebase.ts 2>&1 | tee "$RUNNER_TEMP/rebase.log"
+          status="${PIPESTATUS[0]}"
+          set -e
+          if [ "$status" -ne 0 ]; then
+            if grep -q '^rebase: conflict' "$RUNNER_TEMP/rebase.log"; then
+              echo "conflict=true" >> "$GITHUB_OUTPUT"
+            fi
+            exit 1
+          fi
+          echo "head=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          desktop_version="$(jq -r .version apps/desktop/package.json)"
+          echo "version=${desktop_version%%-*}-preview.$(date -u +%Y%m%d).${GITHUB_RUN_NUMBER}" >> "$GITHUB_OUTPUT"
+          git bundle create "$RUNNER_TEMP/n4.bundle" HEAD
+          git log --oneline upstream/main..HEAD
+
+      - name: Open an issue for the conflict
+        if: failure() && steps.rebase.outputs.conflict == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          {
+            echo "The nightly rebase of \`main\` onto \`upstream/main\` hit a conflict: $RUN_URL"
+            echo
+            echo '```'
+            tail -n 60 "$RUNNER_TEMP/rebase.log"
+            echo '```'
+            echo
+            echo "Rebase locally with \`node scripts/n4/rebase.ts\` (it drops and remakes the generated catalog commit), resolve, and push with \`--force-with-lease\`."
+          } > "$RUNNER_TEMP/issue.md"
+          gh issue create --repo "$GITHUB_REPOSITORY" \
+            --title "N4 nightly: rebase conflict on $(date -u +%Y-%m-%d)" \
+            --body-file "$RUNNER_TEMP/issue.md"
+
+      - name: Upload rebased tree
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: n4-rebased
+          path: ${{ runner.temp }}/n4.bundle
+          retention-days: 1
+
+  check:
+    name: Typecheck and N4 tests
+    needs: rebase
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - &checkout
+        name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          ref: main
+          fetch-depth: 1
+      - &restore
+        name: Restore rebased tree
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: n4-rebased
+          path: ${{ runner.temp }}
+      - &switch
+        name: Switch to the rebased tree
+        shell: bash
+        run: |
+          git fetch "$RUNNER_TEMP/n4.bundle" HEAD
+          git checkout --force --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "${{ needs.rebase.outputs.head }}"
+      - &deps
+        name: Setup dependencies
+        uses: ./.github/actions/setup-ci-deps
+      - name: Typecheck
+        run: vp run typecheck
+      - name: Translation catalogs
+        run: vp run i18n:check
+      - name: N4 tests
+        run: vp test run --passWithNoTests packages/n4- scripts/n4 infra/n4-meet
+
+  desktop:
+    name: Desktop ${{ matrix.label }}
+    needs: rebase
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {
+              label: Linux AppImage,
+              os: ubuntu-24.04,
+              platform: linux,
+              target: AppImage,
+              arch: x64,
+              rust: x86_64-unknown-linux-gnu,
+            }
+          - {
+              label: Windows NSIS,
+              os: windows-2025,
+              platform: win,
+              target: nsis,
+              arch: x64,
+              rust: x86_64-pc-windows-msvc,
+            }
+          - {
+              label: macOS dmg,
+              os: macos-15,
+              platform: mac,
+              target: dmg,
+              arch: arm64,
+              rust: aarch64-apple-darwin,
+            }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    steps:
+      - *checkout
+      - *restore
+      - *switch
+      - *deps
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master
+        with:
+          toolchain: stable
+          targets: ${{ matrix.rust }}
+      - name: Install Linux desktop build libraries
+        if: matrix.platform == 'linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libsecret-1-dev pkg-config libgtk-3-0t64 libnss3 libasound2t64 libgbm1 imagemagick
+      - name: Rebrand
+        shell: bash
+        run: node scripts/n4/rebrand.ts
+      - name: Build unsigned desktop artifact
+        shell: bash
+        run: |
+          # No GITHUB_REPOSITORY: the build must not infer a GitHub update feed for the fork.
+          env -u GITHUB_REPOSITORY vp run dist:desktop:artifact \
+            --platform "${{ matrix.platform }}" --target "${{ matrix.target }}" \
+            --arch "${{ matrix.arch }}" --build-version "${{ needs.rebase.outputs.version }}" \
+            --output-dir n4-release --verbose
+      - name: Upload
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: n4-desktop-${{ matrix.platform }}-${{ matrix.arch }}
+          path: |
+            n4-release/*.AppImage
+            n4-release/*.deb
+            n4-release/*.exe
+            n4-release/*.dmg
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 0
+
+  android:
+    name: Android APK
+    needs: rebase
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - *checkout
+      - *restore
+      - *switch
+      - *deps
+      - name: Setup Java
+        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Rebrand
+        run: node scripts/n4/rebrand.ts
+      - name: Prebuild
+        working-directory: apps/mobile
+        env:
+          APP_VARIANT: production
+          EXPO_NO_GIT_STATUS: "1"
+        run: vp exec expo prebuild --platform android --no-install --clean
+      - name: Build signed release APK
+        working-directory: apps/mobile/android
+        env:
+          N4_ANDROID_KEYSTORE_BASE64: ${{ secrets.N4_ANDROID_KEYSTORE_BASE64 }}
+          N4_ANDROID_KEYSTORE_PASSWORD: ${{ secrets.N4_ANDROID_KEYSTORE_PASSWORD }}
+          N4_ANDROID_KEY_ALIAS: ${{ secrets.N4_ANDROID_KEY_ALIAS }}
+          N4_ANDROID_KEY_PASSWORD: ${{ secrets.N4_ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [ -z "$N4_ANDROID_KEYSTORE_BASE64" ]; then
+            echo "N4_ANDROID_KEYSTORE_BASE64 is not set; see n4/BUILDING.md." >&2
+            exit 1
+          fi
+          keystore="$RUNNER_TEMP/n4-release.jks"
+          printf '%s' "$N4_ANDROID_KEYSTORE_BASE64" | base64 -d > "$keystore"
+          ./gradlew :app:assembleRelease --no-daemon \
+            -Pandroid.injected.signing.store.file="$keystore" \
+            -Pandroid.injected.signing.store.password="$N4_ANDROID_KEYSTORE_PASSWORD" \
+            -Pandroid.injected.signing.key.alias="$N4_ANDROID_KEY_ALIAS" \
+            -Pandroid.injected.signing.key.password="$N4_ANDROID_KEY_PASSWORD"
+          rm -f "$keystore"
+          mkdir -p "$GITHUB_WORKSPACE/n4-release"
+          cp app/build/outputs/apk/release/*.apk \
+            "$GITHUB_WORKSPACE/n4-release/N4-Code-${{ needs.rebase.outputs.version }}.apk"
+      - name: Upload
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: n4-android-apk
+          path: n4-release/*.apk
+          if-no-files-found: error
+          retention-days: 14
+
+  ios:
+    name: iOS IPA (unsigned)
+    needs: rebase
+    runs-on: macos-15
+    timeout-minutes: 120
+    steps:
+      - *checkout
+      - *restore
+      - *switch
+      - *deps
+      - name: Rebrand
+        run: node scripts/n4/rebrand.ts
+      - name: Prebuild
+        working-directory: apps/mobile
+        env:
+          APP_VARIANT: production
+          EXPO_NO_GIT_STATUS: "1"
+          # Upstream's personal-team mode drops the widget extension, push, Sign in with Apple
+          # and App Group entitlements, none of which a sideloaded build can sign.
+          T3CODE_IOS_PERSONAL_TEAM: "1"
+        run: |
+          T3CODE_IOS_PERSONAL_TEAM_BUNDLE_ID="$(node -e 'import("../../packages/n4-build/src/brand.ts").then((m) => console.log(m.N4_BRAND.iosBundleId))')"
+          export T3CODE_IOS_PERSONAL_TEAM_BUNDLE_ID
+          vp exec expo prebuild --platform ios --clean
+      - name: Strip remaining push entitlements
+        working-directory: apps/mobile/ios
+        run: |
+          for file in $(find . -name '*.entitlements' -not -path './Pods/*'); do
+            /usr/libexec/PlistBuddy -c 'Delete :aps-environment' "$file" 2>/dev/null || true
+            /usr/libexec/PlistBuddy -c 'Delete :com.apple.developer.applesignin' "$file" 2>/dev/null || true
+          done
+      - name: Archive without signing
+        working-directory: apps/mobile/ios
+        run: |
+          set -euo pipefail
+          workspace="$(ls -d *.xcworkspace | head -1)"
+          scheme="$(basename "$workspace" .xcworkspace)"
+          xcodebuild archive \
+            -workspace "$workspace" -scheme "$scheme" -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -archivePath "$RUNNER_TEMP/N4.xcarchive" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY=""
+      - name: Package IPA
+        run: |
+          set -euo pipefail
+          staging="$RUNNER_TEMP/ipa"
+          mkdir -p "$staging/Payload" "$GITHUB_WORKSPACE/n4-release"
+          cp -R "$RUNNER_TEMP"/N4.xcarchive/Products/Applications/*.app "$staging/Payload/"
+          (cd "$staging" && zip -qry "$GITHUB_WORKSPACE/n4-release/N4-Code-${{ needs.rebase.outputs.version }}.ipa" Payload)
+      - name: Upload
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: n4-ios-ipa-unsigned
+          path: n4-release/*.ipa
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 0
+
+  push:
+    name: Push rebased main
+    needs: [rebase, check, desktop, android, ios]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          ref: main
+          fetch-depth: 1
+          # Upstream commits touch workflow files, which GITHUB_TOKEN may not push.
+          token: ${{ secrets.N4_PUSH_TOKEN || github.token }}
+      - *restore
+      - name: Push with lease
+        run: |
+          set -euo pipefail
+          git fetch "$RUNNER_TEMP/n4.bundle" HEAD
+          test "$(git rev-parse FETCH_HEAD)" = "${{ needs.rebase.outputs.head }}"
+          git push --force-with-lease="main:${{ needs.rebase.outputs.base }}" origin FETCH_HEAD:main

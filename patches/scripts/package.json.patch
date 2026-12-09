@@ -1,0 +1,12 @@
+diff --git a/scripts/package.json b/scripts/package.json
+index 78add50625faf06f371c1386f510ff9bae0cbffd..e47fb270fc783cd898fae0067ae45dd9c061ae1c 100644
+--- a/scripts/package.json
++++ b/scripts/package.json
+@@ -14,6 +14,7 @@
+     "@electron/asar": "^4.3.0",
+     "@electron/osx-sign": "2.7.0",
+     "@t3tools/contracts": "workspace:*",
++    "@t3tools/n4-build": "workspace:*",
+     "@t3tools/provider-testing": "workspace:*",
+     "@t3tools/shared": "workspace:*",
+     "@t3tools/tailscale": "workspace:*",
