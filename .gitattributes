@@ -1,0 +1,2 @@
+# Overlay files and patches are byte-exact copies; never convert line endings (Windows runners).
+* -text

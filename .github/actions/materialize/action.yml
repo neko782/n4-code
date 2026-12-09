@@ -1,0 +1,51 @@
+name: Materialize N4
+description: >-
+  Clones upstream t3code at upstream.lock into ./t3code, sets up Vite+ (Node and pnpm from
+  upstream's package.json) with a pnpm store cache, and runs tools/materialize.ts.
+  Run it from an n4-code checkout at the workspace root.
+inputs:
+  materialize:
+    description: Set to "false" to only clone and set up the toolchain (tools/bump.ts materializes itself)
+    required: false
+    default: "true"
+runs:
+  using: composite
+  steps:
+    - name: Clone upstream at the pin
+      shell: bash
+      run: |
+        set -euo pipefail
+        if [ ! -d t3code/.git ]; then
+          git clone --quiet --no-checkout --filter=blob:none --origin upstream \
+            https://github.com/pingdotgg/t3code.git t3code
+        fi
+        git -C t3code fetch --quiet upstream main
+        git -C t3code checkout --quiet --force --detach "$(cat upstream.lock)"
+        git -C t3code log -1 --format='upstream pin: %h %ci %s'
+
+    - name: Setup Vite+
+      uses: voidzero-dev/setup-vp@250f29ce396baf5e8f24498e17c0dfdebabc26eb # v1.15.0
+      env:
+        VP_DOWNLOAD_TIMEOUT: "120"
+      with:
+        node-version-file: t3code/package.json
+        cache: false
+        run-install: false
+
+    - name: Resolve pnpm store
+      id: store
+      shell: bash
+      working-directory: t3code
+      run: echo "path=$(vp pm cache dir)" >> "$GITHUB_OUTPUT"
+
+    - name: pnpm store cache
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ steps.store.outputs.path }}
+        key: n4-pnpm-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('t3code/pnpm-lock.yaml', 't3code/pnpm-workspace.yaml') }}
+        restore-keys: n4-pnpm-${{ runner.os }}-${{ runner.arch }}-
+
+    - name: Materialize
+      if: inputs.materialize == 'true'
+      shell: bash
+      run: node tools/materialize.ts t3code

@@ -1,0 +1,320 @@
+name: N4 nightly
+
+# Bump the upstream pin (tools/bump.ts) and commit it when every patch applies and the checks pass;
+# otherwise file one issue and keep the last good pin. Then materialize the pin, rebrand it and
+# build every client. Artifacts only; nothing is released. See overlay/n4/BUILDING.md.
+# Every job is skipped while the repository is private, so a private repo spends no runner minutes.
+on:
+  schedule:
+    - cron: "17 4 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: n4-nightly
+  cancel-in-progress: false
+
+env:
+  N4_BUILD: "1"
+  EXPO_NO_TELEMETRY: "1"
+  DO_NOT_TRACK: "1"
+
+jobs:
+  bump:
+    name: Bump upstream pin
+    if: ${{ !github.event.repository.private }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      contents: write
+      issues: write
+    outputs:
+      ref: ${{ steps.result.outputs.ref }}
+      date: ${{ steps.result.outputs.date }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          ref: main
+
+      - name: Set up upstream and toolchain
+        uses: ./.github/actions/materialize
+        with:
+          materialize: "false"
+
+      - id: bump
+        name: Bump to upstream/main
+        run: |
+          set +e
+          node tools/bump.ts upstream/main --dir t3code --report "$RUNNER_TEMP/bump.md" 2>&1 | tee "$RUNNER_TEMP/bump.log"
+          status="${PIPESTATUS[0]}"
+          set -e
+          echo "target=$(git -C t3code rev-parse upstream/main)" >> "$GITHUB_OUTPUT"
+          if [ "$status" -eq 0 ]; then echo "ok=true" >> "$GITHUB_OUTPUT"; else echo "ok=false" >> "$GITHUB_OUTPUT"; fi
+
+      - name: Commit the new pin
+        if: steps.bump.outputs.ok == 'true'
+        run: |
+          set -euo pipefail
+          git add -A upstream.lock overlay patches
+          if git diff --cached --quiet; then
+            echo "Pin and patches unchanged."
+            exit 0
+          fi
+          git config user.name "n4-nightly"
+          git config user.email "n4-nightly@users.noreply.github.com"
+          target="${{ steps.bump.outputs.target }}"
+          git commit --quiet -m "chore: bump upstream to ${target:0:10}" \
+            -m "$(git -C t3code log -1 --format='%h %ci %s' "$target")"
+          git push origin HEAD:main
+
+      - name: Open or update the bump issue
+        if: steps.bump.outputs.ok == 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          TARGET: ${{ steps.bump.outputs.target }}
+        run: |
+          set -euo pipefail
+          title="N4 nightly: upstream bump fails"
+          {
+            echo "Bumping the pin from \`$(cat upstream.lock | cut -c1-10)\` to upstream \`${TARGET:0:10}\` failed on $(date -u +%Y-%m-%d): $RUN_URL"
+            echo
+            if [ -s "$RUNNER_TEMP/bump.md" ]; then cat "$RUNNER_TEMP/bump.md"; else
+              echo '```'; tail -n 60 "$RUNNER_TEMP/bump.log"; echo '```'
+            fi
+            echo
+            echo "The nightly still builds the last good pin. To fix: \`node tools/materialize.ts <dir> --pin ${TARGET:0:10}\`,"
+            echo "resolve the conflict markers or failing checks there, then \`node tools/export.ts <dir> --pin ${TARGET:0:10}\` and commit."
+          } > "$RUNNER_TEMP/issue.md"
+          number="$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "\"$title\" in:title" --json number,title \
+            --jq ".[] | select(.title == \"$title\") | .number" | head -1)"
+          if [ -n "$number" ]; then
+            gh issue edit "$number" --repo "$GITHUB_REPOSITORY" --body-file "$RUNNER_TEMP/issue.md"
+            gh issue comment "$number" --repo "$GITHUB_REPOSITORY" --body "Still failing at upstream \`${TARGET:0:10}\`: $RUN_URL"
+          else
+            gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --body-file "$RUNNER_TEMP/issue.md"
+          fi
+
+      - name: Close the bump issue
+        if: steps.bump.outputs.ok == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          title="N4 nightly: upstream bump fails"
+          for number in $(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "\"$title\" in:title" --json number,title \
+            --jq ".[] | select(.title == \"$title\") | .number"); do
+            gh issue close "$number" --repo "$GITHUB_REPOSITORY" --comment "The pin is at \`$(cut -c1-10 upstream.lock)\` and every check passes."
+          done
+
+      - id: result
+        name: Pick the commit to build
+        run: |
+          echo "ref=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          echo "date=$(date -u +%Y%m%d)" >> "$GITHUB_OUTPUT"
+
+  desktop:
+    name: Desktop ${{ matrix.label }}
+    needs: bump
+    if: ${{ !github.event.repository.private }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {
+              label: Linux AppImage,
+              os: ubuntu-24.04,
+              platform: linux,
+              target: AppImage,
+              arch: x64,
+              rust: x86_64-unknown-linux-gnu,
+            }
+          - {
+              label: Windows NSIS,
+              os: windows-2025,
+              platform: win,
+              target: nsis,
+              arch: x64,
+              rust: x86_64-pc-windows-msvc,
+            }
+          - {
+              label: macOS dmg,
+              os: macos-15,
+              platform: mac,
+              target: dmg,
+              arch: arm64,
+              rust: aarch64-apple-darwin,
+            }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: bash
+        working-directory: t3code
+    steps:
+      - &checkout
+        name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          ref: ${{ needs.bump.outputs.ref }}
+      - &materialize
+        name: Materialize
+        uses: ./.github/actions/materialize
+      - &version
+        id: version
+        name: Version
+        run: |
+          desktop_version="$(jq -r .version apps/desktop/package.json)"
+          echo "version=${desktop_version%%-*}-preview.${{ needs.bump.outputs.date }}.${GITHUB_RUN_NUMBER}" >> "$GITHUB_OUTPUT"
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master
+        with:
+          toolchain: stable
+          targets: ${{ matrix.rust }}
+      - name: Install Linux desktop build libraries
+        if: matrix.platform == 'linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libsecret-1-dev pkg-config libgtk-3-0t64 libnss3 libasound2t64 libgbm1 imagemagick
+      - name: Rebrand
+        run: node scripts/n4/rebrand.ts
+      - name: Build unsigned desktop artifact
+        run: |
+          # No GITHUB_REPOSITORY: the build must not infer a GitHub update feed for the fork.
+          env -u GITHUB_REPOSITORY vp run dist:desktop:artifact \
+            --platform "${{ matrix.platform }}" --target "${{ matrix.target }}" \
+            --arch "${{ matrix.arch }}" --build-version "${{ steps.version.outputs.version }}" \
+            --output-dir n4-release --verbose
+      - name: Upload
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: n4-desktop-${{ matrix.platform }}-${{ matrix.arch }}
+          path: |
+            t3code/n4-release/*.AppImage
+            t3code/n4-release/*.deb
+            t3code/n4-release/*.exe
+            t3code/n4-release/*.dmg
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 0
+
+  android:
+    name: Android APK
+    needs: bump
+    if: ${{ !github.event.repository.private }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    defaults:
+      run:
+        working-directory: t3code
+    steps:
+      - *checkout
+      - *materialize
+      - *version
+      - name: Setup Java
+        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Rebrand
+        run: node scripts/n4/rebrand.ts
+      - name: Prebuild
+        working-directory: t3code/apps/mobile
+        env:
+          APP_VARIANT: production
+          EXPO_NO_GIT_STATUS: "1"
+        run: vp exec expo prebuild --platform android --no-install --clean
+      - name: Build signed release APK
+        working-directory: t3code/apps/mobile/android
+        env:
+          N4_ANDROID_KEYSTORE_BASE64: ${{ secrets.N4_ANDROID_KEYSTORE_BASE64 }}
+          N4_ANDROID_KEYSTORE_PASSWORD: ${{ secrets.N4_ANDROID_KEYSTORE_PASSWORD }}
+          N4_ANDROID_KEY_ALIAS: ${{ secrets.N4_ANDROID_KEY_ALIAS }}
+          N4_ANDROID_KEY_PASSWORD: ${{ secrets.N4_ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [ -z "$N4_ANDROID_KEYSTORE_BASE64" ]; then
+            echo "N4_ANDROID_KEYSTORE_BASE64 is not set; see overlay/n4/BUILDING.md." >&2
+            exit 1
+          fi
+          keystore="$RUNNER_TEMP/n4-release.jks"
+          printf '%s' "$N4_ANDROID_KEYSTORE_BASE64" | base64 -d > "$keystore"
+          ./gradlew :app:assembleRelease --no-daemon \
+            -Pandroid.injected.signing.store.file="$keystore" \
+            -Pandroid.injected.signing.store.password="$N4_ANDROID_KEYSTORE_PASSWORD" \
+            -Pandroid.injected.signing.key.alias="$N4_ANDROID_KEY_ALIAS" \
+            -Pandroid.injected.signing.key.password="$N4_ANDROID_KEY_PASSWORD"
+          rm -f "$keystore"
+          mkdir -p "$GITHUB_WORKSPACE/n4-release"
+          cp app/build/outputs/apk/release/*.apk \
+            "$GITHUB_WORKSPACE/n4-release/N4-Code-${{ steps.version.outputs.version }}.apk"
+      - name: Upload
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: n4-android-apk
+          path: n4-release/*.apk
+          if-no-files-found: error
+          retention-days: 14
+
+  ios:
+    name: iOS IPA (unsigned)
+    needs: bump
+    if: ${{ !github.event.repository.private }}
+    runs-on: macos-15
+    timeout-minutes: 120
+    defaults:
+      run:
+        working-directory: t3code
+    steps:
+      - *checkout
+      - *materialize
+      - *version
+      - name: Rebrand
+        run: node scripts/n4/rebrand.ts
+      - name: Prebuild
+        working-directory: t3code/apps/mobile
+        env:
+          APP_VARIANT: production
+          EXPO_NO_GIT_STATUS: "1"
+          # Upstream's personal-team mode drops the widget extension, push, Sign in with Apple
+          # and App Group entitlements, none of which a sideloaded build can sign.
+          T3CODE_IOS_PERSONAL_TEAM: "1"
+        run: |
+          T3CODE_IOS_PERSONAL_TEAM_BUNDLE_ID="$(node -e 'import("../../packages/n4-build/src/brand.ts").then((m) => console.log(m.N4_BRAND.iosBundleId))')"
+          export T3CODE_IOS_PERSONAL_TEAM_BUNDLE_ID
+          vp exec expo prebuild --platform ios --clean
+      - name: Strip remaining push entitlements
+        working-directory: t3code/apps/mobile/ios
+        run: |
+          for file in $(find . -name '*.entitlements' -not -path './Pods/*'); do
+            /usr/libexec/PlistBuddy -c 'Delete :aps-environment' "$file" 2>/dev/null || true
+            /usr/libexec/PlistBuddy -c 'Delete :com.apple.developer.applesignin' "$file" 2>/dev/null || true
+          done
+      - name: Archive without signing
+        working-directory: t3code/apps/mobile/ios
+        run: |
+          set -euo pipefail
+          workspace="$(ls -d *.xcworkspace | head -1)"
+          scheme="$(basename "$workspace" .xcworkspace)"
+          xcodebuild archive \
+            -workspace "$workspace" -scheme "$scheme" -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -archivePath "$RUNNER_TEMP/N4.xcarchive" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY=""
+      - name: Package IPA
+        run: |
+          set -euo pipefail
+          staging="$RUNNER_TEMP/ipa"
+          mkdir -p "$staging/Payload" "$GITHUB_WORKSPACE/n4-release"
+          cp -R "$RUNNER_TEMP"/N4.xcarchive/Products/Applications/*.app "$staging/Payload/"
+          (cd "$staging" && zip -qry "$GITHUB_WORKSPACE/n4-release/N4-Code-${{ steps.version.outputs.version }}.ipa" Payload)
+      - name: Upload
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: n4-ios-ipa-unsigned
+          path: n4-release/*.ipa
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 0

@@ -40,6 +40,11 @@ files), resolve them, and run `node tools/export.ts <tree> --pin <that commit>`,
 
 ### Enable the schedule
 
+CI stays off while `n4-code` is private: every job in `nightly.yml` is guarded with
+`if: ${{ !github.event.repository.private }}`, and the workflow only runs on `schedule` and
+`workflow_dispatch`, never on push, so a private repo spends no runner minutes. Once the repo is
+public:
+
 Open **Actions** in `n4-code`, enable workflows if GitHub asks, then run **N4 nightly** once with
 **Run workflow**. The workflow pushes bumps and files issues with its own `GITHUB_TOKEN` (it asks
 for `contents: write` and `issues: write` itself), so no extra token is needed.
