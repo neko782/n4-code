@@ -4,6 +4,7 @@ export {
   DHLEN,
   generateKeyPair,
   keyPairFromSecret,
+  MAX_MESSAGE_LEN,
   NoiseError,
   PSKLEN,
   type KeyPair,

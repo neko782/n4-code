@@ -2,7 +2,7 @@
 import * as NodePath from "node:path";
 import { describe, expect, it } from "vite-plus/test";
 
-import { isN4Build } from "./index.ts";
+import { isN4Build, n4LoopbackConfig } from "./index.ts";
 import { resolveN4Home } from "./node.ts";
 
 describe("n4 build flag", () => {
@@ -16,5 +16,18 @@ describe("n4 build flag", () => {
     expect(resolveN4Home("/home/u", {})).toBe(NodePath.join("/home/u", ".n4"));
     expect(resolveN4Home("/home/u", { N4CODE_HOME: "/data/n4" })).toBe("/data/n4");
     expect(resolveN4Home("/home/u", { T3CODE_HOME: "/home/u/.t3" })).not.toContain(".t3");
+  });
+});
+
+describe("n4LoopbackConfig", () => {
+  it("pins the listener to loopback and turns off LAN and Tailscale exposure", () => {
+    expect(
+      n4LoopbackConfig({
+        host: "0.0.0.0",
+        privateNetworkOnly: true,
+        tailscaleServeEnabled: true,
+        port: 3773,
+      }),
+    ).toEqual({ host: "127.0.0.1", tailscaleServeEnabled: false, port: 3773 });
   });
 });
