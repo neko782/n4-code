@@ -34,5 +34,6 @@
   "a8aa0743a9571e3a": "Der Server zu diesem Code wurde nicht gefunden. Gib seine Adresse ein.",
   "dfe57de30b0f8d2b": "Das sieht nicht nach einer Serveradresse aus.",
   "b0ec7ab24f38d585": "Der Server hat diesen Code nicht angenommen. Er ist vielleicht abgelaufen oder wurde schon verwendet.",
-  "fb5dcffe76b88fe6": "Der Server ist nicht erreichbar. Prüfe die Adresse und ob der Fernzugriff aktiv ist."
+  "fb5dcffe76b88fe6": "Der Server ist nicht erreichbar. Prüfe die Adresse und ob der Fernzugriff aktiv ist.",
+  "017b8a6646aff81c": "Mit einem Server koppeln"
 }

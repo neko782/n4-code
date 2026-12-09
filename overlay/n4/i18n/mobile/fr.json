@@ -34,5 +34,6 @@
   "a8aa0743a9571e3a": "Serveur introuvable pour ce code. Saisissez son adresse.",
   "dfe57de30b0f8d2b": "Cette adresse ne ressemble pas à une adresse de serveur.",
   "b0ec7ab24f38d585": "Le serveur n’a pas accepté ce code. Il a peut-être expiré ou déjà été utilisé.",
-  "fb5dcffe76b88fe6": "Impossible de joindre le serveur. Vérifiez l’adresse et que l’accès à distance est activé."
+  "fb5dcffe76b88fe6": "Impossible de joindre le serveur. Vérifiez l’adresse et que l’accès à distance est activé.",
+  "017b8a6646aff81c": "Associer à un serveur"
 }

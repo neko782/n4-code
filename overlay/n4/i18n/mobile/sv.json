@@ -34,5 +34,6 @@
   "a8aa0743a9571e3a": "Hittade ingen server för koden. Ange dess adress.",
   "dfe57de30b0f8d2b": "Det ser inte ut som en serveradress.",
   "b0ec7ab24f38d585": "Servern godtog inte koden. Den kan ha gått ut eller redan använts.",
-  "fb5dcffe76b88fe6": "Det gick inte att nå servern. Kontrollera adressen och att fjärråtkomst är på."
+  "fb5dcffe76b88fe6": "Det gick inte att nå servern. Kontrollera adressen och att fjärråtkomst är på.",
+  "017b8a6646aff81c": "Parkoppla med en server"
 }

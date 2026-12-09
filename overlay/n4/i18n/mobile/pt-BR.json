@@ -34,5 +34,6 @@
   "a8aa0743a9571e3a": "Não foi possível encontrar o servidor deste código. Informe o endereço.",
   "dfe57de30b0f8d2b": "Esse endereço não parece ser de um servidor.",
   "b0ec7ab24f38d585": "O servidor não aceitou este código. Ele pode ter expirado ou já ter sido usado.",
-  "fb5dcffe76b88fe6": "Não foi possível alcançar o servidor. Verifique o endereço e se o acesso remoto está ativado."
+  "fb5dcffe76b88fe6": "Não foi possível alcançar o servidor. Verifique o endereço e se o acesso remoto está ativado.",
+  "017b8a6646aff81c": "Parear com um servidor"
 }

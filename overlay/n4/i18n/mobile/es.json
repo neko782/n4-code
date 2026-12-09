@@ -34,5 +34,6 @@
   "a8aa0743a9571e3a": "No se encontró el servidor de este código. Introduce su dirección.",
   "dfe57de30b0f8d2b": "Esa dirección no parece la de un servidor.",
   "b0ec7ab24f38d585": "El servidor no aceptó este código. Puede que haya caducado o que ya se haya usado.",
-  "fb5dcffe76b88fe6": "No se pudo conectar con el servidor. Comprueba la dirección y que el acceso remoto esté activado."
+  "fb5dcffe76b88fe6": "No se pudo conectar con el servidor. Comprueba la dirección y que el acceso remoto esté activado.",
+  "017b8a6646aff81c": "Vincular con un servidor"
 }

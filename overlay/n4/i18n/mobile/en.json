@@ -34,5 +34,6 @@
   "a8aa0743a9571e3a": "Couldn't find the server for this code. Enter its address.",
   "dfe57de30b0f8d2b": "That address doesn't look like a server address.",
   "b0ec7ab24f38d585": "The server didn't accept this code. It may have expired or been used already.",
-  "fb5dcffe76b88fe6": "Couldn't reach the server. Check the address and that remote access is on."
+  "fb5dcffe76b88fe6": "Couldn't reach the server. Check the address and that remote access is on.",
+  "017b8a6646aff81c": "Pair with a server"
 }
