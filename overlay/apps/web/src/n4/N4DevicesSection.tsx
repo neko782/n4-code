@@ -122,7 +122,7 @@ function DevicesSection({
     >
       <SettingsRow
         title={gt`Remote access`}
-        description={remoteDescription}
+        description={<span className="wrap-anywhere">{remoteDescription}</span>}
         control={
           <Switch
             checked={snapshot !== null && !snapshot.remotePaused}
