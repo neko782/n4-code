@@ -3,8 +3,9 @@
 // @effect-diagnostics globalConsole:off - Progress lines for the CI log.
 /**
  * Merges N4's translations (n4/i18n/<app>/<locale>.json) into freshly generated GT catalogs, which
- * no N4 commit may touch: upstream rewrites them daily. Its output is the stack's top commit.
- * `node scripts/n4/i18n.ts collect [ref]` writes n4/i18n from catalog keys missing at ref.
+ * N4 never stores: upstream rewrites them daily. n4-code's materialize runs it and commits the output.
+ * `node scripts/n4/i18n.ts collect [ref]` writes n4/i18n from catalog keys missing at ref (default:
+ * the pin this tree was materialized at).
  */ import * as NodeChildProcess from "node:child_process";
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
@@ -208,11 +209,20 @@ function collect(ref: string): void {
   format(written);
 }
 
+/** The upstream commit materialize built this tree on, else the merge base with upstream/main. */
+function pin(): string {
+  try {
+    return git(["rev-parse", "--verify", "--quiet", "refs/worktree/n4-pin"]).trim();
+  } catch {
+    return git(["merge-base", "HEAD", "upstream/main"]).trim();
+  }
+}
+
 if (import.meta.main) {
   const [command, ref] = process.argv.slice(2);
   if (command === undefined) merge();
   else if (command === "collect") {
-    collect(ref ?? git(["merge-base", "HEAD", "upstream/main"]).trim());
+    collect(ref ?? pin());
   } else {
     throw new Error(`i18n: unknown command ${command}`);
   }

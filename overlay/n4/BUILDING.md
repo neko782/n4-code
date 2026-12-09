@@ -2,25 +2,47 @@
 
 N4 Code is an unofficial fork based on the T3 Code source code, not affiliated with T3 Tools, Inc.
 
-N4 builds come from `.github/workflows/n4-nightly.yml`. Nothing is published: every build is a
-workflow artifact kept for 14 days. The workflow:
+N4's source lives in the `n4-code` repo as `upstream.lock` (a pinned pingdotgg/t3code commit),
+`overlay/` (files N4 adds) and `patches/` (one patch per upstream file N4 changes). A buildable
+tree like this one is made from it with `node tools/materialize.ts <dir>`.
 
-1. Rebases `main` onto `upstream/main` (pingdotgg/t3code) with `scripts/n4/rebase.ts`, which also
-   remakes the translation catalog commit on top (see [Translations](#translations)). When
-   upstream edits the lines next to a first-line N4 import, the script keeps upstream's side and
-   puts N4's imports back on top. Any other conflict fails the run and opens an issue in this fork.
-2. Runs the typecheck and the N4 tests.
-3. Rebrands the checkout with `scripts/n4/rebrand.ts`.
-4. Builds the desktop app unsigned (Linux AppImage and .deb, Windows NSIS, macOS dmg), an
-   Android release APK, and an unsigned iOS `.ipa` for SideStore or AltStore.
-5. Pushes the rebased `main` with `--force-with-lease`, only when everything above passed.
+Builds come from `n4-code`'s `.github/workflows/nightly.yml`. Nothing is published: every build is
+a workflow artifact kept for 14 days. The workflow:
+
+1. Runs `node tools/bump.ts upstream/main`: materializes at upstream's head (`git apply --3way`; a
+   conflict where N4 only added first-line imports merges by itself), typechecks the packages N4
+   touches, runs the N4 tests, `vp run i18n:check` and a rebrand dry run. On success it commits the
+   new `upstream.lock` and refreshed patches to `n4-code` `main` with a plain push. On failure it
+   opens or updates one issue naming each failing patch or check, and the build continues from
+   the last good pin.
+2. Materializes the pin, rebrands it with `scripts/n4/rebrand.ts`, and builds the desktop app
+   unsigned (Linux AppImage and .deb, Windows NSIS, macOS dmg), an Android release APK, and an
+   unsigned iOS `.ipa` for SideStore or AltStore.
+
+## Working on N4
+
+```sh
+node ../n4-code/tools/materialize.ts ../n4-work --reference ../t3code   # or reuse a tree
+# edit in ../n4-work, run it, test it
+node ../n4-code/tools/export.ts ../n4-work                              # back into overlay/ and patches/
+git -C ../n4-code add -A && git -C ../n4-code commit                    # commit in n4-code
+```
+
+Materialize refuses to overwrite uncommitted edits or commits it did not make; export first.
+Export takes the tree's whole diff against the pin, so commits made in the tree are fine but are
+not kept as separate commits: `n4-code`'s history is the record.
+
+When a bump fails, materialize at the new upstream commit (it leaves conflict markers in the failing
+files), resolve them, and run `node tools/export.ts <tree> --pin <that commit>`, which also moves
+`upstream.lock`.
 
 ## One-time setup
 
 ### Enable the schedule
 
-GitHub disables scheduled workflows in forks. Open **Actions** in the fork, enable workflows, then
-run **N4 nightly** once with **Run workflow**.
+Open **Actions** in `n4-code`, enable workflows if GitHub asks, then run **N4 nightly** once with
+**Run workflow**. The workflow pushes bumps and files issues with its own `GITHUB_TOKEN` (it asks
+for `contents: write` and `issues: write` itself), so no extra token is needed.
 
 ### Android signing keystore
 
@@ -47,12 +69,6 @@ Add these repository secrets (**Settings → Secrets and variables → Actions**
 
 Delete `n4-release.jks.b64` afterwards and keep `n4-release.jks` somewhere safe.
 
-### Push token
-
-Upstream commits change files under `.github/workflows`, and the default `GITHUB_TOKEN` may not
-push those. Create a fine-grained personal access token for this fork only, with **Contents:
-read and write** and **Workflows: read and write**, and save it as the `N4_PUSH_TOKEN` secret.
-
 ### n4-meet directory (optional)
 
 Servers reach devices off the LAN through a Cloudflare quick tunnel whose hostname changes on every
@@ -78,25 +94,21 @@ wordmark come from `n4/assets/`.
 
 ## Translations
 
-Upstream rewrites the catalogs in `apps/{web,mobile}/src/i18n/translations` almost daily, so N4
-commits never touch them. N4's translations live in `n4/i18n/<app>/<locale>.json` under the same
-keys, with the English in `en.json`. The stack's top commit, `chore(n4): regenerate translation
-catalogs`, is only ever made by `scripts/n4/rebase.ts`: it runs `scripts/n4/i18n.ts`, which runs
-`gt generate` and merges `n4/i18n` in. A string whose key changed is matched by its English.
+Upstream rewrites the catalogs in `apps/{web,mobile}/src/i18n/translations` almost daily, so
+`n4-code` never stores them (nor `pnpm-lock.yaml`). N4's translations live in
+`n4/i18n/<app>/<locale>.json` under the same keys, with the English in `en.json`. Materialize runs
+`scripts/n4/i18n.ts`, which runs `gt generate` and merges `n4/i18n` in, and commits the result as
+`n4: generated`. A string whose key changed is matched by its English.
 
 To add N4 strings: run `vp run i18n:generate` in the app, translate the new keys in the catalogs,
-run `node scripts/n4/i18n.ts collect` to copy them into `n4/i18n`, and commit only `n4/i18n` with
-the change (`git checkout -- apps/*/src/i18n/translations`). Then remake the top commit in place
-with `node scripts/n4/rebase.ts --onto "$(git merge-base HEAD upstream/main)"`.
-
-To resolve a nightly conflict by hand: `git rebase -i upstream/main`, drop the generated commit,
-resolve, then run `node scripts/n4/rebase.ts` to remake it.
+run `node scripts/n4/i18n.ts collect` to copy them into `n4/i18n`, then export. Export skips the
+catalogs, so only `n4/i18n` reaches `n4-code`.
 
 ## Building locally
 
 ```sh
-N4_BUILD=1 node scripts/n4/rebrand.ts     # rewrites this checkout; run it in a throwaway worktree
+N4_BUILD=1 node scripts/n4/rebrand.ts     # rewrites this checkout; run it in a throwaway tree
 vp run dist:desktop:linux
 ```
 
-Never commit the rebranded tree.
+Never export or commit the rebranded tree.
