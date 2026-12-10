@@ -175,6 +175,7 @@ jbyteArray JNI(exportKeyingMaterial)(JNIEnv *env, jclass type, jlong handle, jst
   int result = n4tls_export(TLS(handle), l, strlen(l), out, (size_t)length);
   (*env)->ReleaseStringUTFChars(env, label, l);
   if (result != 0) {
+    OPENSSL_cleanse(out, sizeof out);
     throw_state(env, n4tls_last_error(TLS(handle)));
     return NULL;
   }

@@ -34,7 +34,8 @@ network observer can tell which paired device is connecting, though not to what 
 Every backend exposes the TLS 1.3 exporter (RFC 8446 §7.5) on a finished connection: a printable
 label of up to 64 characters, no context (node:tls passes an empty one, which TLS 1.3 treats the
 same), up to 64 bytes. Both ends of one connection get the same bytes and no other connection does,
-which is what pairing's confirmation code rests on.
+which is what pairing's confirmation code rests on. The C driver refuses to export after a fatal
+error or a shutdown.
 
 ## Backends
 

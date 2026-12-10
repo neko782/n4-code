@@ -179,6 +179,37 @@ describe.skipIf(!addonBuilt)("addon handles", () => {
       binding.free(handle);
     }
   });
+  it("refuse to export a non-printable label, or after a shutdown", () => {
+    const binding = NodeModule.createRequire(import.meta.url)(ADDON) as NativeTls<object>;
+    const client = binding.clientNew(
+      N4_TLS.group,
+      N4_TLS.ciphersuite,
+      new TextEncoder().encode(IDENTITY),
+      PSK,
+    );
+    const server = binding.serverNew!(N4_TLS.group, N4_TLS.ciphersuite, () => PSK);
+    try {
+      const done = { client: false, server: false };
+      for (let round = 0; round < 8 && !(done.client && done.server); round++) {
+        done.client ||= binding.handshake(client);
+        binding.feed(server, binding.takeOutput(client));
+        done.server ||= binding.handshake(server);
+        binding.feed(client, binding.takeOutput(server));
+      }
+      expect(done).toEqual({ client: true, server: true });
+      expect(binding.exportKeyingMaterial(client, EXPORTER_LABEL, 32)).toHaveLength(32);
+      expect(() => binding.exportKeyingMaterial(client, "EXPORTER-n4\x01", 32)).toThrow(
+        /export unavailable/,
+      );
+      binding.shutdown(client);
+      expect(() => binding.exportKeyingMaterial(client, EXPORTER_LABEL, 32)).toThrow(
+        /export unavailable/,
+      );
+    } finally {
+      binding.free(client);
+      binding.free(server);
+    }
+  });
 });
 
 describe("negotiated policy check", () => {

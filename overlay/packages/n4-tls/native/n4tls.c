@@ -20,6 +20,7 @@ struct n4tls {
   BIO *out; /* ciphertext for the peer, owned by ssl */
   int is_server;
   int done;
+  int failed; /* a fatal error or shutdown: no more exports */
   n4tls_psk_lookup lookup;
   void *user;
   unsigned char identity[N4TLS_MAX_IDENTITY];
@@ -212,6 +213,7 @@ static int failed(n4tls *tls, int result, const char *fallback) {
     ERR_clear_error();
     return N4TLS_CLOSED;
   }
+  tls->failed = 1;
   set_error(tls, fallback);
   return N4TLS_ERROR;
 }
@@ -262,6 +264,7 @@ int n4tls_write(n4tls *tls, const unsigned char *data, size_t len) {
 }
 
 int n4tls_shutdown(n4tls *tls) {
+  tls->failed = 1;
   ERR_clear_error();
   return SSL_shutdown(tls->ssl) >= 0 ? 0 : N4TLS_ERROR;
 }
@@ -290,9 +293,18 @@ size_t n4tls_peer_identity(n4tls *tls, unsigned char *out, size_t cap) {
   return tls->identity_len;
 }
 
+/* Labels are printable ASCII, as the bindings check, so every backend hashes the same bytes. */
+static int printable(const char *text, size_t len) {
+  for (size_t i = 0; i < len; i++) {
+    if ((unsigned char)text[i] < 0x20 || (unsigned char)text[i] > 0x7e) return 0;
+  }
+  return 1;
+}
+
 int n4tls_export(n4tls *tls, const char *label, size_t label_len, unsigned char *out, size_t len) {
-  if (!tls->done || label == NULL || label_len == 0 || label_len > N4TLS_MAX_EXPORT_LABEL ||
-      out == NULL || len == 0 || len > N4TLS_MAX_EXPORT) {
+  if (!tls->done || tls->failed || label == NULL || label_len == 0 ||
+      label_len > N4TLS_MAX_EXPORT_LABEL || !printable(label, label_len) || out == NULL ||
+      len == 0 || len > N4TLS_MAX_EXPORT) {
     snprintf(tls->error, sizeof tls->error, "export unavailable");
     return N4TLS_ERROR;
   }

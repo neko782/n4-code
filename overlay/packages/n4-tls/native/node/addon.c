@@ -364,7 +364,10 @@ static napi_value export_keying_material(napi_env env, napi_callback_info info) 
     throw_once(env, "n4tls: invalid arguments");
     return NULL;
   }
-  if (n4tls_export(h->tls, label, strlen(label), out, len) != 0) return fail(env, h);
+  if (n4tls_export(h->tls, label, strlen(label), out, len) != 0) {
+    n4tls_cleanse(out, sizeof out);
+    return fail(env, h);
+  }
   result = make_bytes(env, out, len);
   n4tls_cleanse(out, sizeof out);
   if (result == NULL) throw_once(env, "n4tls: out of memory");
