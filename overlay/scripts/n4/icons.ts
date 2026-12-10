@@ -46,6 +46,11 @@ const readMarks = (): Marks => ({
   pixel: pathOf("n4/assets/n4-mark-16.svg"),
 });
 
+// Where the mark's visual centre sits in its own coordinates. The box's centre is x 62.73, but the
+// thin spur on the right of the 4 weighs little, so centring the box looks shifted left. This is
+// the centre of the ink across and of the box down; n4-mark-16.svg can't move by half a pixel.
+const MARK_CENTER = { x: 60.1, y: 65 };
+
 type Shape = "square" | "rounded" | "macos" | "layer";
 
 interface IconStyle {
@@ -74,8 +79,8 @@ function tilePath(x: number, y: number, side: number): string {
   return `M${points.join("L")}Z`;
 }
 
-// Sizes in a 1024 canvas. "square" is opaque edge to edge (iOS and Android legacy icons, which
-// the OS masks), "rounded" has transparent corners, "macos" follows Apple's 824 px grid, and
+// Sizes in a 1024 canvas. "square" is opaque edge to edge (native iOS icons, which the OS masks),
+// "rounded" has transparent corners, "macos" follows Apple's 824 px grid, and
 // "layer" is an Android adaptive foreground or monochrome layer: no background, mark inside the
 // 66% safe circle.
 function iconSvg(style: IconStyle, size: number, marks: Marks): string {
@@ -92,7 +97,7 @@ function iconSvg(style: IconStyle, size: number, marks: Marks): string {
   // The mark is 94.39 wide: 70% of the tile, 80% at favicon sizes so it stays legible.
   const width = style.shape === "layer" ? 0.5 : size <= 48 ? 0.8 : 0.7;
   const scale = (body * width) / 94.3941;
-  return `${open}<g transform="translate(512 512) scale(${scale}) translate(-62.728 -65.48)"><path fill="${MARK}" d="${marks.vector}"/></g></svg>`;
+  return `${open}<g transform="translate(512 512) scale(${scale}) translate(${-MARK_CENTER.x} ${-MARK_CENTER.y})"><path fill="${MARK}" d="${marks.vector}"/></g></svg>`;
 }
 
 const channelOf = (file: string): Channel =>
@@ -205,10 +210,10 @@ function writeIconComposerProject(project: string, channel: Channel, markPath: s
   const assets = at(NodePath.join(project, "Assets"));
   NodeFS.rmSync(assets, { recursive: true, force: true });
   NodeFS.mkdirSync(assets, { recursive: true });
-  // Same 128 box as upstream's text.svg, so the mark keeps its place in the layer.
+  // Same 128 box as upstream's text.svg, moved so the mark's visual centre is the layer's.
   NodeFS.writeFileSync(
     NodePath.join(assets, "mark.svg"),
-    `<svg width="128" height="128" viewBox="0 0 128 128" fill="none" xmlns="http://www.w3.org/2000/svg">\n  <path d="${markPath}" fill="${MARK}"/>\n</svg>\n`,
+    `<svg width="128" height="128" viewBox="${MARK_CENTER.x - 64} ${MARK_CENTER.y - 64} 128 128" fill="none" xmlns="http://www.w3.org/2000/svg">\n  <path d="${markPath}" fill="${MARK}"/>\n</svg>\n`,
   );
   const icon = {
     fill: { solid: extendedSrgb(ICON_BACKGROUNDS[channel]) },
