@@ -40,7 +40,7 @@ describe("n4-meet directory", () => {
     expect(openMeetRecord(stranger, encodeMeetRecord(row.seq, row.blob))).toEqual([]);
   });
 
-  it("rejects writes signed by anyone else or altered on the way", () => {
+  it("accepts a write only with the token that hashes to the record id", () => {
     const { id, body } = announce(1, ["wss://a.example"]);
     const forged = encodeMeetAnnounce({
       subject: stranger,
@@ -49,9 +49,18 @@ describe("n4-meet directory", () => {
       ttlSeconds: 60,
     });
     expect(verifyMeetAnnounce(id, forged.body)).toBeUndefined();
+    const badToken = body.slice();
+    badToken[0]! ^= 1;
+    expect(verifyMeetAnnounce(id, badToken)).toBeUndefined();
+    expect(verifyMeetAnnounce(id, body.subarray(0, 40))).toBeUndefined();
+  });
+
+  it("serves nothing for a blob that wasn't sealed under the secret", () => {
+    const { id, body } = announce(1, ["wss://a.example"]);
     const tampered = body.slice();
     tampered[tampered.length - 1]! ^= 1;
-    expect(verifyMeetAnnounce(id, tampered)).toBeUndefined();
+    const verified = verifyMeetAnnounce(id, tampered)!;
+    expect(openMeetRecord(subject, encodeMeetRecord(verified.seq, verified.blob))).toEqual([]);
   });
 
   it("keeps the newest write and a withdrawal blocks replays until it expires", () => {

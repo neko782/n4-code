@@ -1,11 +1,6 @@
 // @effect-diagnostics globalDate:off - A plain Cloudflare Worker, outside any Effect runtime.
 import { DurableObject } from "cloudflare:workers";
-import {
-  encodeMeetRecord,
-  MEET_MAX_BLOB,
-  verifyMeetAnnounce,
-  warmMeetVerifier,
-} from "@t3tools/n4-gateway/meet";
+import { encodeMeetRecord, MEET_MAX_BODY, verifyMeetAnnounce } from "@t3tools/n4-gateway/meet";
 
 import { applyAnnounce, liveRecord, type MeetRows } from "./directory.ts";
 
@@ -13,12 +8,7 @@ interface Env {
   readonly DIRECTORY: DurableObjectNamespace<MeetDirectory>;
 }
 
-// A cold isolate's first Ed448 verify costs ~40 ms of JIT warm-up, over the free plan's 10 ms
-// per request. Startup has its own budget, so pay it here; a warm verify is ~5 ms.
-warmMeetVerifier();
-
 const SWEEP_INTERVAL_MS = 60 * 60 * 1000;
-const MAX_BODY = 57 + 114 + 8 + 4 + MEET_MAX_BLOB;
 const ROUTE = /^\/v1\/([0-9a-f]{32})$/;
 
 type Row = { seq: number; expires_at: number; blob: ArrayBuffer };
@@ -89,11 +79,11 @@ export default {
 
     if (request.method === "PUT") {
       const length = Number(request.headers.get("content-length") ?? Number.NaN);
-      if (!(length <= MAX_BODY)) return new Response("Too large", { status: 413 });
+      if (!(length <= MEET_MAX_BODY)) return new Response("Too large", { status: 413 });
       const body = new Uint8Array(await request.arrayBuffer());
-      if (body.length > MAX_BODY) return new Response("Too large", { status: 413 });
+      if (body.length > MEET_MAX_BODY) return new Response("Too large", { status: 413 });
       const announce = verifyMeetAnnounce(id, body);
-      if (announce === undefined) return new Response("Bad signature", { status: 403 });
+      if (announce === undefined) return new Response("Bad token", { status: 403 });
       const result = await directory.announce(id, announce.seq, announce.ttlSeconds, announce.blob);
       return new Response(null, { status: result === "stored" ? 204 : 409 });
     }

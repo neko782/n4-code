@@ -1,6 +1,5 @@
 // @effect-diagnostics globalFetch:off globalTimers:off - Plain runtime shared with React Native and the n4-meet Worker.
 import { chacha20poly1305 } from "@noble/ciphers/chacha.js";
-import { ed448 } from "@noble/curves/ed448.js";
 import { blake2b } from "@noble/hashes/blake2.js";
 import { hkdf } from "@noble/hashes/hkdf.js";
 import { bytesToHex, concatBytes, hexToBytes, randomBytes } from "@noble/hashes/utils.js";
@@ -9,38 +8,28 @@ import type { DiscoverySecret } from "./discovery.ts";
 import type { LocateGateway } from "./remote.ts";
 
 /**
- * n4-meet records. A record lives under a self-certifying id, the hash of an Ed448 key that only
- * holders of the subject's secret can derive, so the directory checks writes without accounts and
- * never learns the hostname inside the sealed blob.
+ * n4-meet records. Writing a record takes a token only holders of the subject's secret can
+ * derive; the record id is the token's hash, so the directory checks writes without accounts.
+ * The URLs inside are sealed with another key from the same secret, so the directory never
+ * learns them.
  */
 const ID_LEN = 16;
-const PUBLIC_KEY_LEN = 57;
-const SIGNATURE_LEN = 114;
+const TOKEN_LEN = 32;
 const NONCE_LEN = 12;
-const HEADER_LEN = PUBLIC_KEY_LEN + SIGNATURE_LEN + 8 + 4;
+const HEADER_LEN = TOKEN_LEN + 8 + 4;
 export const MEET_MAX_BLOB = 1024;
+export const MEET_MAX_BODY = HEADER_LEN + MEET_MAX_BLOB;
 export const MEET_MAX_TTL_SECONDS = 31 * 24 * 60 * 60;
-const SIGNING_DOMAIN = new TextEncoder().encode("n4-meet v1 announce");
 
-const derive = (subject: DiscoverySecret, purpose: string, length: number) =>
-  hkdf(
-    blake2b,
-    subject.secret,
-    undefined,
-    new TextEncoder().encode(`n4code meet ${subject.kind} ${purpose}`),
-    length,
-  );
+const derive = (subject: DiscoverySecret, info: string, length: number) =>
+  hkdf(blake2b, subject.secret, undefined, new TextEncoder().encode(info), length);
 
-export const meetIdForKey = (publicKey: Uint8Array): string =>
-  bytesToHex(blake2b(publicKey, { dkLen: ID_LEN }));
+const writeToken = (subject: DiscoverySecret) => derive(subject, "n4-meet write", TOKEN_LEN);
 
-function signingKeys(subject: DiscoverySecret) {
-  const secretKey = derive(subject, "sign", PUBLIC_KEY_LEN);
-  const publicKey = ed448.getPublicKey(secretKey);
-  return { secretKey, publicKey, id: meetIdForKey(publicKey) };
-}
+export const meetIdForToken = (token: Uint8Array): string =>
+  bytesToHex(blake2b(token, { dkLen: ID_LEN }));
 
-export const meetId = (subject: DiscoverySecret): string => signingKeys(subject).id;
+export const meetId = (subject: DiscoverySecret): string => meetIdForToken(writeToken(subject));
 
 const u64 = (value: number) => {
   const bytes = new Uint8Array(8);
@@ -53,15 +42,16 @@ const u32 = (value: number) => {
   return bytes;
 };
 
-const signedMessage = (id: string, seq: Uint8Array, ttl: Uint8Array, blob: Uint8Array) =>
-  concatBytes(SIGNING_DOMAIN, hexToBytes(id), seq, ttl, blob);
-
 const blobCipher = (subject: DiscoverySecret, id: string, seq: number, nonce: Uint8Array) =>
-  chacha20poly1305(derive(subject, "blob", 32), nonce, concatBytes(hexToBytes(id), u64(seq)));
+  chacha20poly1305(
+    derive(subject, "n4-meet blob", 32),
+    nonce,
+    concatBytes(hexToBytes(id), u64(seq)),
+  );
 
 /**
- * A signed announce body. `seq` must grow on every write (a millisecond clock does); a `ttl` of
- * zero withdraws the record.
+ * A write body: `token ‖ seq (u64) ‖ ttl seconds (u32) ‖ blob`. `seq` must grow on every write
+ * (a millisecond clock does); a `ttl` of zero withdraws the record.
  */
 export function encodeMeetAnnounce(input: {
   readonly subject: DiscoverySecret;
@@ -69,17 +59,15 @@ export function encodeMeetAnnounce(input: {
   readonly seq: number;
   readonly ttlSeconds: number;
 }): { readonly id: string; readonly body: Uint8Array } {
-  const keys = signingKeys(input.subject);
+  const token = writeToken(input.subject);
+  const id = meetIdForToken(token);
   const nonce = randomBytes(NONCE_LEN);
   const plaintext = new TextEncoder().encode(JSON.stringify({ urls: input.urls }));
   const blob =
     input.ttlSeconds === 0
       ? new Uint8Array()
-      : concatBytes(nonce, blobCipher(input.subject, keys.id, input.seq, nonce).encrypt(plaintext));
-  const seq = u64(input.seq);
-  const ttl = u32(input.ttlSeconds);
-  const signature = ed448.sign(signedMessage(keys.id, seq, ttl, blob), keys.secretKey);
-  return { id: keys.id, body: concatBytes(keys.publicKey, signature, seq, ttl, blob) };
+      : concatBytes(nonce, blobCipher(input.subject, id, input.seq, nonce).encrypt(plaintext));
+  return { id, body: concatBytes(token, u64(input.seq), u32(input.ttlSeconds), blob) };
 }
 
 export interface MeetAnnounce {
@@ -88,36 +76,18 @@ export interface MeetAnnounce {
   readonly blob: Uint8Array;
 }
 
-/** What the directory checks before storing: the key hashes to `id` and signed this body. */
+/** What the directory checks before storing: the token hashes to `id`. */
 export function verifyMeetAnnounce(id: string, body: Uint8Array): MeetAnnounce | undefined {
   if (!/^[0-9a-f]{32}$/.test(id) || body.length < HEADER_LEN) return undefined;
   const blob = body.subarray(HEADER_LEN);
   if (blob.length > MEET_MAX_BLOB) return undefined;
-  const publicKey = body.subarray(0, PUBLIC_KEY_LEN);
-  if (meetIdForKey(publicKey) !== id) return undefined;
-  const signature = body.subarray(PUBLIC_KEY_LEN, PUBLIC_KEY_LEN + SIGNATURE_LEN);
-  const seqBytes = body.subarray(PUBLIC_KEY_LEN + SIGNATURE_LEN, HEADER_LEN - 4);
-  const ttlBytes = body.subarray(HEADER_LEN - 4, HEADER_LEN);
+  if (meetIdForToken(body.subarray(0, TOKEN_LEN)) !== id) return undefined;
   const view = new DataView(body.buffer, body.byteOffset);
-  const seq = Number(view.getBigUint64(PUBLIC_KEY_LEN + SIGNATURE_LEN));
-  const ttlSeconds = view.getUint32(HEADER_LEN - 4);
+  const seq = Number(view.getBigUint64(TOKEN_LEN));
+  const ttlSeconds = view.getUint32(TOKEN_LEN + 8);
   if (!Number.isSafeInteger(seq) || ttlSeconds > MEET_MAX_TTL_SECONDS) return undefined;
   if ((ttlSeconds === 0) !== (blob.length === 0)) return undefined;
-  try {
-    const valid = ed448.verify(signature, signedMessage(id, seqBytes, ttlBytes, blob), publicKey);
-    return valid ? { seq, ttlSeconds, blob } : undefined;
-  } catch {
-    return undefined;
-  }
-}
-
-/** Runs a few verifies of a fixed signature so later ones skip the JIT's first-call cost. */
-export function warmMeetVerifier(rounds = 10): void {
-  const secretKey = new Uint8Array(PUBLIC_KEY_LEN).fill(7);
-  const publicKey = ed448.getPublicKey(secretKey);
-  const message = new Uint8Array(64);
-  const signature = ed448.sign(message, secretKey);
-  for (let round = 0; round < rounds; round += 1) ed448.verify(signature, message, publicKey);
+  return { seq, ttlSeconds, blob };
 }
 
 /** The directory's answer to a lookup: the stored `seq` and blob. */
