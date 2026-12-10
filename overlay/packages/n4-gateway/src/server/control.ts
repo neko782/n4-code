@@ -1,4 +1,8 @@
-import type { AuthEnvironmentScope } from "@t3tools/contracts";
+import {
+  AuthRelayWriteScope,
+  AuthStandardClientScopes,
+  type AuthEnvironmentScope,
+} from "@t3tools/contracts";
 import * as Context from "effect/Context";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as DateTime from "effect/DateTime";
@@ -53,6 +57,17 @@ const DIRECTORY_TTL = Duration.days(30);
 const DIRECTORY_REFRESH = Duration.days(7);
 
 /** The upstream server's auth, as N4 pairing and revocation use it. The server hook adapts it. */
+// N4 turns T3's relay off, so a paired device gets no authority over it (the standard scopes
+// already leave out relay:configure).
+const PAIRED_DEVICE_SCOPES: ReadonlySet<AuthEnvironmentScope> = new Set(
+  AuthStandardClientScopes.filter((scope) => scope !== AuthRelayWriteScope),
+);
+
+/** What a device paired by a caller with these scopes may do. */
+export const pairedDeviceScopes = (
+  scopes: ReadonlyArray<AuthEnvironmentScope>,
+): ReadonlyArray<AuthEnvironmentScope> => scopes.filter((scope) => PAIRED_DEVICE_SCOPES.has(scope));
+
 export class N4UpstreamAuth extends Context.Service<
   N4UpstreamAuth,
   {
@@ -124,7 +139,7 @@ export class N4Control extends Context.Service<
     readonly revokeDevice: (deviceId: string) => Effect.Effect<N4DevicesSnapshot, N4ControlError>;
     /** Pausing closes every live session; paired devices stay paired. */
     readonly setRemotePaused: (paused: boolean) => Effect.Effect<N4DevicesSnapshot, N4ControlError>;
-    /** A single-use code; the paired device gets the caller's scopes. */
+    /** A single-use code; the paired device gets the caller's scopes, within `pairedDeviceScopes`. */
     readonly createPairingCode: (
       scopes: ReadonlyArray<AuthEnvironmentScope>,
     ) => Effect.Effect<N4PairingCode, N4ControlError>;
@@ -294,7 +309,10 @@ export const layerControl = Layer.effect(
       const kept = [...codes].slice(-(MAX_PENDING_CODES - 1));
       yield* Ref.set(
         pending,
-        new Map([...kept, [pairingLookupId(secret), { secret, expiresAt, scopes }]]),
+        new Map([
+          ...kept,
+          [pairingLookupId(secret), { secret, expiresAt, scopes: pairedDeviceScopes(scopes) }],
+        ]),
       );
       const urls = yield* Ref.get(publicUrls);
       if (urls.length > 0) {

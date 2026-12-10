@@ -194,6 +194,11 @@ describe("N4 pairing and device control (real server)", () => {
       expect(exchange.status).toBe(200);
       const deviceToken = ((await exchange.json()) as { access_token: string }).access_token;
 
+      const granted = await api("/api/auth/session", undefined, deviceToken, proxy.origin);
+      expect(granted.body.permissions).toContain("orchestration:operate");
+      expect(granted.body.permissions).not.toContain("relay:write");
+      expect(granted.body.permissions).not.toContain("relay:configure");
+
       const listed = await api("/api/n4/devices", undefined, deviceToken, proxy.origin);
       expect(listed.body.devices).toEqual([
         expect.objectContaining({
