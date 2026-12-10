@@ -1,6 +1,7 @@
 {
   "name": "n4-code",
   "private": true,
+  "license": "0BSD",
   "type": "module",
   "engines": {
     "node": ">=24"

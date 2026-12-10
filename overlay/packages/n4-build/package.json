@@ -1,6 +1,7 @@
 {
   "name": "@t3tools/n4-build",
   "private": true,
+  "license": "0BSD",
   "type": "module",
   "exports": {
     ".": {

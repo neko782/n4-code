@@ -69,8 +69,11 @@ by installing a build from the other one.
 
 ## License and trademarks
 
-The source is MIT licensed, like T3 Code; see [LICENSE](https://github.com/pingdotgg/t3code/blob/main/LICENSE).
-T3 Code's name and logos belong to T3 Tools, Inc. and are not used here; see
+N4's own additions, everything in this repository, are under the 0BSD license; see
+[LICENSE](LICENSE). The apps and builds also contain T3 Code, which is MIT licensed by T3 Tools Inc.;
+its notice is in [LICENSE-T3CODE](LICENSE-T3CODE) and ships inside every build, next to the notices
+of the other open source software N4 Code includes (Settings → Open source licenses). T3 Code's
+name and logos belong to T3 Tools, Inc. and are not used here; see
 [TRADEMARK.md](https://github.com/pingdotgg/t3code/blob/main/TRADEMARK.md).
 
 Building, contributing and releasing: [docs/DEVELOPING.md](docs/DEVELOPING.md) and

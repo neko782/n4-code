@@ -1,6 +1,7 @@
 {
   "name": "@t3tools/n4-meet",
   "private": true,
+  "license": "0BSD",
   "type": "module",
   "scripts": {
     "typecheck": "effect-tsgo tsrs --noEmit",
