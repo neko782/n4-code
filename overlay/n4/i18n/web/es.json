@@ -124,5 +124,8 @@
   "32cef1613908aea8": [["device"], " no terminó el emparejamiento"],
   "db449ad5bfa97230": "Se desconectó antes de guardar sus claves, así que no se guardó nada. Crea un código nuevo para intentarlo de nuevo.",
   "4bdd11b01dc032a9": "Algo salió mal durante el emparejamiento. Crea un código nuevo e inténtalo de nuevo.",
-  "399e8f3753d28dea": "Justo después de iniciar N4 Code, esto puede tardar uno o dos minutos."
+  "3be515a2e69339c0": "Descargando el programa del túnel. Solo ocurre una vez.",
+  "674c3b7003fb7fb9": "Abriendo un túnel para que los dispositivos puedan conectarse desde cualquier lugar.",
+  "2b6ba841f903cd32": "Esperando a que Cloudflare active el túnel. Puede tardar uno o dos minutos.",
+  "b8393f474b5e165e": "Publicando el código para que tu dispositivo lo encuentre."
 }

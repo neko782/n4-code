@@ -63,9 +63,25 @@ export const N4PairingRequest = Schema.Struct({
 });
 export type N4PairingRequest = typeof N4PairingRequest.Type;
 
+/**
+ * How far the server is with being reachable from anywhere: `installing` cloudflared, `connecting`
+ * its tunnel, `confirming` that Cloudflare answers for it. New codes wait through those three.
+ * `unconfirmed` means it gave up confirming, so codes say nearby only.
+ */
+export const N4PublicReach = Schema.Literals([
+  "installing",
+  "connecting",
+  "confirming",
+  "unconfirmed",
+  "ready",
+]);
+export type N4PublicReach = typeof N4PublicReach.Type;
+
 export const N4PairingRequests = Schema.Struct({
-  /** Changes whenever a request arrives or ends. */
+  /** Changes whenever a request arrives or ends, or `reach` changes. */
   version: Schema.Number,
+  /** Absent from servers older than this field. */
+  reach: Schema.optionalKey(N4PublicReach),
   requests: Schema.Array(N4PairingRequest),
 });
 export type N4PairingRequests = typeof N4PairingRequests.Type;

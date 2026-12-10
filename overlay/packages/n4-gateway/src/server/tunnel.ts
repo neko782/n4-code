@@ -12,14 +12,17 @@ import * as ChildProcess from "effect/process/ChildProcess";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
 import { probeGateway } from "../node/probe.ts";
-import { N4Control, type PublicReach, TUNNEL_READY_WINDOW } from "./control.ts";
+import type { N4PublicReach } from "../api.ts";
+import { isReachPending, N4Control, TUNNEL_READY_WINDOW } from "./control.ts";
 
 /** Finds cloudflared, installing the pinned release when allowed; the server hook adapts it. */
 export class N4Cloudflared extends Context.Service<
   N4Cloudflared,
   {
-    /** The binary and the environment to start it with. */
-    readonly executable: Effect.Effect<
+    /** The binary and the environment to start it with. `onInstall` runs before a download. */
+    readonly executable: (
+      onInstall: Effect.Effect<void>,
+    ) => Effect.Effect<
       Option.Option<{ readonly path: string; readonly env: Record<string, string | undefined> }>
     >;
   }
@@ -79,13 +82,13 @@ export const runTunnel = Effect.fn("N4Tunnel.run")(function* (gatewayPort: numbe
     .map(gatewayUrlForHost);
   const named = Option.isSome(config.token);
   const enabled = named ? Option.isSome(config.hostname) : config.mode !== "off";
-  const reach = yield* Ref.make<{ readonly url: string | null; readonly status: PublicReach }>({
+  const reach = yield* Ref.make<{ readonly url: string | null; readonly status: N4PublicReach }>({
     url: null,
-    status: enabled ? "starting" : "ready",
+    status: enabled ? "connecting" : "ready",
   });
   const publish = Effect.gen(function* () {
     const { url, status } = yield* Ref.get(reach);
-    const urls = url === null || status === "starting" ? fixed : [url, ...fixed];
+    const urls = url === null || isReachPending(status) ? fixed : [url, ...fixed];
     // Addresses the user set are taken to work, so codes don't wait for the tunnel beside them.
     yield* control.setPublicUrls(urls, fixed.length > 0 ? "ready" : status);
   });
@@ -101,7 +104,10 @@ export const runTunnel = Effect.fn("N4Tunnel.run")(function* (gatewayPort: numbe
   // New codes wait for the tunnel only this long, however often cloudflared restarts meanwhile.
   const readyWindow = yield* FiberHandle.make();
   const openReadyWindow = Effect.gen(function* () {
-    yield* Ref.update(reach, (current) => ({ ...current, status: "starting" as const }));
+    yield* Ref.update(reach, (current) => ({
+      ...current,
+      status: current.url === null ? ("connecting" as const) : ("confirming" as const),
+    }));
     yield* publish;
     yield* FiberHandle.run(
       readyWindow,
@@ -119,7 +125,12 @@ export const runTunnel = Effect.fn("N4Tunnel.run")(function* (gatewayPort: numbe
 
   const cloudflared = yield* N4Cloudflared;
   yield* openReadyWindow;
-  const executable = yield* cloudflared.executable;
+  const executable = yield* cloudflared.executable(
+    Ref.update(reach, (current) => ({
+      ...current,
+      status: isReachPending(current.status) ? ("installing" as const) : current.status,
+    })).pipe(Effect.andThen(publish)),
+  );
   if (Option.isNone(executable)) {
     yield* FiberHandle.clear(readyWindow);
     yield* Ref.set(reach, { url: null, status: "ready" });
@@ -144,7 +155,7 @@ export const runTunnel = Effect.fn("N4Tunnel.run")(function* (gatewayPort: numbe
   const confirm = Effect.fn("N4Tunnel.confirm")(function* (url: string) {
     while (!(yield* probe(url, named ? undefined : QUICK_TUNNEL_EDGE))) {
       const { status } = yield* Ref.get(reach);
-      yield* Effect.sleep(status === "starting" ? PROBE_INTERVAL : LATE_PROBE_INTERVAL);
+      yield* Effect.sleep(isReachPending(status) ? PROBE_INTERVAL : LATE_PROBE_INTERVAL);
     }
     yield* FiberHandle.clear(readyWindow);
     yield* Ref.set(reach, { url, status: "ready" });
@@ -167,7 +178,10 @@ export const runTunnel = Effect.fn("N4Tunnel.run")(function* (gatewayPort: numbe
       // Scoped to this process, so its probe ends with it; a new URL replaces the old one's.
       const confirming = yield* FiberHandle.make();
       const announced = Effect.fn("N4Tunnel.announced")(function* (url: string) {
-        const previous = yield* Ref.getAndUpdate(reach, (current) => ({ ...current, url }));
+        const previous = yield* Ref.getAndUpdate(reach, (current) => ({
+          url,
+          status: isReachPending(current.status) ? ("confirming" as const) : current.status,
+        }));
         if (previous.url === url) return;
         yield* previous.status === "ready" ? openReadyWindow : publish;
         yield* FiberHandle.run(confirming, confirm(url));
@@ -194,7 +208,10 @@ export const runTunnel = Effect.fn("N4Tunnel.run")(function* (gatewayPort: numbe
     Effect.gen(function* () {
       const started = yield* Clock.currentTimeMillis;
       const exit = yield* Effect.result(runOnce);
-      const before = yield* Ref.getAndUpdate(reach, (current) => ({ ...current, url: null }));
+      const before = yield* Ref.getAndUpdate(reach, (current) => ({
+        url: null,
+        status: isReachPending(current.status) ? ("connecting" as const) : current.status,
+      }));
       yield* before.status === "ready" ? openReadyWindow : publish;
       const uptimeMillis = (yield* Clock.currentTimeMillis) - started;
       const delay = yield* Ref.updateAndGet(restartDelay, (current) =>

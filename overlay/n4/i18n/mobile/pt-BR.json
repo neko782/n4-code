@@ -19,7 +19,7 @@
   "904d137dbfec337c": ["Desparear ", ["device"], "?"],
   "f78f44c5fa617d27": "Ele é desconectado agora e precisa de um novo código para parear de novo.",
   "6ee7f018cc1b25f8": "Não foi possível desparear o dispositivo",
-  "65037449c1e60b9a": "Criando um código… Logo após iniciar o servidor, isso pode levar um ou dois minutos.",
+  "7315ad6c5c9be9fa": "Criando um código…",
   "ec0c1751b699a53b": [
     "Escaneie ou cole no N4 Code do novo dispositivo. Funciona uma vez e expira às ",
     ["time"],
@@ -66,5 +66,9 @@
   "36707b365ab341bd": "Permita apenas se os códigos coincidirem. Depois o dispositivo poderá usar este servidor de qualquer lugar.",
   "8479756dc15d91b6": "Um dispositivo usou este código, mas não foi permitido a tempo ou se desconectou. Crie um novo código para tentar novamente.",
   "52bd03e5408e8cd3": "Confirme este código no seu computador:",
-  "4bdd11b01dc032a9": "Algo deu errado durante o pareamento. Crie um novo código e tente novamente."
+  "4bdd11b01dc032a9": "Algo deu errado durante o pareamento. Crie um novo código e tente novamente.",
+  "3be515a2e69339c0": "Baixando o programa do túnel. Isso só acontece uma vez.",
+  "674c3b7003fb7fb9": "Abrindo um túnel para que os dispositivos possam se conectar de qualquer lugar.",
+  "2b6ba841f903cd32": "Aguardando a Cloudflare ativar o túnel. Isso pode levar um ou dois minutos.",
+  "b8393f474b5e165e": "Publicando o código para que o seu dispositivo o encontre."
 }

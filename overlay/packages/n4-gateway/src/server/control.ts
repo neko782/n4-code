@@ -27,6 +27,7 @@ import type {
   N4PairingOutcome,
   N4PairingRequest,
   N4PairingRequests,
+  N4PublicReach,
 } from "../api.ts";
 import { discoveryLookupId, type DiscoverySecret } from "../discovery.ts";
 import type { PairingContext } from "../handshake.ts";
@@ -142,11 +143,9 @@ export class N4PairingRequestNotFoundError extends Schema.TaggedError<N4PairingR
   }
 }
 
-/**
- * Whether the public URLs work. While `starting`, new codes wait for them. `unconfirmed` URLs are
- * published, but the server could not reach itself through them, so codes say nearby only.
- */
-export type PublicReach = "starting" | "unconfirmed" | "ready";
+/** Whether the public URLs may still start working soon, so new codes wait for them. */
+export const isReachPending = (status: N4PublicReach): boolean =>
+  status !== "ready" && status !== "unconfirmed";
 
 export type N4ControlError =
   | N4DeviceStoreError
@@ -189,7 +188,7 @@ export class N4Control extends Context.Service<
       scopes: ReadonlyArray<AuthEnvironmentScope>,
     ) => Effect.Effect<N4PairingCode, N4ControlError>;
     /**
-     * Devices waiting for the owner to allow them. With `since`, waits until the list's version
+     * Devices waiting for the owner to allow them, and how far the tunnel is. With `since`, waits until the list's version
      * differs from it, for at most about 25 s.
      */
     readonly pairingRequests: (since?: number) => Effect.Effect<N4PairingRequests>;
@@ -218,7 +217,7 @@ export class N4Control extends Context.Service<
     /** Where devices outside the LAN reach the gateway now, as the tunnel or config says. */
     readonly setPublicUrls: (
       urls: ReadonlyArray<string>,
-      status: PublicReach,
+      status: N4PublicReach,
     ) => Effect.Effect<void>;
   }
 >()("@t3tools/n4-gateway/server/control/N4Control") {}
@@ -247,13 +246,14 @@ export const layerControl = Layer.effect(
     const meet = yield* N4Meet;
     const reach = yield* SubscriptionRef.make<{
       readonly urls: ReadonlyArray<string>;
-      readonly status: PublicReach;
+      readonly status: N4PublicReach;
     }>({ urls: [], status: "ready" });
     const publicUrls = Effect.map(SubscriptionRef.get(reach), (current) => current.urls);
     const approvals = yield* SubscriptionRef.make<{
       readonly version: number;
       readonly pending: ReadonlyArray<PendingApproval>;
-    }>({ version: 0, pending: [] });
+      readonly reach: N4PublicReach;
+    }>({ version: 0, pending: [], reach: "ready" });
     const scope = yield* Effect.scope;
     const run = Effect.runPromiseWith(yield* Effect.context<never>());
     const directorySubject = Effect.map(Ref.get(directoryKey), (secret): DiscoverySecret => ({
@@ -378,7 +378,7 @@ export const layerControl = Layer.effect(
     // anywhere can use it; an unconfirmed address is still published, in case it works for them.
     const announcePairing = (secret: Uint8Array) =>
       SubscriptionRef.changes(reach).pipe(
-        Stream.filter((current) => current.status !== "starting"),
+        Stream.filter((current) => !isReachPending(current.status)),
         Stream.runHead,
         Effect.flatMap((ready) => {
           if (Option.isNone(ready) || ready.value.urls.length === 0) return Effect.succeed(false);
@@ -459,6 +459,7 @@ export const layerControl = Layer.effect(
 
     const pairingRequestsNow = Effect.map(SubscriptionRef.get(approvals), (state) => ({
       version: state.version,
+      reach: state.reach,
       requests: state.pending.map((approval) => approval.request),
     }));
 
@@ -466,6 +467,7 @@ export const layerControl = Layer.effect(
       SubscriptionRef.update(approvals, (state) =>
         state.pending.includes(approval)
           ? {
+              ...state,
               version: state.version + 1,
               pending: state.pending.filter((other) => other !== approval),
             }
@@ -518,6 +520,7 @@ export const layerControl = Layer.effect(
         outcome: yield* Deferred.make<N4PairingOutcome>(),
       };
       yield* SubscriptionRef.update(approvals, (state) => ({
+        ...state,
         version: state.version + 1,
         pending: [...state.pending, approval],
       }));
@@ -617,9 +620,16 @@ export const layerControl = Layer.effect(
       }),
       setPublicUrls: Effect.fn("N4Control.setPublicUrls")(function* (
         urls: ReadonlyArray<string>,
-        status: PublicReach,
+        status: N4PublicReach,
       ) {
         const previous = yield* SubscriptionRef.getAndSet(reach, { urls, status });
+        if (previous.status !== status) {
+          yield* SubscriptionRef.update(approvals, (state) => ({
+            ...state,
+            version: state.version + 1,
+            reach: status,
+          }));
+        }
         if (previous.urls.join("\n") === urls.join("\n")) return;
         yield* Effect.logInfo("N4 gateway public addresses", { urls, status });
         yield* Effect.forkIn(announceDirectory, scope);

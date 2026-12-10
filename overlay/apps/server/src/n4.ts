@@ -71,13 +71,14 @@ const layerCloudflared = Layer.effect(
     const relayClient = yield* RelayClient.RelayClient;
     const env = yield* HostProcess.Environment;
     return N4Gateway.N4Cloudflared.of({
-      executable: Effect.gen(function* () {
+      executable: Effect.fn("N4Cloudflared.executable")(function* (onInstall) {
         const resolved = yield* relayClient.resolve;
         if (resolved.status === "available") {
           return Option.some({ path: resolved.executablePath, env });
         }
         if (resolved.status !== "missing") return Option.none();
         yield* Effect.logInfo("Installing cloudflared for the N4 tunnel");
+        yield* onInstall;
         return yield* relayClient.install.pipe(
           Effect.map((installed) => Option.some({ path: installed.executablePath, env })),
           Effect.catch((error) =>

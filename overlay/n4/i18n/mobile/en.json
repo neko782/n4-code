@@ -19,7 +19,7 @@
   "904d137dbfec337c": ["Unpair ", ["device"], "?"],
   "f78f44c5fa617d27": "It is disconnected now and needs a new code to pair again.",
   "6ee7f018cc1b25f8": "Could not unpair the device",
-  "65037449c1e60b9a": "Creating a code… Just after the server starts, this can take a minute or two.",
+  "7315ad6c5c9be9fa": "Creating a code…",
   "ec0c1751b699a53b": [
     "Scan or paste it in N4 Code on the new device. It works once and expires at ",
     ["time"],
@@ -66,5 +66,9 @@
   "36707b365ab341bd": "Allow only if the codes match. The device can then use this server from anywhere.",
   "8479756dc15d91b6": "A device used this code but wasn't allowed in time, or it disconnected. Create a new code to try again.",
   "52bd03e5408e8cd3": "Confirm this code on your computer:",
-  "4bdd11b01dc032a9": "Something went wrong while pairing. Create a new code and try again."
+  "4bdd11b01dc032a9": "Something went wrong while pairing. Create a new code and try again.",
+  "3be515a2e69339c0": "Downloading the tunnel program. This only happens once.",
+  "674c3b7003fb7fb9": "Opening a tunnel so devices can connect from anywhere.",
+  "2b6ba841f903cd32": "Waiting for Cloudflare to switch the tunnel on. This can take a minute or two.",
+  "b8393f474b5e165e": "Publishing the code so your device can find it."
 }

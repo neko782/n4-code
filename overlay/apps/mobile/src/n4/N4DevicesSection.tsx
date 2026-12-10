@@ -5,7 +5,7 @@ import {
   type AtomCommandResult,
 } from "@t3tools/client-runtime/state/runtime";
 import { AuthAccessReadScope, AuthAccessWriteScope, type EnvironmentId } from "@t3tools/contracts";
-import type { N4DeviceSummary } from "@t3tools/n4-gateway/api";
+import type { N4DeviceSummary, N4PublicReach } from "@t3tools/n4-gateway/api";
 import { useAtomValue } from "@effect/atom-react";
 import { QrCode } from "@t3tools/shared/qrCode";
 import { AsyncResult } from "effect/reactivity";
@@ -209,6 +209,21 @@ function DeviceRow({
   );
 }
 
+/** What the server is doing while it holds the new code back. */
+function reachText(gt: ReturnType<typeof useGT>, reach: N4PublicReach): string {
+  switch (reach) {
+    case "installing":
+      return gt`Downloading the tunnel program. This only happens once.`;
+    case "connecting":
+      return gt`Opening a tunnel so devices can connect from anywhere.`;
+    case "confirming":
+      return gt`Waiting for Cloudflare to switch the tunnel on. This can take a minute or two.`;
+    case "unconfirmed":
+    case "ready":
+      return gt`Publishing the code so your device can find it.`;
+  }
+}
+
 function PairingCodeCard({
   environmentId,
   attempt,
@@ -228,9 +243,8 @@ function PairingCodeCard({
   const requests = useAtomValue(n4Environment.pairingRequests({ environmentId, input: null }));
   const answer = useAtomCommand(n4Environment.answerPairingRequest, { reportFailure: false });
   const reportFailure = useReportFailure();
-  const request = AsyncResult.getOrElse(requests, () => null)?.requests.find(
-    (pending) => pending.codeId === issued?.codeId,
-  );
+  const current = AsyncResult.getOrElse(requests, () => null);
+  const request = current?.requests.find((pending) => pending.codeId === issued?.codeId);
   // Once a device presents this code it is spent, whatever happens to that request.
   const [spentCodeId, setSpentCodeId] = useState<string | null>(null);
   if (request && spentCodeId !== request.codeId) setSpentCodeId(request.codeId);
@@ -283,7 +297,9 @@ function PairingCodeCard({
       ) : spent ? null : (
         <Text className="text-center text-sm text-foreground-muted">
           {query.error ??
-            gt`Creating a code… Just after the server starts, this can take a minute or two.`}
+            [gt`Creating a code…`, ...(current?.reach ? [reachText(gt, current.reach)] : [])].join(
+              "\n",
+            )}
         </Text>
       )}
       {spent ? (

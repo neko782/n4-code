@@ -19,7 +19,7 @@
   "904d137dbfec337c": ["", ["device"], " entkoppeln?"],
   "f78f44c5fa617d27": "Es wird sofort getrennt und braucht einen neuen Code, um sich wieder zu koppeln.",
   "6ee7f018cc1b25f8": "Gerät konnte nicht entkoppelt werden",
-  "65037449c1e60b9a": "Code wird erstellt… Kurz nach dem Start des Servers kann das ein bis zwei Minuten dauern.",
+  "7315ad6c5c9be9fa": "Code wird erstellt…",
   "ec0c1751b699a53b": [
     "Scanne oder füge ihn in N4 Code auf dem neuen Gerät ein. Er funktioniert einmal und läuft um ",
     ["time"],
@@ -66,5 +66,9 @@
   "36707b365ab341bd": "Erlaube es nur, wenn die Codes übereinstimmen. Danach kann das Gerät diesen Server von überall verwenden.",
   "8479756dc15d91b6": "Ein Gerät hat diesen Code verwendet, wurde aber nicht rechtzeitig zugelassen oder hat die Verbindung getrennt. Erstelle einen neuen Code, um es erneut zu versuchen.",
   "52bd03e5408e8cd3": "Bestätige diesen Code auf deinem Computer:",
-  "4bdd11b01dc032a9": "Beim Koppeln ist etwas schiefgegangen. Erstelle einen neuen Code und versuche es erneut."
+  "4bdd11b01dc032a9": "Beim Koppeln ist etwas schiefgegangen. Erstelle einen neuen Code und versuche es erneut.",
+  "3be515a2e69339c0": "Das Tunnelprogramm wird heruntergeladen. Das passiert nur einmal.",
+  "674c3b7003fb7fb9": "Ein Tunnel wird geöffnet, damit sich Geräte von überall verbinden können.",
+  "2b6ba841f903cd32": "Warten, bis Cloudflare den Tunnel freischaltet. Das kann ein bis zwei Minuten dauern.",
+  "b8393f474b5e165e": "Der Code wird veröffentlicht, damit dein Gerät ihn findet."
 }

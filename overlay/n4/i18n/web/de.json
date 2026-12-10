@@ -123,5 +123,8 @@
   "32cef1613908aea8": ["„", ["device"], "“ hat das Koppeln nicht abgeschlossen"],
   "db449ad5bfa97230": "Die Verbindung wurde getrennt, bevor die Schlüssel gespeichert wurden, daher wurde nichts gespeichert. Erstelle einen neuen Code, um es erneut zu versuchen.",
   "4bdd11b01dc032a9": "Beim Koppeln ist etwas schiefgegangen. Erstelle einen neuen Code und versuche es erneut.",
-  "399e8f3753d28dea": "Kurz nach dem Start von N4 Code kann das ein bis zwei Minuten dauern."
+  "3be515a2e69339c0": "Das Tunnelprogramm wird heruntergeladen. Das passiert nur einmal.",
+  "674c3b7003fb7fb9": "Ein Tunnel wird geöffnet, damit sich Geräte von überall verbinden können.",
+  "2b6ba841f903cd32": "Warten, bis Cloudflare den Tunnel freischaltet. Das kann ein bis zwei Minuten dauern.",
+  "b8393f474b5e165e": "Der Code wird veröffentlicht, damit dein Gerät ihn findet."
 }

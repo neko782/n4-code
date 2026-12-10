@@ -1,6 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import type { EnvironmentId } from "@t3tools/contracts";
-import type { N4PairingRequests } from "@t3tools/n4-gateway/api";
+import type { N4PairingRequests, N4PublicReach } from "@t3tools/n4-gateway/api";
 import { AsyncResult, Atom } from "effect/reactivity";
 import { T, useGT, Var } from "gt-react";
 import { CopyIcon } from "lucide-react";
@@ -53,7 +53,8 @@ export function PairDeviceDialog({
   const requests = useAtomValue(
     open ? n4Environment.pairingRequests({ environmentId, input: null }) : noRequests,
   );
-  const approving = (AsyncResult.getOrElse(requests, () => null)?.requests.length ?? 0) > 0;
+  const current = AsyncResult.getOrElse(requests, () => null);
+  const approving = (current?.requests.length ?? 0) > 0;
   return (
     <Dialog open={open && !approving} onOpenChange={onOpenChange}>
       <DialogPopup className="max-w-sm">
@@ -70,7 +71,11 @@ export function PairDeviceDialog({
         </DialogHeader>
         <DialogPanel>
           {open ? (
-            <PairingCodePanel environmentId={environmentId} pairedDeviceName={pairedDeviceName} />
+            <PairingCodePanel
+              environmentId={environmentId}
+              pairedDeviceName={pairedDeviceName}
+              reach={current?.reach}
+            />
           ) : null}
         </DialogPanel>
         <DialogFooter variant="bare">
@@ -83,12 +88,29 @@ export function PairDeviceDialog({
   );
 }
 
+/** What the server is doing while it holds the new code back. */
+function reachText(gt: ReturnType<typeof useGT>, reach: N4PublicReach): string {
+  switch (reach) {
+    case "installing":
+      return gt`Downloading the tunnel program. This only happens once.`;
+    case "connecting":
+      return gt`Opening a tunnel so devices can connect from anywhere.`;
+    case "confirming":
+      return gt`Waiting for Cloudflare to switch the tunnel on. This can take a minute or two.`;
+    case "unconfirmed":
+    case "ready":
+      return gt`Publishing the code so your device can find it.`;
+  }
+}
+
 function PairingCodePanel({
   environmentId,
   pairedDeviceName,
+  reach,
 }: {
   readonly environmentId: EnvironmentId;
   readonly pairedDeviceName: string | null;
+  readonly reach: N4PublicReach | undefined;
 }) {
   const gt = useGT();
   const nowMs = useNowSecond();
@@ -121,8 +143,8 @@ function PairingCodePanel({
       <div className="flex h-56 flex-col items-center justify-center gap-3 text-sm text-muted-foreground">
         <Spinner />
         <T>Getting ready…</T>
-        <span className="text-center text-xs">
-          <T>Just after N4 Code starts, this can take a minute or two.</T>
+        <span className="min-h-8 text-center text-xs" aria-live="polite">
+          {reach === undefined ? null : reachText(gt, reach)}
         </span>
       </div>
     );

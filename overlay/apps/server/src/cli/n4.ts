@@ -10,6 +10,7 @@ import {
   type N4DevicesSnapshot,
   type N4PairingCode,
   type N4PairingRequest,
+  type N4PublicReach,
 } from "@t3tools/n4-gateway/api";
 import * as Clock from "effect/Clock";
 import * as Console from "effect/Console";
@@ -127,6 +128,30 @@ const printSnapshot = (json: boolean) => (snapshot: N4DevicesSnapshot) =>
 const NEARBY_ONLY_NOTE =
   "This server isn't reachable from other networks yet, so only a device on this network finds it. Elsewhere, enter this server's address on the device.\n";
 
+const REACH_STEP: Partial<Record<N4PublicReach, string>> = {
+  installing: "Downloading the tunnel program. This only happens once.",
+  connecting: "Opening a tunnel so devices can connect from anywhere.",
+  confirming: "Waiting for Cloudflare to switch the tunnel on. This can take a minute or two.",
+};
+
+/** Prints what the server is waiting for, until interrupted. */
+const reportReach = Effect.fn("n4.cli.reportReach")(
+  function* (client: N4Client) {
+    let current = yield* client.n4.pairingRequests({ headers: {}, query: {} });
+    let printed: string | undefined;
+    while (true) {
+      const step = current.reach && REACH_STEP[current.reach];
+      if (step !== undefined && step !== printed) yield* Console.log(step);
+      printed = step;
+      current = yield* client.n4.pairingRequests({
+        headers: {},
+        query: { since: current.version },
+      });
+    }
+  },
+  Effect.catch(() => Effect.never),
+);
+
 /** Waits for a device to present `issued`, or none once the code expires unused. */
 const awaitPairingRequest = Effect.fn("n4.cli.awaitPairingRequest")(function* (
   client: N4Client,
@@ -190,11 +215,11 @@ const pairCommand = Command.make("pair", { ...authLocationFlags, json: jsonFlag 
       AuthStandardClientScopes,
       (client) =>
         Effect.gen(function* () {
-          if (!flags.json)
-            yield* Console.log(
-              "Getting ready… Just after the server starts, this can take a minute or two.",
-            );
-          const issued = yield* client.n4.createPairingCode({ headers: {} });
+          if (!flags.json) yield* Console.log("Getting ready…");
+          const create = client.n4.createPairingCode({ headers: {} });
+          const issued = yield* flags.json
+            ? create
+            : create.pipe(Effect.raceFirst(reportReach(client)));
           if (flags.json) {
             return yield* encodeSnapshot(issued).pipe(Effect.orDie, Effect.flatMap(Console.log));
           }

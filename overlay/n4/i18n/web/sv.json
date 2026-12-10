@@ -124,5 +124,8 @@
   "32cef1613908aea8": [["device"], " slutförde inte parkopplingen"],
   "db449ad5bfa97230": "Den kopplades från innan den sparade sina nycklar, så inget sparades. Skapa en ny kod för att försöka igen.",
   "4bdd11b01dc032a9": "Något gick fel vid parkopplingen. Skapa en ny kod och försök igen.",
-  "399e8f3753d28dea": "Strax efter att N4 Code har startat kan det här ta en minut eller två."
+  "3be515a2e69339c0": "Laddar ner tunnelprogrammet. Det händer bara en gång.",
+  "674c3b7003fb7fb9": "Öppnar en tunnel så att enheter kan ansluta varifrån som helst.",
+  "2b6ba841f903cd32": "Väntar på att Cloudflare ska slå på tunneln. Det kan ta en minut eller två.",
+  "b8393f474b5e165e": "Publicerar koden så att din enhet hittar den."
 }

@@ -19,7 +19,7 @@
   "904d137dbfec337c": ["Rozparować ", ["device"], "?"],
   "f78f44c5fa617d27": "Zostanie teraz rozłączone i będzie potrzebować nowego kodu, aby sparować się ponownie.",
   "6ee7f018cc1b25f8": "Nie udało się rozparować urządzenia",
-  "65037449c1e60b9a": "Tworzenie kodu… Tuż po uruchomieniu serwera może to potrwać minutę lub dwie.",
+  "7315ad6c5c9be9fa": "Tworzenie kodu…",
   "ec0c1751b699a53b": [
     "Zeskanuj go lub wklej w N4 Code na nowym urządzeniu. Działa raz i wygasa o ",
     ["time"],
@@ -74,5 +74,9 @@
   "36707b365ab341bd": "Zezwól tylko wtedy, gdy kody się zgadzają. Urządzenie będzie mogło wtedy używać tego serwera z dowolnego miejsca.",
   "8479756dc15d91b6": "Urządzenie użyło tego kodu, ale nie zostało dopuszczone na czas albo się rozłączyło. Utwórz nowy kod, aby spróbować ponownie.",
   "52bd03e5408e8cd3": "Potwierdź ten kod na swoim komputerze:",
-  "4bdd11b01dc032a9": "Podczas parowania coś poszło nie tak. Utwórz nowy kod i spróbuj ponownie."
+  "4bdd11b01dc032a9": "Podczas parowania coś poszło nie tak. Utwórz nowy kod i spróbuj ponownie.",
+  "3be515a2e69339c0": "Pobieranie programu tunelu. To dzieje się tylko raz.",
+  "674c3b7003fb7fb9": "Otwieranie tunelu, aby urządzenia mogły łączyć się z dowolnego miejsca.",
+  "2b6ba841f903cd32": "Oczekiwanie, aż Cloudflare włączy tunel. Może to potrwać minutę lub dwie.",
+  "b8393f474b5e165e": "Publikowanie kodu, aby urządzenie mogło go znaleźć."
 }

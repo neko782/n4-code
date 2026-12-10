@@ -124,5 +124,8 @@
   "32cef1613908aea8": [["device"], " nie ukończyło parowania"],
   "db449ad5bfa97230": "Rozłączyło się przed zapisaniem kluczy, więc nic nie zostało zapisane. Utwórz nowy kod, aby spróbować ponownie.",
   "4bdd11b01dc032a9": "Podczas parowania coś poszło nie tak. Utwórz nowy kod i spróbuj ponownie.",
-  "399e8f3753d28dea": "Tuż po uruchomieniu N4 Code może to potrwać minutę lub dwie."
+  "3be515a2e69339c0": "Pobieranie programu tunelu. To dzieje się tylko raz.",
+  "674c3b7003fb7fb9": "Otwieranie tunelu, aby urządzenia mogły łączyć się z dowolnego miejsca.",
+  "2b6ba841f903cd32": "Oczekiwanie, aż Cloudflare włączy tunel. Może to potrwać minutę lub dwie.",
+  "b8393f474b5e165e": "Publikowanie kodu, aby urządzenie mogło go znaleźć."
 }

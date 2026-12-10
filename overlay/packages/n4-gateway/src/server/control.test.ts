@@ -111,7 +111,7 @@ describe("N4Control pairing codes", () => {
   it.effect("hands out a code only once the tunnel is up and n4-meet holds its record", () =>
     Effect.gen(function* () {
       const { control, announced, meetAnswer } = yield* harness({ meetEnabled: true });
-      yield* control.setPublicUrls([], "starting");
+      yield* control.setPublicUrls([], "connecting");
       const issuing = yield* Effect.forkChild(control.createPairingCode([]));
       yield* TestClock.adjust("5 seconds");
       expect(issuing.pollUnsafe()).toBeUndefined();
@@ -133,7 +133,7 @@ describe("N4Control pairing codes", () => {
   it.effect("gives up after the wait and flags the code as reachable nearby only", () =>
     Effect.gen(function* () {
       const { control, announced } = yield* harness({ meetEnabled: true });
-      yield* control.setPublicUrls([], "starting");
+      yield* control.setPublicUrls([], "connecting");
       const issuing = yield* Effect.forkChild(control.createPairingCode([]));
       yield* TestClock.adjust(PAIRING_READY_WAIT);
       const issued = yield* Fiber.join(issuing);
@@ -145,7 +145,7 @@ describe("N4Control pairing codes", () => {
   it.effect("doesn't wait when n4-meet or the tunnel is off", () =>
     Effect.gen(function* () {
       const meetOff = yield* harness({ meetEnabled: false });
-      yield* meetOff.control.setPublicUrls([], "starting");
+      yield* meetOff.control.setPublicUrls([], "connecting");
       const withoutMeet = yield* meetOff.control.createPairingCode([]);
       expect(withoutMeet.nearbyOnly).toBe(true);
       expect(meetOff.announced).toEqual([]);
@@ -200,7 +200,9 @@ describe("N4Control pairing codes behind a quick tunnel", () => {
       Effect.provideService(N4Control, control),
       Effect.provideService(
         N4Cloudflared,
-        N4Cloudflared.of({ executable: Effect.succeedSome({ path: "cloudflared", env: {} }) }),
+        N4Cloudflared.of({
+          executable: () => Effect.succeedSome({ path: "cloudflared", env: {} }),
+        }),
       ),
       Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
       Effect.provideService(N4TunnelProbe, (url, connectHost) =>
@@ -222,7 +224,10 @@ describe("N4Control pairing codes behind a quick tunnel", () => {
     Effect.gen(function* () {
       const { control, announced, probed, tunnel, cloudflared } = yield* startTunnel;
       const issuing = yield* Effect.forkChild(control.createPairingCode([]));
+      const connecting = yield* control.pairingRequests();
+      expect(connecting.reach).toBe("connecting");
       yield* cloudflared.prints(URL_LINE);
+      expect((yield* control.pairingRequests(connecting.version)).reach).toBe("confirming");
       yield* cloudflared.prints("INF Registered tunnel connection connIndex=0");
       yield* TestClock.adjust("40 seconds");
       expect(probed.length).toBeGreaterThan(5);
@@ -232,6 +237,7 @@ describe("N4Control pairing codes behind a quick tunnel", () => {
       tunnel.live = true;
       yield* TestClock.adjust("5 seconds");
       expect((yield* Fiber.join(issuing)).nearbyOnly).toBe(false);
+      expect((yield* control.pairingRequests()).reach).toBe("ready");
       expect(announced.map(({ urls }) => urls)).toEqual([[PUBLIC_URL]]);
       const probes = probed.length;
       yield* TestClock.adjust("5 minutes");
