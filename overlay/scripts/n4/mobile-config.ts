@@ -30,7 +30,7 @@ const CLOUD_PLUGINS = new Set(["@clerk/expo"]);
  */
 export function withN4MobileConfig<C extends ExpoConfigLike>(config: C, env: Env = process.env): C {
   // Expo loads this outside the workspace graph, so read the flag directly; N4 CI sets it.
-  const flag = process.env.N4_BUILD ?? env.N4_BUILD;
+  const flag = env.N4_BUILD;
   if (flag !== "1" && flag !== "true") return config;
 
   const { googleServicesFile: _firebase, intentFilters: _links, ...android } = config.android ?? {};
