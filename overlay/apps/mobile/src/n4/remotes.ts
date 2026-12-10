@@ -14,18 +14,17 @@ import {
   remoteSessionOptions,
   type SavedRemote,
 } from "@t3tools/n4-gateway";
-import { isN4Build, N4_BRAND } from "@t3tools/n4-build";
+import { N4_BRAND } from "@t3tools/n4-build";
 import { meetLocator } from "@t3tools/n4-gateway/meet";
 import { nativeBackend, type NativeTls } from "@t3tools/n4-tls";
 import { requireNativeModule } from "expo";
 import { getRandomValues } from "expo-crypto";
 import * as Device from "expo-device";
 import * as SecureStore from "expo-secure-store";
-import { AppState, Linking } from "react-native";
+import { AppState } from "react-native";
 import TcpSocket from "react-native-tcp-socket";
 
 import { whenProtectedDataAvailable } from "../lib/protectedData";
-import { installN4UpdateCheck } from "./updates";
 
 /** Keys stay on this device and readable only while it is unlocked once since boot. */
 const STORE_OPTIONS = { keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY };
@@ -194,18 +193,8 @@ function handleResume(): void {
   }
 }
 
-/**
- * N4's app services, first in the app's list: N4 servers are reached through loopback proxies that
- * must listen before saved environments dial.
- */
-export function installN4AppServices(): ReadonlyArray<() => void> {
-  return isN4Build()
-    ? [installN4Proxies(), installN4UpdateCheck((url) => void Linking.openURL(url))]
-    : [];
-}
-
 /** Reopens the proxy of every saved server so saved environments reconnect; returns a disposer. */
-function installN4Proxies(): () => void {
+export function installN4Proxies(): () => void {
   let backgrounded = false;
   const subscription = AppState.addEventListener("change", (state) => {
     if (state === "background") backgrounded = true;

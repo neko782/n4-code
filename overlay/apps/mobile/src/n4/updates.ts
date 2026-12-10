@@ -17,7 +17,7 @@ import { bytesToHex } from "@noble/hashes/utils";
 import Constants from "expo-constants";
 import * as SecureStore from "expo-secure-store";
 import { msg } from "gt-react-native";
-import { AppState, Platform } from "react-native";
+import { AppState, Linking, Platform } from "react-native";
 
 import * as Dialog from "../components/ui/Dialog";
 import { m } from "../i18n/messages";
@@ -157,9 +157,10 @@ export function presentN4Update(update: N4Update, openUrl: (url: string) => void
 }
 
 /** Checks once at launch when the user allows it, and tells them about each new version once. */
-export function installN4UpdateCheck(openUrl: (url: string) => void): () => void {
+export function installN4UpdateCheck(): () => void {
   const current = currentN4Version();
   if (!isN4Build() || current === null) return () => undefined;
+  const openUrl = (url: string) => void Linking.openURL(url);
   let cancelled = false;
   const run = async () => {
     if (!(await readAutoCheck())) return;

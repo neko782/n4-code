@@ -1,0 +1,12 @@
+diff --git a/apps/mobile/index.ts b/apps/mobile/index.ts
+index 02ad9f496aa1f41c670b9fc7db6e6255a7e562da..ca240711295e39941dafd12f0d365d421721a4d5 100644
+--- a/apps/mobile/index.ts
++++ b/apps/mobile/index.ts
+@@ -4,6 +4,7 @@ import "./src/features/development/behavior-probe-entry";
+ // Crash reporting loads preferences, which can load GT and capture Hermes's Intl constructors.
+ import "./src/i18n/intl-polyfills";
+ import "./src/features/files/text-decoder-polyfill";
++import "./src/n4/start";
+ // Record errors thrown while the rest of the app loads.
+ import "./src/features/observability/observe";
+ import { registerRootComponent } from "expo";
