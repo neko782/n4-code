@@ -2,7 +2,7 @@
 import type { TlsBackend } from "@t3tools/n4-tls";
 
 import type { DiscoverySecret } from "./discovery.ts";
-import { HandshakeFailedError } from "./handshake.ts";
+import { ConnectFailedError, HandshakeFailedError, type RandomBytes } from "./handshake.ts";
 import type { CarrierSocket } from "./mux.ts";
 import { pairDevice, PairingRefusedError } from "./pairDevice.ts";
 import {
@@ -69,6 +69,7 @@ export interface PairRemoteWithOptions {
   readonly address?: string | undefined;
   readonly name: string;
   readonly backend: TlsBackend;
+  readonly randomBytes: RandomBytes;
   readonly createSocket: (url: string) => CarrierSocket;
   readonly locate: LocateGateway;
   /** The connection's confirmation code, to show while the server's owner decides. */
@@ -107,6 +108,7 @@ export async function pairRemoteWith(options: PairRemoteWithOptions): Promise<Pa
         code: options.code,
         name: options.name,
         backend: options.backend,
+        randomBytes: options.randomBytes,
         createSocket: options.createSocket,
         onConfirmationCode: options.onConfirmationCode,
         save: async (paired) => {
@@ -124,6 +126,28 @@ export async function pairRemoteWith(options: PairRemoteWithOptions): Promise<Pa
   }
   throw failure;
 }
+
+export type PairRemoteFailure =
+  | RemoteAddressError["kind"]
+  | PairingRefusedError["reason"]
+  | "rejected"
+  | "unreachable"
+  | "unexpected";
+
+/**
+ * Why `pairRemoteWith` failed, for the app to explain. Anything the protocol doesn't throw itself
+ * is a defect in the app: it is "unexpected" and callers log it, never a connection problem.
+ */
+export const pairRemoteFailure = (cause: unknown): PairRemoteFailure =>
+  cause instanceof RemoteAddressError
+    ? cause.kind
+    : cause instanceof PairingRefusedError
+      ? cause.reason
+      : cause instanceof HandshakeFailedError
+        ? "rejected"
+        : cause instanceof ConnectFailedError
+          ? "unreachable"
+          : "unexpected";
 
 export interface RemoteSessionOptions {
   readonly remote: SavedRemote;

@@ -70,7 +70,7 @@
   "b891324fd1a0d09c": "Ningún servidor con este código respondió en esta red. Introduce la dirección del servidor.",
   "dfe57de30b0f8d2b": "Esa dirección no parece la de un servidor.",
   "b0ec7ab24f38d585": "El servidor no aceptó este código. Puede que haya caducado o que ya se haya usado.",
-  "fb5dcffe76b88fe6": "No se pudo conectar con el servidor. Comprueba la dirección y que el acceso remoto esté activado.",
+  "c7262140ffa303f1": "No se pudo conectar con el servidor. Comprueba que esté en marcha con el acceso remoto activado, y la dirección si has introducido una.",
   "382c2405d29da580": "Este sistema no tiene almacenamiento seguro para las claves del servidor.",
   "49d6f36671787886": "Añade servidores N4 desde la app de escritorio o móvil.",
   "bcc4102e022f1749": "Crea un código en el servidor en Ajustes → Compartir y acceso o con t3 n4 pair. Introduce su dirección, como una URL de túnel, solo si está en otra red.",
@@ -122,5 +122,6 @@
     " desde cualquier lugar."
   ],
   "32cef1613908aea8": [["device"], " no terminó el emparejamiento"],
-  "db449ad5bfa97230": "Se desconectó antes de guardar sus claves, así que no se guardó nada. Crea un código nuevo para intentarlo de nuevo."
+  "db449ad5bfa97230": "Se desconectó antes de guardar sus claves, así que no se guardó nada. Crea un código nuevo para intentarlo de nuevo.",
+  "4bdd11b01dc032a9": "Algo salió mal durante el emparejamiento. Crea un código nuevo e inténtalo de nuevo."
 }

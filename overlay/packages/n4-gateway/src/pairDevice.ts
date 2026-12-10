@@ -1,7 +1,7 @@
 // @effect-diagnostics extendsNativeError:off - Plain runtime shared with React Native, outside any Effect runtime.
 import type { TlsBackend } from "@t3tools/n4-tls";
 
-import { HandshakeFailedError, pairClient } from "./handshake.ts";
+import { HandshakeFailedError, pairClient, type RandomBytes } from "./handshake.ts";
 import type { CarrierSocket } from "./mux.ts";
 import {
   decodePairingCode,
@@ -31,6 +31,7 @@ export interface PairDeviceOptions {
   readonly code: string;
   readonly name: string;
   readonly backend: TlsBackend;
+  readonly randomBytes: RandomBytes;
   readonly createSocket: (url: string) => CarrierSocket;
   readonly timeoutMs?: number | undefined;
   /** Called with the connection's confirmation code while the server's owner decides. */
@@ -52,6 +53,7 @@ export async function pairDevice(options: PairDeviceOptions): Promise<PairingRes
   return pairClient({
     socket: options.createSocket(url.toString()),
     backend: options.backend,
+    randomBytes: options.randomBytes,
     identity: pairingIdentity(secret),
     psk: pairingPsk(secret),
     name: options.name,

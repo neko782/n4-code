@@ -34,7 +34,7 @@
   "a8aa0743a9571e3a": "Der Server zu diesem Code wurde nicht gefunden. Gib seine Adresse ein.",
   "dfe57de30b0f8d2b": "Das sieht nicht nach einer Serveradresse aus.",
   "b0ec7ab24f38d585": "Der Server hat diesen Code nicht angenommen. Er ist vielleicht abgelaufen oder wurde schon verwendet.",
-  "fb5dcffe76b88fe6": "Der Server ist nicht erreichbar. Prüfe die Adresse und ob der Fernzugriff aktiv ist.",
+  "c7262140ffa303f1": "Der Server ist nicht erreichbar. Prüfe, ob er läuft und der Fernzugriff aktiv ist, und die Adresse, falls du eine eingegeben hast.",
   "7675af089a1ff471": "Automatisch nach Updates suchen",
   "4bc4acda26034f18": ["Nightly ", ["_gt_1"], ". Sucht beim Öffnen der App in GitHub Releases."],
   "d94cceb208eb331e": ["Stable ", ["_gt_1"], ". Sucht beim Öffnen der App in GitHub Releases."],
@@ -65,5 +65,6 @@
   "c1d6c1a2db62983e": "Prüfe, ob das Gerät diesen Code zeigt:",
   "36707b365ab341bd": "Erlaube es nur, wenn die Codes übereinstimmen. Danach kann das Gerät diesen Server von überall verwenden.",
   "8479756dc15d91b6": "Ein Gerät hat diesen Code verwendet, wurde aber nicht rechtzeitig zugelassen oder hat die Verbindung getrennt. Erstelle einen neuen Code, um es erneut zu versuchen.",
-  "52bd03e5408e8cd3": "Bestätige diesen Code auf deinem Computer:"
+  "52bd03e5408e8cd3": "Bestätige diesen Code auf deinem Computer:",
+  "4bdd11b01dc032a9": "Beim Koppeln ist etwas schiefgegangen. Erstelle einen neuen Code und versuche es erneut."
 }

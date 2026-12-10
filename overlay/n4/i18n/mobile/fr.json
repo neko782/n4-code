@@ -34,7 +34,7 @@
   "a8aa0743a9571e3a": "Serveur introuvable pour ce code. Saisissez son adresse.",
   "dfe57de30b0f8d2b": "Cette adresse ne ressemble pas à une adresse de serveur.",
   "b0ec7ab24f38d585": "Le serveur n’a pas accepté ce code. Il a peut-être expiré ou déjà été utilisé.",
-  "fb5dcffe76b88fe6": "Impossible de joindre le serveur. Vérifiez l’adresse et que l’accès à distance est activé.",
+  "c7262140ffa303f1": "Impossible de joindre le serveur. Vérifiez qu’il est en marche avec l’accès à distance activé, ainsi que l’adresse si vous en avez saisi une.",
   "7675af089a1ff471": "Rechercher automatiquement les mises à jour",
   "4bc4acda26034f18": ["Nightly ", ["_gt_1"], ". Consulte GitHub Releases à l’ouverture de l’app."],
   "d94cceb208eb331e": ["Stable ", ["_gt_1"], ". Consulte GitHub Releases à l’ouverture de l’app."],
@@ -65,5 +65,6 @@
   "c1d6c1a2db62983e": "Vérifiez que l'appareil affiche ce code :",
   "36707b365ab341bd": "Autorisez-le uniquement si les codes correspondent. L'appareil pourra ensuite utiliser ce serveur depuis n'importe où.",
   "8479756dc15d91b6": "Un appareil a utilisé ce code mais n'a pas été autorisé à temps, ou s'est déconnecté. Créez un nouveau code pour réessayer.",
-  "52bd03e5408e8cd3": "Confirmez ce code sur votre ordinateur :"
+  "52bd03e5408e8cd3": "Confirmez ce code sur votre ordinateur :",
+  "4bdd11b01dc032a9": "Une erreur s’est produite pendant l’appairage. Créez un nouveau code et réessayez."
 }

@@ -29,7 +29,9 @@ function failureText(gt: ReturnType<typeof useGT>, reason: FailureReason): strin
     case "rejected":
       return gt`The server didn't accept this code. It may have expired or been used already.`;
     case "unreachable":
-      return gt`Couldn't reach the server. Check the address and that remote access is on.`;
+      return gt`Couldn't reach the server. Check that it is running with remote access on, and the address if you entered one.`;
+    case "unexpected":
+      return gt`Something went wrong while pairing. Create a new code and try again.`;
     case "no-secure-storage":
       return gt`This system has no secure storage for the server's keys.`;
     case "declined":
@@ -95,7 +97,10 @@ export function AddN4ServerFields(props: {
   const submit = async () => {
     setPending(true);
     setError(null);
-    const failure = await pairAndConnect().catch(() => failureText(gt, "unreachable"));
+    const failure = await pairAndConnect().catch((cause: unknown) => {
+      console.error("[n4] adding the paired server failed", cause);
+      return failureText(gt, "unexpected");
+    });
     setPending(false);
     setConfirmationCode(null);
     setError(failure);

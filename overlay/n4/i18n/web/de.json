@@ -69,7 +69,7 @@
   "b891324fd1a0d09c": "Kein Server mit diesem Code hat in diesem Netzwerk geantwortet. Gib die Adresse des Servers ein.",
   "dfe57de30b0f8d2b": "Das sieht nicht nach einer Serveradresse aus.",
   "b0ec7ab24f38d585": "Der Server hat diesen Code nicht angenommen. Er ist vielleicht abgelaufen oder wurde schon verwendet.",
-  "fb5dcffe76b88fe6": "Der Server ist nicht erreichbar. Prüfe die Adresse und ob der Fernzugriff aktiv ist.",
+  "c7262140ffa303f1": "Der Server ist nicht erreichbar. Prüfe, ob er läuft und der Fernzugriff aktiv ist, und die Adresse, falls du eine eingegeben hast.",
   "382c2405d29da580": "Dieses System hat keinen sicheren Speicher für die Schlüssel des Servers.",
   "49d6f36671787886": "Füge N4-Server in der Desktop- oder Mobil-App hinzu.",
   "bcc4102e022f1749": "Erstelle auf dem Server einen Code unter Einstellungen → Teilen & Zugriff oder mit t3 n4 pair. Gib seine Adresse, etwa eine Tunnel-URL, nur ein, wenn er in einem anderen Netzwerk ist.",
@@ -121,5 +121,6 @@
     " von überall verwenden."
   ],
   "32cef1613908aea8": ["„", ["device"], "“ hat das Koppeln nicht abgeschlossen"],
-  "db449ad5bfa97230": "Die Verbindung wurde getrennt, bevor die Schlüssel gespeichert wurden, daher wurde nichts gespeichert. Erstelle einen neuen Code, um es erneut zu versuchen."
+  "db449ad5bfa97230": "Die Verbindung wurde getrennt, bevor die Schlüssel gespeichert wurden, daher wurde nichts gespeichert. Erstelle einen neuen Code, um es erneut zu versuchen.",
+  "4bdd11b01dc032a9": "Beim Koppeln ist etwas schiefgegangen. Erstelle einen neuen Code und versuche es erneut."
 }

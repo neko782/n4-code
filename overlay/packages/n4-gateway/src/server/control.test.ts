@@ -6,6 +6,7 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as TestClock from "effect/testing/TestClock";
 import { describe, expect, it } from "@effect/vitest";
+import { randomBytes } from "@noble/hashes/utils.js";
 
 import { nodeTlsBackend } from "@t3tools/n4-tls/node";
 
@@ -208,6 +209,7 @@ const startPairing = (
       code: issued.code,
       name: "Test phone",
       backend: nodeTlsBackend,
+      randomBytes,
       createSocket: () => device,
       onConfirmationCode: shown,
       save,
@@ -325,6 +327,7 @@ describe("N4Control pairing confirmation", () => {
             pairClient({
               socket: relayBack,
               backend: nodeTlsBackend,
+              randomBytes,
               identity: pairingIdentity(secret),
               psk: pairingPsk(secret),
               name: request.name,
@@ -338,6 +341,7 @@ describe("N4Control pairing confirmation", () => {
           code: issued.code,
           name: "Test phone",
           backend: nodeTlsBackend,
+          randomBytes,
           createSocket: () => device,
           onConfirmationCode: shown,
         }).then(
@@ -385,6 +389,7 @@ describe("N4Control pairing confirmation", () => {
         pairClient({
           socket: device,
           backend: nodeTlsBackend,
+          randomBytes,
           identity: "0123456789abcdef0123456789abcdef",
           psk,
           name: "Test phone",

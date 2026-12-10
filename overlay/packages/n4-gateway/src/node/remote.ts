@@ -1,4 +1,5 @@
 import { defaultNodeBackend } from "@t3tools/n4-tls/node";
+import { randomBytes } from "@noble/hashes/utils.js";
 import { WebSocket } from "ws";
 
 import type { DiscoverySecret } from "../discovery.ts";
@@ -44,6 +45,7 @@ export function pairRemote(options: PairRemoteOptions) {
   return pairRemoteWith({
     ...options,
     backend: defaultNodeBackend(),
+    randomBytes,
     createSocket,
     locate: locateWith(options.discoveryPort, options.lookup),
   });

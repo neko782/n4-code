@@ -34,7 +34,7 @@
   "a8aa0743a9571e3a": "Não foi possível encontrar o servidor deste código. Informe o endereço.",
   "dfe57de30b0f8d2b": "Esse endereço não parece ser de um servidor.",
   "b0ec7ab24f38d585": "O servidor não aceitou este código. Ele pode ter expirado ou já ter sido usado.",
-  "fb5dcffe76b88fe6": "Não foi possível alcançar o servidor. Verifique o endereço e se o acesso remoto está ativado.",
+  "c7262140ffa303f1": "Não foi possível alcançar o servidor. Verifique se ele está em execução com o acesso remoto ativado e, se você digitou um endereço, confira-o.",
   "7675af089a1ff471": "Verificar atualizações automaticamente",
   "4bc4acda26034f18": ["Nightly ", ["_gt_1"], ". Consulta o GitHub Releases ao abrir o app."],
   "d94cceb208eb331e": ["Estável ", ["_gt_1"], ". Consulta o GitHub Releases ao abrir o app."],
@@ -65,5 +65,6 @@
   "c1d6c1a2db62983e": "Verifique se o dispositivo mostra este código:",
   "36707b365ab341bd": "Permita apenas se os códigos coincidirem. Depois o dispositivo poderá usar este servidor de qualquer lugar.",
   "8479756dc15d91b6": "Um dispositivo usou este código, mas não foi permitido a tempo ou se desconectou. Crie um novo código para tentar novamente.",
-  "52bd03e5408e8cd3": "Confirme este código no seu computador:"
+  "52bd03e5408e8cd3": "Confirme este código no seu computador:",
+  "4bdd11b01dc032a9": "Algo deu errado durante o pareamento. Crie um novo código e tente novamente."
 }

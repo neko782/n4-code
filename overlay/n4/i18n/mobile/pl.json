@@ -34,7 +34,7 @@
   "a8aa0743a9571e3a": "Nie znaleziono serwera dla tego kodu. Wpisz jego adres.",
   "dfe57de30b0f8d2b": "Ten adres nie wygląda na adres serwera.",
   "b0ec7ab24f38d585": "Serwer nie przyjął tego kodu. Mógł wygasnąć lub zostać już użyty.",
-  "fb5dcffe76b88fe6": "Nie udało się połączyć z serwerem. Sprawdź adres i czy dostęp zdalny jest włączony.",
+  "c7262140ffa303f1": "Nie udało się połączyć z serwerem. Sprawdź, czy działa i ma włączony dostęp zdalny, a także adres, jeśli go wpisano.",
   "7675af089a1ff471": "Automatycznie sprawdzaj aktualizacje",
   "4bc4acda26034f18": [
     "Nightly ",
@@ -73,5 +73,6 @@
   "c1d6c1a2db62983e": "Sprawdź, czy urządzenie pokazuje ten kod:",
   "36707b365ab341bd": "Zezwól tylko wtedy, gdy kody się zgadzają. Urządzenie będzie mogło wtedy używać tego serwera z dowolnego miejsca.",
   "8479756dc15d91b6": "Urządzenie użyło tego kodu, ale nie zostało dopuszczone na czas albo się rozłączyło. Utwórz nowy kod, aby spróbować ponownie.",
-  "52bd03e5408e8cd3": "Potwierdź ten kod na swoim komputerze:"
+  "52bd03e5408e8cd3": "Potwierdź ten kod na swoim komputerze:",
+  "4bdd11b01dc032a9": "Podczas parowania coś poszło nie tak. Utwórz nowy kod i spróbuj ponownie."
 }

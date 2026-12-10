@@ -5,10 +5,8 @@ import type { N4PairServerInput, N4PairServerResult } from "@t3tools/n4-gateway/
 import {
   decodePairingCode,
   deviceFingerprint,
-  HandshakeFailedError,
   hexToBytes,
-  PairingRefusedError,
-  RemoteAddressError,
+  pairRemoteFailure,
   type PairedRemote,
   type SavedRemote,
 } from "@t3tools/n4-gateway";
@@ -71,21 +69,13 @@ class DesktopN4PairingError extends Schema.TaggedError<DesktopN4PairingError>()(
       "bad-address",
       "rejected",
       "unreachable",
+      "unexpected",
       "declined",
       "timeout",
     ]),
     cause: Schema.Defect(),
   },
 ) {}
-
-const failureReason = (cause: unknown) =>
-  cause instanceof RemoteAddressError
-    ? cause.kind
-    : cause instanceof PairingRefusedError
-      ? cause.reason
-      : cause instanceof HandshakeFailedError
-        ? "rejected"
-        : "unreachable";
 
 export class DesktopN4Remotes extends Context.Service<
   DesktopN4Remotes,
@@ -244,7 +234,7 @@ const make = Effect.gen(function* () {
             save,
             discard,
           }),
-        catch: (cause) => new DesktopN4PairingError({ reason: failureReason(cause), cause }),
+        catch: (cause) => new DesktopN4PairingError({ reason: pairRemoteFailure(cause), cause }),
       }).pipe(Effect.result);
       if (paired._tag === "Failure") {
         yield* Effect.logWarning("N4 pairing failed", paired.failure);
@@ -269,7 +259,7 @@ const make = Effect.gen(function* () {
     },
     Effect.catch((error) =>
       Effect.logWarning("N4 pairing failed", error).pipe(
-        Effect.as({ type: "failed", reason: "unreachable" } as const),
+        Effect.as({ type: "failed", reason: "unexpected" } as const),
       ),
     ),
   );

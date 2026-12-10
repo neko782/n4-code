@@ -70,7 +70,7 @@
   "b891324fd1a0d09c": "Aucun serveur avec ce code n’a répondu sur ce réseau. Saisissez l’adresse du serveur.",
   "dfe57de30b0f8d2b": "Cette adresse ne ressemble pas à une adresse de serveur.",
   "b0ec7ab24f38d585": "Le serveur n’a pas accepté ce code. Il a peut-être expiré ou déjà été utilisé.",
-  "fb5dcffe76b88fe6": "Impossible de joindre le serveur. Vérifiez l’adresse et que l’accès à distance est activé.",
+  "c7262140ffa303f1": "Impossible de joindre le serveur. Vérifiez qu’il est en marche avec l’accès à distance activé, ainsi que l’adresse si vous en avez saisi une.",
   "382c2405d29da580": "Ce système n’a pas de stockage sécurisé pour les clés du serveur.",
   "49d6f36671787886": "Ajoutez des serveurs N4 depuis l’app de bureau ou mobile.",
   "bcc4102e022f1749": "Créez un code sur le serveur dans Réglages → Partage et accès ou avec t3 n4 pair. Saisissez son adresse, comme une URL de tunnel, seulement s’il est sur un autre réseau.",
@@ -122,5 +122,6 @@
     " depuis n'importe où."
   ],
   "32cef1613908aea8": [["device"], " n’a pas terminé l’association"],
-  "db449ad5bfa97230": "Il s’est déconnecté avant d’enregistrer ses clés, donc rien n’a été enregistré. Créez un nouveau code pour réessayer."
+  "db449ad5bfa97230": "Il s’est déconnecté avant d’enregistrer ses clés, donc rien n’a été enregistré. Créez un nouveau code pour réessayer.",
+  "4bdd11b01dc032a9": "Une erreur s’est produite pendant l’appairage. Créez un nouveau code et réessayez."
 }

@@ -96,11 +96,12 @@ export async function startGateway(options: GatewayOptions): Promise<RunningGate
     const pairing = path.startsWith(PAIRING_PATH_PREFIX)
       ? options.pairing?.(path.slice(PAIRING_PATH_PREFIX.length))
       : undefined;
-    if (path.startsWith(PAIRING_PATH_PREFIX) && !pairing) {
-      socket.destroy();
-      return;
-    }
     wss.handleUpgrade(request, socket, head, (ws) => {
+      if (path.startsWith(PAIRING_PATH_PREFIX) && !pairing) {
+        // Dropped only once open, so the device can tell a dead code from an unreachable server.
+        ws.terminate();
+        return;
+      }
       if (pairing) {
         const done = track(pendingPairings, MAX_PENDING_PAIRINGS, ws);
         void acceptPairing({

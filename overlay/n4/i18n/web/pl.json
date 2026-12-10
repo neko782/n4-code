@@ -67,7 +67,7 @@
   "b891324fd1a0d09c": "Żaden serwer z tym kodem nie odpowiedział w tej sieci. Wpisz adres serwera.",
   "dfe57de30b0f8d2b": "Ten adres nie wygląda na adres serwera.",
   "b0ec7ab24f38d585": "Serwer nie przyjął tego kodu. Mógł wygasnąć lub zostać już użyty.",
-  "fb5dcffe76b88fe6": "Nie udało się połączyć z serwerem. Sprawdź adres i czy dostęp zdalny jest włączony.",
+  "c7262140ffa303f1": "Nie udało się połączyć z serwerem. Sprawdź, czy działa i ma włączony dostęp zdalny, a także adres, jeśli go wpisano.",
   "382c2405d29da580": "Ten system nie ma bezpiecznego magazynu na klucze serwera.",
   "49d6f36671787886": "Dodawaj serwery N4 w aplikacji na komputer lub telefon.",
   "bcc4102e022f1749": "Utwórz kod na serwerze w Ustawienia → Udostępnianie i dostęp lub poleceniem t3 n4 pair. Wpisz jego adres, np. URL tunelu, tylko gdy jest w innej sieci.",
@@ -122,5 +122,6 @@
     " z dowolnego miejsca."
   ],
   "32cef1613908aea8": [["device"], " nie ukończyło parowania"],
-  "db449ad5bfa97230": "Rozłączyło się przed zapisaniem kluczy, więc nic nie zostało zapisane. Utwórz nowy kod, aby spróbować ponownie."
+  "db449ad5bfa97230": "Rozłączyło się przed zapisaniem kluczy, więc nic nie zostało zapisane. Utwórz nowy kod, aby spróbować ponownie.",
+  "4bdd11b01dc032a9": "Podczas parowania coś poszło nie tak. Utwórz nowy kod i spróbuj ponownie."
 }

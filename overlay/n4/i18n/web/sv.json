@@ -70,7 +70,7 @@
   "b891324fd1a0d09c": "Ingen server med den här koden svarade i det här nätverket. Ange serverns adress.",
   "dfe57de30b0f8d2b": "Det ser inte ut som en serveradress.",
   "b0ec7ab24f38d585": "Servern godtog inte koden. Den kan ha gått ut eller redan använts.",
-  "fb5dcffe76b88fe6": "Det gick inte att nå servern. Kontrollera adressen och att fjärråtkomst är på.",
+  "c7262140ffa303f1": "Det gick inte att nå servern. Kontrollera att den är igång med fjärråtkomst på, och adressen om du angav en.",
   "382c2405d29da580": "Systemet har ingen säker lagring för serverns nycklar.",
   "49d6f36671787886": "Lägg till N4-servrar från skrivbords- eller mobilappen.",
   "bcc4102e022f1749": "Skapa en kod på servern under Inställningar → Delning och åtkomst eller med t3 n4 pair. Ange adressen, till exempel en tunnel-URL, bara när den är i ett annat nätverk.",
@@ -122,5 +122,6 @@
     " var som helst ifrån."
   ],
   "32cef1613908aea8": [["device"], " slutförde inte parkopplingen"],
-  "db449ad5bfa97230": "Den kopplades från innan den sparade sina nycklar, så inget sparades. Skapa en ny kod för att försöka igen."
+  "db449ad5bfa97230": "Den kopplades från innan den sparade sina nycklar, så inget sparades. Skapa en ny kod för att försöka igen.",
+  "4bdd11b01dc032a9": "Något gick fel vid parkopplingen. Skapa en ny kod och försök igen."
 }

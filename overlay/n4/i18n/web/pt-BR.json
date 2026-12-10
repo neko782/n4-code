@@ -66,7 +66,7 @@
   "b891324fd1a0d09c": "Nenhum servidor com este código respondeu nesta rede. Informe o endereço do servidor.",
   "dfe57de30b0f8d2b": "Esse endereço não parece ser de um servidor.",
   "b0ec7ab24f38d585": "O servidor não aceitou este código. Ele pode ter expirado ou já ter sido usado.",
-  "fb5dcffe76b88fe6": "Não foi possível alcançar o servidor. Verifique o endereço e se o acesso remoto está ativado.",
+  "c7262140ffa303f1": "Não foi possível alcançar o servidor. Verifique se ele está em execução com o acesso remoto ativado e, se você digitou um endereço, confira-o.",
   "382c2405d29da580": "Este sistema não tem armazenamento seguro para as chaves do servidor.",
   "49d6f36671787886": "Adicione servidores N4 pelo app para desktop ou celular.",
   "bcc4102e022f1749": "Crie um código no servidor em Configurações → Compartilhamento e acesso ou com t3 n4 pair. Informe o endereço dele, como uma URL de túnel, só quando estiver em outra rede.",
@@ -118,5 +118,6 @@
     " de qualquer lugar."
   ],
   "32cef1613908aea8": [["device"], " não concluiu o pareamento"],
-  "db449ad5bfa97230": "Ele se desconectou antes de salvar as chaves, então nada foi salvo. Crie um novo código para tentar de novo."
+  "db449ad5bfa97230": "Ele se desconectou antes de salvar as chaves, então nada foi salvo. Crie um novo código para tentar de novo.",
+  "4bdd11b01dc032a9": "Algo deu errado durante o pareamento. Crie um novo código e tente novamente."
 }

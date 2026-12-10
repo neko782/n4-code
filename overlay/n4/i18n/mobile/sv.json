@@ -34,7 +34,7 @@
   "a8aa0743a9571e3a": "Hittade ingen server för koden. Ange dess adress.",
   "dfe57de30b0f8d2b": "Det ser inte ut som en serveradress.",
   "b0ec7ab24f38d585": "Servern godtog inte koden. Den kan ha gått ut eller redan använts.",
-  "fb5dcffe76b88fe6": "Det gick inte att nå servern. Kontrollera adressen och att fjärråtkomst är på.",
+  "c7262140ffa303f1": "Det gick inte att nå servern. Kontrollera att den är igång med fjärråtkomst på, och adressen om du angav en.",
   "7675af089a1ff471": "Sök efter uppdateringar automatiskt",
   "4bc4acda26034f18": ["Nightly ", ["_gt_1"], ". Kollar GitHub Releases när appen öppnas."],
   "d94cceb208eb331e": ["Stabil ", ["_gt_1"], ". Kollar GitHub Releases när appen öppnas."],
@@ -65,5 +65,6 @@
   "c1d6c1a2db62983e": "Kontrollera att enheten visar den här koden:",
   "36707b365ab341bd": "Tillåt bara om koderna stämmer överens. Sedan kan enheten använda den här servern var som helst ifrån.",
   "8479756dc15d91b6": "En enhet använde den här koden men tilläts inte i tid, eller så kopplades den från. Skapa en ny kod för att försöka igen.",
-  "52bd03e5408e8cd3": "Bekräfta den här koden på din dator:"
+  "52bd03e5408e8cd3": "Bekräfta den här koden på din dator:",
+  "4bdd11b01dc032a9": "Något gick fel vid parkopplingen. Skapa en ny kod och försök igen."
 }

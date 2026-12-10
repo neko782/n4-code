@@ -34,7 +34,7 @@
   "a8aa0743a9571e3a": "Couldn't find the server for this code. Enter its address.",
   "dfe57de30b0f8d2b": "That address doesn't look like a server address.",
   "b0ec7ab24f38d585": "The server didn't accept this code. It may have expired or been used already.",
-  "fb5dcffe76b88fe6": "Couldn't reach the server. Check the address and that remote access is on.",
+  "c7262140ffa303f1": "Couldn't reach the server. Check that it is running with remote access on, and the address if you entered one.",
   "7675af089a1ff471": "Check for updates automatically",
   "4bc4acda26034f18": ["Nightly ", ["_gt_1"], ". Checks GitHub Releases when the app opens."],
   "d94cceb208eb331e": ["Stable ", ["_gt_1"], ". Checks GitHub Releases when the app opens."],
@@ -65,5 +65,6 @@
   "c1d6c1a2db62983e": "Check that the device shows this code:",
   "36707b365ab341bd": "Allow only if the codes match. The device can then use this server from anywhere.",
   "8479756dc15d91b6": "A device used this code but wasn't allowed in time, or it disconnected. Create a new code to try again.",
-  "52bd03e5408e8cd3": "Confirm this code on your computer:"
+  "52bd03e5408e8cd3": "Confirm this code on your computer:",
+  "4bdd11b01dc032a9": "Something went wrong while pairing. Create a new code and try again."
 }

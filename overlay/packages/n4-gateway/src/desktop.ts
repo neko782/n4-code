@@ -33,6 +33,7 @@ export const N4PairServerResult = Schema.Union([
       "bad-address",
       "rejected",
       "unreachable",
+      "unexpected",
       "no-secure-storage",
       "declined",
       "timeout",

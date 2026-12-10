@@ -1,6 +1,7 @@
 export {
   acceptClient,
   acceptPairing,
+  ConnectFailedError,
   connectClient,
   HandshakeFailedError,
   pairClient,
@@ -10,6 +11,7 @@ export {
   type ConnectClientOptions,
   type PairClientOptions,
   type PairingContext,
+  type RandomBytes,
 } from "./handshake.ts";
 export { MuxSession, MuxStream, type CarrierSocket } from "./mux.ts";
 export { FrameType, MAX_MESSAGE_LEN } from "./protocol.ts";
@@ -25,11 +27,13 @@ export {
 } from "./proxyCore.ts";
 export {
   gatewayUrlFromAddress,
+  pairRemoteFailure,
   pairRemoteWith,
   RemoteAddressError,
   remoteSessionOptions,
   type LocateGateway,
   type PairedRemote,
+  type PairRemoteFailure,
   type PairRemoteWithOptions,
   type RemoteSessionOptions,
   type SavedRemote,

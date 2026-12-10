@@ -40,9 +40,18 @@ function drop(socket: CarrierSocket): void {
   else socket.close();
 }
 
+/** The other end answered, but the two did not agree on a connection or finish pairing. */
 export class HandshakeFailedError extends Error {
   override readonly name = "HandshakeFailedError";
 }
+
+/** The WebSocket never opened, so nothing reached the gateway. */
+export class ConnectFailedError extends Error {
+  override readonly name = "ConnectFailedError";
+}
+
+/** Returns `length` bytes from the platform's secure random generator. */
+export type RandomBytes = (length: number) => Uint8Array;
 
 const reasonOf = (error: unknown) => (error instanceof Error ? error.message : "handshake failed");
 
@@ -90,8 +99,8 @@ function whenOpen(socket: CarrierSocket, start: () => void): Promise<void> {
       start();
       resolve();
     });
-    socket.addEventListener("close", () => reject(new HandshakeFailedError("connection closed")));
-    socket.addEventListener("error", () => reject(new HandshakeFailedError("connection error")));
+    socket.addEventListener("close", () => reject(new ConnectFailedError("connection closed")));
+    socket.addEventListener("error", () => reject(new ConnectFailedError("connection error")));
   });
 }
 
@@ -261,6 +270,8 @@ export interface PairClientOptions<T> {
   /** A freshly created WebSocket to the gateway's pairing path; it may still be connecting. */
   readonly socket: CarrierSocket;
   readonly backend: TlsBackend;
+  /** Injected because React Native has no `crypto.getRandomValues`, which noble's needs. */
+  readonly randomBytes: RandomBytes;
   readonly identity: string;
   readonly psk: Uint8Array;
   /** The device's name, as the owner sees it. */
@@ -303,7 +314,7 @@ export async function pairClient<T>(options: PairClientOptions<T>): Promise<T> {
   });
   const messages = receiveMessages(live);
   try {
-    const deviceNonce = randomBytes(PAIRING_NONCE_LEN);
+    const deviceNonce = options.randomBytes(PAIRING_NONCE_LEN);
     sendJson(live, encodePairingHello({ name: options.name, commit: pairingCommit(deviceNonce) }));
     const serverNonce = parsePairingNonce(
       await messages.next(PAIRING_STEP_MS, "the server's nonce"),

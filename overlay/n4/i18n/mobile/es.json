@@ -34,7 +34,7 @@
   "a8aa0743a9571e3a": "No se encontró el servidor de este código. Introduce su dirección.",
   "dfe57de30b0f8d2b": "Esa dirección no parece la de un servidor.",
   "b0ec7ab24f38d585": "El servidor no aceptó este código. Puede que haya caducado o que ya se haya usado.",
-  "fb5dcffe76b88fe6": "No se pudo conectar con el servidor. Comprueba la dirección y que el acceso remoto esté activado.",
+  "c7262140ffa303f1": "No se pudo conectar con el servidor. Comprueba que esté en marcha con el acceso remoto activado, y la dirección si has introducido una.",
   "7675af089a1ff471": "Buscar actualizaciones automáticamente",
   "4bc4acda26034f18": ["Nightly ", ["_gt_1"], ". Consulta GitHub Releases al abrir la app."],
   "d94cceb208eb331e": ["Estable ", ["_gt_1"], ". Consulta GitHub Releases al abrir la app."],
@@ -65,5 +65,6 @@
   "c1d6c1a2db62983e": "Comprueba que el dispositivo muestra este código:",
   "36707b365ab341bd": "Permítelo solo si los códigos coinciden. Después el dispositivo podrá usar este servidor desde cualquier lugar.",
   "8479756dc15d91b6": "Un dispositivo usó este código, pero no se permitió a tiempo o se desconectó. Crea un código nuevo para volver a intentarlo.",
-  "52bd03e5408e8cd3": "Confirma este código en tu ordenador:"
+  "52bd03e5408e8cd3": "Confirma este código en tu ordenador:",
+  "4bdd11b01dc032a9": "Algo salió mal durante el emparejamiento. Crea un código nuevo e inténtalo de nuevo."
 }

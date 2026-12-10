@@ -3,15 +3,14 @@ import {
   createProxySessions,
   decodePairingCode,
   deviceFingerprint,
-  HandshakeFailedError,
   hexToBytes,
   isDeviceId,
   type LocateGateway,
-  PairingRefusedError,
+  pairRemoteFailure,
+  type PairRemoteFailure,
   pairRemoteWith,
   type ProxiedSocket,
   type ProxySessions,
-  RemoteAddressError,
   remoteSessionOptions,
   type SavedRemote,
 } from "@t3tools/n4-gateway";
@@ -19,6 +18,7 @@ import { isN4Build, N4_BRAND } from "@t3tools/n4-build";
 import { meetLocator } from "@t3tools/n4-gateway/meet";
 import { nativeBackend, type NativeTls } from "@t3tools/n4-tls";
 import { requireNativeModule } from "expo";
+import { getRandomValues } from "expo-crypto";
 import * as Device from "expo-device";
 import * as SecureStore from "expo-secure-store";
 import { AppState, Linking } from "react-native";
@@ -231,14 +231,7 @@ function installN4Proxies(): () => void {
   };
 }
 
-export type N4PairFailure =
-  | "invalid-code"
-  | "not-found"
-  | "bad-address"
-  | "rejected"
-  | "unreachable"
-  | "declined"
-  | "timeout";
+export type N4PairFailure = "invalid-code" | PairRemoteFailure;
 
 export type N4PairResult =
   | {
@@ -248,15 +241,6 @@ export type N4PairResult =
       readonly serverName: string;
     }
   | { readonly type: "failed"; readonly reason: N4PairFailure };
-
-const failureReason = (cause: unknown): N4PairFailure =>
-  cause instanceof RemoteAddressError
-    ? cause.kind
-    : cause instanceof PairingRefusedError
-      ? cause.reason
-      : cause instanceof HandshakeFailedError
-        ? "rejected"
-        : "unreachable";
 
 /** Spends a pairing code, saves the server's keys and opens its loopback proxy. */
 export async function pairN4Server(input: {
@@ -275,6 +259,8 @@ export async function pairN4Server(input: {
       address: input.address,
       name: Device.deviceName?.trim() || Device.modelName?.trim() || "Phone",
       backend: backend(),
+      // Not getRandomBytes: in development that can fall back to Math.random.
+      randomBytes: (length) => getRandomValues(new Uint8Array(length)),
       createSocket,
       locate,
       onConfirmationCode: input.onConfirmationCode,
@@ -316,7 +302,9 @@ export async function pairN4Server(input: {
       serverName: response.serverName,
     };
   } catch (error) {
-    return { type: "failed", reason: failureReason(error) };
+    const reason = pairRemoteFailure(error);
+    console.error(`[n4] pairing failed (${reason})`, error);
+    return { type: "failed", reason };
   }
 }
 

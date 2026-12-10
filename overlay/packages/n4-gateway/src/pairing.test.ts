@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 import * as NodeHttp from "node:http";
 import * as NodeNet from "node:net";
 
+import { randomBytes } from "@noble/hashes/utils.js";
 import { WebSocket } from "ws";
 
 import {
@@ -16,7 +17,7 @@ import type { CarrierSocket } from "./mux.ts";
 import { encodeMeetRecord, meetId, meetLocator, verifyMeetAnnounce } from "./meet.ts";
 import { discoverOnLan } from "./node/discovery.ts";
 import { pairRemote, startRemoteProxy } from "./node/remote.ts";
-import { gatewayUrlFromAddress } from "./remote.ts";
+import { gatewayUrlFromAddress, pairRemoteFailure, pairRemoteWith } from "./remote.ts";
 import { pairDevice, PairingRefusedError } from "./pairDevice.ts";
 import { nodeTlsBackend } from "@t3tools/n4-tls/node";
 import {
@@ -203,6 +204,7 @@ describe("N4 pairing and device control (real server)", () => {
       code,
       name,
       backend: nodeTlsBackend,
+      randomBytes,
       createSocket,
     });
 
@@ -257,7 +259,7 @@ describe("N4 pairing and device control (real server)", () => {
       { targets: ["127.0.0.1"], port: real!.discoveryPort },
     );
     expect(again?.port).toBe(real!.gatewayPort);
-    await expect(pair(issued.code)).rejects.toThrow();
+    expect(await pair(issued.code).catch(pairRemoteFailure)).toBe("rejected");
 
     const proxy = await startRemoteProxy({ remote: { ...paired, gatewayUrl, port: 0 } });
     try {
@@ -304,6 +306,25 @@ describe("N4 pairing and device control (real server)", () => {
     } finally {
       await proxy.close();
     }
+  });
+
+  it("tells an unreachable server from a defect on the device", async () => {
+    const { body: issued } = await api("/api/n4/pairing", {});
+    const attempt = (gatewayPort: number, random: typeof randomBytes) =>
+      pairRemoteWith({
+        code: issued.code,
+        address: `127.0.0.1:${gatewayPort}`,
+        name: "Test phone",
+        backend: nodeTlsBackend,
+        randomBytes: random,
+        createSocket,
+        locate: async () => [],
+      }).catch(pairRemoteFailure);
+    expect(await attempt(await freePort(), randomBytes)).toBe("unreachable");
+    const noRandomSource = () => {
+      throw new Error("crypto.getRandomValues must be defined");
+    };
+    expect(await attempt(real!.gatewayPort, noRandomSource)).toBe("unexpected");
   });
 
   it("rotates the directory key on revoke and locks the revoked device out", async () => {

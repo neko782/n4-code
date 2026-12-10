@@ -68,7 +68,7 @@
   "b891324fd1a0d09c": "No server with this code answered on this network. Enter the server's address.",
   "dfe57de30b0f8d2b": "That address doesn't look like a server address.",
   "b0ec7ab24f38d585": "The server didn't accept this code. It may have expired or been used already.",
-  "fb5dcffe76b88fe6": "Couldn't reach the server. Check the address and that remote access is on.",
+  "c7262140ffa303f1": "Couldn't reach the server. Check that it is running with remote access on, and the address if you entered one.",
   "382c2405d29da580": "This system has no secure storage for the server's keys.",
   "49d6f36671787886": "Add N4 servers from the desktop or mobile app.",
   "bcc4102e022f1749": "Create a code on the server in Settings → Sharing & access or with the t3 n4 pair command. Enter its address, such as a tunnel URL, only when it's on another network.",
@@ -121,5 +121,6 @@
     " from anywhere."
   ],
   "32cef1613908aea8": [["device"], " did not finish pairing"],
-  "db449ad5bfa97230": "It disconnected before saving its keys, so nothing was stored. Create a new code to try again."
+  "db449ad5bfa97230": "It disconnected before saving its keys, so nothing was stored. Create a new code to try again.",
+  "4bdd11b01dc032a9": "Something went wrong while pairing. Create a new code and try again."
 }
