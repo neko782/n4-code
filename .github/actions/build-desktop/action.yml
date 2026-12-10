@@ -63,6 +63,13 @@ runs:
         call "%VS%\VC\Auxiliary\Build\vcvars64.bat" || exit /b 1
         node packages\n4-tls\scripts\build-addon.ts win32-${{ inputs.arch }} || exit /b 1
 
+    - name: Download the Linux CLI archive for WSL
+      if: inputs.platform == 'win'
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      with:
+        name: n4-cli-linux-${{ inputs.arch }}
+        path: t3code/wsl-runtime
+
     - name: Build unsigned desktop artifact
       shell: bash
       working-directory: t3code
@@ -73,11 +80,16 @@ runs:
         ARCH: ${{ inputs.arch }}
       run: |
         set -euo pipefail
+        args=()
+        # The server the desktop runs inside a WSL distro.
+        if [ "$PLATFORM" = win ]; then
+          args+=(--wsl-runtime wsl-runtime/n4-*-linux-"$ARCH".tar.gz)
+        fi
         # The updater feed baked into app-update.yml: this repository, never T3's.
         repository="$(node -e 'import("./packages/n4-build/src/brand.ts").then((m) => console.log(m.N4_BRAND.releaseRepository))')"
         export T3CODE_DESKTOP_UPDATE_REPOSITORY="$repository"
         vp run dist:desktop:artifact --platform "$PLATFORM" --target "$TARGET" --arch "$ARCH" \
-          --build-version "$VERSION" --output-dir n4-release --verbose
+          --build-version "$VERSION" --output-dir n4-release --verbose ${args[@]+"${args[@]}"}
         rm -f n4-release/builder-debug.yml
         if [ "$PLATFORM" = mac ]; then
           # Squirrel.Mac cannot install an unsigned update, so macOS ships no update manifest.

@@ -162,7 +162,8 @@ jobs:
 
   desktop:
     name: Desktop ${{ matrix.label }}
-    needs: bump
+    # The Windows app embeds the Linux CLI archive for WSL.
+    needs: [bump, cli]
     if: ${{ !github.event.repository.private }}
     permissions:
       contents: read
