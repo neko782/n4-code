@@ -29,6 +29,8 @@ runs:
       with:
         distribution: temurin
         java-version: "17"
+        cache: gradle
+        cache-dependency-path: t3code/pnpm-lock.yaml
 
     - name: Rebrand
       shell: bash
@@ -63,6 +65,15 @@ runs:
         fi
         keystore="$RUNNER_TEMP/n4-release.jks"
         printf '%s' "$N4_ANDROID_KEYSTORE_BASE64" | base64 -d > "$keystore"
+        # The plugin portal sometimes refuses hosted runners, which Gradle reports as a plugin that
+        # "was not found". Resolving the projects first keeps the retries away from the long build.
+        plugin="https://plugins.gradle.org/m2/org/gradle/toolchains/foojay-resolver-convention/org.gradle.toolchains.foojay-resolver-convention.gradle.plugin/1.0.0/org.gradle.toolchains.foojay-resolver-convention.gradle.plugin-1.0.0.pom"
+        for attempt in 1 2 3 4 5; do
+          if ./gradlew help --quiet --no-daemon; then break; fi
+          curl -sSIL --max-time 20 "$plugin" | grep -iE '^(HTTP|location|retry-after)' || true
+          if [ "$attempt" = 5 ]; then exit 1; fi
+          sleep $((attempt * 60))
+        done
         ./gradlew :app:assembleRelease --no-daemon \
           -Pandroid.injected.signing.store.file="$keystore" \
           -Pandroid.injected.signing.store.password="$N4_ANDROID_KEYSTORE_PASSWORD" \
