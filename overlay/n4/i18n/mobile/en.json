@@ -4,6 +4,16 @@
   "30bbb898c5cfde05": "Paired devices",
   "dc3efd230fd7c520": "Remote access",
   "6bb3f3f5cf99a9ae": "Paused. No device can connect; paired devices stay paired.",
+  "444b452577b069bf": [
+    "Remote access is unavailable: port ",
+    ["port"],
+    " is already in use by another program. Free it or set N4_GATEWAY_PORT, then restart N4 Code."
+  ],
+  "ea57f16994d6e8d1": [
+    "Remote access is unavailable: the gateway could not listen on port ",
+    ["port"],
+    ". The server log has the reason."
+  ],
   "82d3cc0945f000ba": "Paired devices connect through the encrypted gateway.",
   "4b607efff627126c": "Pause remote access?",
   "ebe1f4148730b38e": "Every connected device is disconnected now.",
@@ -19,22 +29,28 @@
   "904d137dbfec337c": ["Unpair ", ["device"], "?"],
   "f78f44c5fa617d27": "It is disconnected now and needs a new code to pair again.",
   "6ee7f018cc1b25f8": "Could not unpair the device",
-  "7315ad6c5c9be9fa": "Creating a code…",
+  "ff3b234d740f8996": "Could not answer the pairing request",
+  "f05af11fb1fe50a6": ["Allow ", ["device"], " to pair?"],
+  "c1d6c1a2db62983e": "Check that the device shows this code:",
+  "36707b365ab341bd": "Allow only if the codes match. The device can then use this server from anywhere.",
+  "8479756dc15d91b6": "A device used this code but wasn't allowed in time, or it disconnected. Create a new code to try again.",
   "ec0c1751b699a53b": [
     "Scan or paste it in N4 Code on the new device. It works once and expires at ",
     ["time"],
     "."
   ],
+  "98a2882869845e16": "This server isn't reachable from other networks yet, so only a device on its network finds it. Elsewhere, enter the server's address on the device.",
   "376ea36e2bc8b32e": "New code",
   "54012076139dd46f": "Failed to add backend.",
-  "855574f363bac0fa": "Scan the code from Settings → Sharing & access or the t3 n4 pair command",
   "e2308f51e089a1a7": "Optional",
   "02e7ab2a48381c25": "The connection is end-to-end encrypted. Enter the server's address, such as its LAN address or tunnel URL, only when it isn't found on its own.",
   "29a07c4351753f34": "That is not an N4 pairing code. It starts with n4pair:.",
   "a8aa0743a9571e3a": "Couldn't find the server for this code. Enter its address.",
   "dfe57de30b0f8d2b": "That address doesn't look like a server address.",
   "b0ec7ab24f38d585": "The server didn't accept this code. It may have expired or been used already.",
-  "c7262140ffa303f1": "Couldn't reach the server. Check that it is running with remote access on, and the address if you entered one.",
+  "6861d8b0c0a0c05b": "Pairing was declined on the server.",
+  "9e4e105d9532e851": "Pairing timed out because nobody answered on the server. Create a new code and try again.",
+  "52bd03e5408e8cd3": "Confirm this code on your computer:",
   "7675af089a1ff471": "Check for updates automatically",
   "4bc4acda26034f18": ["Nightly ", ["_gt_1"], ". Checks GitHub Releases when the app opens."],
   "d94cceb208eb331e": ["Stable ", ["_gt_1"], ". Checks GitHub Releases when the app opens."],
@@ -47,28 +63,12 @@
   "64ecfabf6bba4a89": "Download it from the release page.",
   "b90f9461fbe36a86": "Open release page",
   "017b8a6646aff81c": "Pair with a server",
-  "444b452577b069bf": [
-    "Remote access is unavailable: port ",
-    ["port"],
-    " is already in use by another program. Free it or set N4_GATEWAY_PORT, then restart N4 Code."
-  ],
-  "ea57f16994d6e8d1": [
-    "Remote access is unavailable: the gateway could not listen on port ",
-    ["port"],
-    ". The server log has the reason."
-  ],
-  "98a2882869845e16": "This server isn't reachable from other networks yet, so only a device on its network finds it. Elsewhere, enter the server's address on the device.",
-  "6861d8b0c0a0c05b": "Pairing was declined on the server.",
-  "9e4e105d9532e851": "Pairing timed out because nobody answered on the server. Create a new code and try again.",
-  "f05af11fb1fe50a6": ["Allow ", ["device"], " to pair?"],
-  "ff3b234d740f8996": "Could not answer the pairing request",
-  "c1d6c1a2db62983e": "Check that the device shows this code:",
-  "36707b365ab341bd": "Allow only if the codes match. The device can then use this server from anywhere.",
-  "8479756dc15d91b6": "A device used this code but wasn't allowed in time, or it disconnected. Create a new code to try again.",
-  "52bd03e5408e8cd3": "Confirm this code on your computer:",
+  "c7262140ffa303f1": "Couldn't reach the server. Check that it is running with remote access on, and the address if you entered one.",
   "4bdd11b01dc032a9": "Something went wrong while pairing. Create a new code and try again.",
+  "7315ad6c5c9be9fa": "Creating a code…",
   "3be515a2e69339c0": "Downloading the tunnel program. This only happens once.",
   "674c3b7003fb7fb9": "Opening a tunnel so devices can connect from anywhere.",
   "2b6ba841f903cd32": "Waiting for Cloudflare to switch the tunnel on. This can take a minute or two.",
-  "b8393f474b5e165e": "Publishing the code so your device can find it."
+  "b8393f474b5e165e": "Publishing the code so your device can find it.",
+  "fa13c206cdc4f82d": "Scan the code from Settings → Sharing & access or the n4 pair command"
 }

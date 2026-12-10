@@ -457,8 +457,8 @@ describe("N4 pairing and device control (real server)", () => {
     await expect(pair(issued.code)).rejects.toThrow();
     expect((await api("/api/n4/pairing", {})).status).toBe(400);
 
-    expect(real!.cli(["n4", "remote", "resume"])).toContain("Remote access: on");
-    const fromCli = JSON.parse(await real!.cliAsync(["n4", "pair", "--json"])) as {
+    expect(real!.cli(["remote", "resume"])).toContain("Remote access: on");
+    const fromCli = JSON.parse(await real!.cliAsync(["pair", "--json"])) as {
       code: string;
       nearbyOnly: boolean;
     };
@@ -466,11 +466,11 @@ describe("N4 pairing and device control (real server)", () => {
     expect(fromCli.nearbyOnly).toBe(false);
   });
 
-  it("asks at the terminal in t3 n4 pair and pairs only on yes", async () => {
+  it("asks at the terminal in n4 pair and pairs only on yes", async () => {
     const run = async (answer: string, name: string) => {
       let device: Promise<unknown> | undefined;
       let deviceCode: string | undefined;
-      const output = await real!.cliAsync(["n4", "pair"], (stdout) => {
+      const output = await real!.cliAsync(["pair"], (stdout) => {
         const code = /n4pair:[a-z2-7-]+/.exec(stdout)?.[0];
         device ??=
           code === undefined
@@ -524,7 +524,7 @@ describe("N4 gateway port conflict (real server)", () => {
         gatewayPort: null,
         gatewayUnavailable: { reason: "portInUse", port },
       });
-      expect(real.cli(["n4", "devices", "list"])).toContain(
+      expect(real.cli(["devices", "list"])).toContain(
         `Remote access: unavailable, port ${port} is already in use`,
       );
     } finally {

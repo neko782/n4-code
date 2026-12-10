@@ -1,20 +1,41 @@
 diff --git a/apps/server/src/binCli.ts b/apps/server/src/binCli.ts
-index 2ae78f272cd6be1f9a84fb4da7f147c00e4d9f1f..99782ac4bc0619ae2190cfafaa466b984839c502 100644
+index 2ae78f272cd6be1f9a84fb4da7f147c00e4d9f1f..04a0909283faf15c23b1fe1e647ff2322201f3a6 100644
 --- a/apps/server/src/binCli.ts
 +++ b/apps/server/src/binCli.ts
 @@ -1,5 +1,7 @@
  import { doctorCommand } from "./cli/doctor.ts";
  import { policyCommand } from "./cli/policy.ts";
 +import { isN4Build } from "@t3tools/n4-build";
-+import { n4Command } from "./cli/n4.ts";
++import { n4Commands, n4PairCommand } from "./cli/n4.ts";
  import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
  import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
  import * as NodeServices from "@effect/platform-node/NodeServices";
-@@ -116,6 +118,7 @@ export const makeCli = ({ cloudEnabled = hasCloudPublicConfig } = {}) =>
+@@ -87,15 +89,15 @@ export const makeCli = ({ cloudEnabled = hasCloudPublicConfig } = {}) =>
+       startCommand,
+       serveCommand,
+       appCommand,
+-      pairCommand,
++      isN4Build() ? n4PairCommand : pairCommand,
+       authCommand,
+       environmentCommand,
+       browserCommand,
+       projectCommand,
+       threadCommand,
+-      feedbackCommand,
++      ...(isN4Build() ? [] : [feedbackCommand]),
+       workflowCommand,
+-      upCommand,
++      ...(isN4Build() ? [] : [upCommand]),
+       statusCommand,
+       serviceCommand,
+       updateCommand,
+@@ -116,7 +118,8 @@ export const makeCli = ({ cloudEnabled = hasCloudPublicConfig } = {}) =>
        traceCommand,
        doctorCommand,
        policyCommand,
-+      ...(isN4Build() ? [n4Command] : []),
-       triageCommand,
+-      triageCommand,
++      ...(isN4Build() ? n4Commands : []),
++      ...(isN4Build() ? [] : [triageCommand]),
        cloudEnabled ? connectCommand : connectUnavailableCommand,
      ]),
+   );

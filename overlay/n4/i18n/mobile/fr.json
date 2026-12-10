@@ -4,6 +4,16 @@
   "30bbb898c5cfde05": "Appareils appairés",
   "dc3efd230fd7c520": "Accès à distance",
   "6bb3f3f5cf99a9ae": "En pause. Aucun appareil ne peut se connecter ; les appareils appairés le restent.",
+  "444b452577b069bf": [
+    "L’accès à distance est indisponible : le port ",
+    ["port"],
+    " est déjà utilisé par un autre programme. Libérez-le ou définissez N4_GATEWAY_PORT, puis redémarrez N4 Code."
+  ],
+  "ea57f16994d6e8d1": [
+    "L’accès à distance est indisponible : la passerelle n’a pas pu écouter sur le port ",
+    ["port"],
+    ". Le journal du serveur en donne la raison."
+  ],
   "82d3cc0945f000ba": "Les appareils associés se connectent via la passerelle chiffrée.",
   "4b607efff627126c": "Suspendre l’accès à distance ?",
   "ebe1f4148730b38e": "Tous les appareils connectés sont déconnectés maintenant.",
@@ -19,22 +29,28 @@
   "904d137dbfec337c": ["Dissocier ", ["device"], " ?"],
   "f78f44c5fa617d27": "Il est déconnecté maintenant et aura besoin d’un nouveau code pour s’associer à nouveau.",
   "6ee7f018cc1b25f8": "Impossible de désappairer l’appareil",
-  "7315ad6c5c9be9fa": "Création d’un code…",
+  "ff3b234d740f8996": "Impossible de répondre à la demande d'association",
+  "f05af11fb1fe50a6": ["Autoriser ", ["device"], " à s'associer ?"],
+  "c1d6c1a2db62983e": "Vérifiez que l'appareil affiche ce code :",
+  "36707b365ab341bd": "Autorisez-le uniquement si les codes correspondent. L'appareil pourra ensuite utiliser ce serveur depuis n'importe où.",
+  "8479756dc15d91b6": "Un appareil a utilisé ce code mais n'a pas été autorisé à temps, ou s'est déconnecté. Créez un nouveau code pour réessayer.",
   "ec0c1751b699a53b": [
     "Scannez-le ou collez-le dans N4 Code sur le nouvel appareil. Il ne sert qu’une fois et expire à ",
     ["time"],
     "."
   ],
+  "98a2882869845e16": "Ce serveur n'est pas encore joignable depuis d'autres réseaux : seul un appareil sur son réseau le trouve. Ailleurs, saisissez l'adresse du serveur sur l'appareil.",
   "376ea36e2bc8b32e": "Nouveau code",
   "54012076139dd46f": "Échec de l’ajout du backend.",
-  "855574f363bac0fa": "Scannez le code depuis Réglages → Partage et accès ou la commande t3 n4 pair",
   "e2308f51e089a1a7": "Facultatif",
   "02e7ab2a48381c25": "La connexion est chiffrée de bout en bout. Saisissez l’adresse du serveur, comme son adresse LAN ou son URL de tunnel, seulement s’il n’est pas trouvé automatiquement.",
   "29a07c4351753f34": "Ce n’est pas un code d’association N4. Il commence par n4pair:.",
   "a8aa0743a9571e3a": "Serveur introuvable pour ce code. Saisissez son adresse.",
   "dfe57de30b0f8d2b": "Cette adresse ne ressemble pas à une adresse de serveur.",
   "b0ec7ab24f38d585": "Le serveur n’a pas accepté ce code. Il a peut-être expiré ou déjà été utilisé.",
-  "c7262140ffa303f1": "Impossible de joindre le serveur. Vérifiez qu’il est en marche avec l’accès à distance activé, ainsi que l’adresse si vous en avez saisi une.",
+  "6861d8b0c0a0c05b": "L'association a été refusée sur le serveur.",
+  "9e4e105d9532e851": "L'association a expiré car personne n'a répondu sur le serveur. Créez un nouveau code et réessayez.",
+  "52bd03e5408e8cd3": "Confirmez ce code sur votre ordinateur :",
   "7675af089a1ff471": "Rechercher automatiquement les mises à jour",
   "4bc4acda26034f18": ["Nightly ", ["_gt_1"], ". Consulte GitHub Releases à l’ouverture de l’app."],
   "d94cceb208eb331e": ["Stable ", ["_gt_1"], ". Consulte GitHub Releases à l’ouverture de l’app."],
@@ -47,28 +63,12 @@
   "64ecfabf6bba4a89": "Téléchargez-la depuis la page de la version.",
   "b90f9461fbe36a86": "Ouvrir la page de la version",
   "017b8a6646aff81c": "Associer à un serveur",
-  "444b452577b069bf": [
-    "L’accès à distance est indisponible : le port ",
-    ["port"],
-    " est déjà utilisé par un autre programme. Libérez-le ou définissez N4_GATEWAY_PORT, puis redémarrez N4 Code."
-  ],
-  "ea57f16994d6e8d1": [
-    "L’accès à distance est indisponible : la passerelle n’a pas pu écouter sur le port ",
-    ["port"],
-    ". Le journal du serveur en donne la raison."
-  ],
-  "98a2882869845e16": "Ce serveur n'est pas encore joignable depuis d'autres réseaux : seul un appareil sur son réseau le trouve. Ailleurs, saisissez l'adresse du serveur sur l'appareil.",
-  "6861d8b0c0a0c05b": "L'association a été refusée sur le serveur.",
-  "9e4e105d9532e851": "L'association a expiré car personne n'a répondu sur le serveur. Créez un nouveau code et réessayez.",
-  "f05af11fb1fe50a6": ["Autoriser ", ["device"], " à s'associer ?"],
-  "ff3b234d740f8996": "Impossible de répondre à la demande d'association",
-  "c1d6c1a2db62983e": "Vérifiez que l'appareil affiche ce code :",
-  "36707b365ab341bd": "Autorisez-le uniquement si les codes correspondent. L'appareil pourra ensuite utiliser ce serveur depuis n'importe où.",
-  "8479756dc15d91b6": "Un appareil a utilisé ce code mais n'a pas été autorisé à temps, ou s'est déconnecté. Créez un nouveau code pour réessayer.",
-  "52bd03e5408e8cd3": "Confirmez ce code sur votre ordinateur :",
+  "c7262140ffa303f1": "Impossible de joindre le serveur. Vérifiez qu’il est en marche avec l’accès à distance activé, ainsi que l’adresse si vous en avez saisi une.",
   "4bdd11b01dc032a9": "Une erreur s’est produite pendant l’appairage. Créez un nouveau code et réessayez.",
+  "7315ad6c5c9be9fa": "Création d’un code…",
   "3be515a2e69339c0": "Téléchargement du programme de tunnel. Cela n’arrive qu’une fois.",
   "674c3b7003fb7fb9": "Ouverture d’un tunnel pour que les appareils puissent se connecter de partout.",
   "2b6ba841f903cd32": "En attente de l’activation du tunnel par Cloudflare. Cela peut prendre une à deux minutes.",
-  "b8393f474b5e165e": "Publication du code pour que votre appareil le trouve."
+  "b8393f474b5e165e": "Publication du code pour que votre appareil le trouve.",
+  "fa13c206cdc4f82d": "Scannez le code depuis Réglages → Partage et accès ou la commande n4 pair"
 }

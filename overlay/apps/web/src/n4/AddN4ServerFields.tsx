@@ -135,7 +135,7 @@ export function AddN4ServerFields(props: {
           />
           <span className="mt-1 block text-2xs text-muted-foreground">
             <T>
-              Create a code on the server in Settings → Sharing & access or with the t3 n4 pair
+              Create a code on the server in Settings → Sharing & access or with the n4 pair
               command. Enter its address, such as a tunnel URL, only when it's on another network.
             </T>
           </span>

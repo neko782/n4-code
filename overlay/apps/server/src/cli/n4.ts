@@ -200,16 +200,17 @@ const confirmPairing = Effect.fn("n4.cli.confirmPairing")(function* (
 
 const PAIR_OUTCOME = {
   paired: "Paired. The device can now use this server.",
-  declined: "Pairing declined. The code is spent; run t3 n4 pair again for a new one.",
+  declined: "Pairing declined. The code is spent; run n4 pair again for a new one.",
   failed:
-    "Pairing failed: the device did not confirm it saved its keys, so nothing was stored. Run t3 n4 pair again for a new code.",
-  gone: "The device stopped waiting (it disconnected or timed out). Run t3 n4 pair again for a new code.",
+    "Pairing failed: the device did not confirm it saved its keys, so nothing was stored. Run n4 pair again for a new code.",
+  gone: "The device stopped waiting (it disconnected or timed out). Run n4 pair again for a new code.",
 } as const;
 
-const pairCommand = Command.make("pair", { ...authLocationFlags, json: jsonFlag }).pipe(
+/** N4 listens on loopback only, so this takes the place of upstream's `pair` links. */
+export const n4PairCommand = Command.make("pair", { ...authLocationFlags, json: jsonFlag }).pipe(
   Command.withDescription("Show a one-time code (and QR) that pairs a new device."),
   Command.withHandler((flags) =>
-    // The paired device gets this session's scopes, so ask for what `t3 pair` grants.
+    // The paired device gets this session's scopes, so ask for the standard client's.
     withServer(
       flags,
       AuthStandardClientScopes,
@@ -230,7 +231,7 @@ const pairCommand = Command.make("pair", { ...authLocationFlags, json: jsonFlag 
           yield* Console.log("Waiting for the device… (Ctrl+C to stop)");
           const request = yield* awaitPairingRequest(client, issued);
           if (Option.isNone(request)) {
-            return yield* Console.log("The code expired unused. Run t3 n4 pair again.");
+            return yield* Console.log("The code expired unused. Run n4 pair again.");
           }
           yield* Console.log(PAIR_OUTCOME[yield* confirmPairing(client, request.value)]);
         }),
@@ -240,7 +241,7 @@ const pairCommand = Command.make("pair", { ...authLocationFlags, json: jsonFlag 
 );
 
 const pairingRequestIdArgument = Argument.String("id").pipe(
-  Argument.withDescription("Pairing request id, from t3 n4 pairing list."),
+  Argument.withDescription("Pairing request id, from n4 pairing list."),
 );
 
 const pairingListCommand = Command.make("list", { ...authLocationFlags, json: jsonFlag }).pipe(
@@ -352,25 +353,21 @@ const remoteCommand = (paused: boolean) =>
     ),
   );
 
-export const n4Command = Command.make("n4").pipe(
-  Command.withDescription("Pair and control N4 devices."),
-  Command.withSubcommands([
-    pairCommand,
-    Command.make("pairing").pipe(
-      Command.withDescription("List, allow and deny devices waiting to pair."),
-      Command.withSubcommands([
-        pairingListCommand,
-        pairingAnswerCommand(true),
-        pairingAnswerCommand(false),
-      ]),
-    ),
-    Command.make("devices").pipe(
-      Command.withDescription("List, rename and revoke paired devices."),
-      Command.withSubcommands([devicesListCommand, devicesRenameCommand, devicesRevokeCommand]),
-    ),
-    Command.make("remote").pipe(
-      Command.withDescription("Pause or resume remote access."),
-      Command.withSubcommands([remoteCommand(true), remoteCommand(false)]),
-    ),
-  ]),
-);
+export const n4Commands = [
+  Command.make("pairing").pipe(
+    Command.withDescription("List, allow and deny devices waiting to pair."),
+    Command.withSubcommands([
+      pairingListCommand,
+      pairingAnswerCommand(true),
+      pairingAnswerCommand(false),
+    ]),
+  ),
+  Command.make("devices").pipe(
+    Command.withDescription("List, rename and revoke paired devices."),
+    Command.withSubcommands([devicesListCommand, devicesRenameCommand, devicesRevokeCommand]),
+  ),
+  Command.make("remote").pipe(
+    Command.withDescription("Pause or resume remote access."),
+    Command.withSubcommands([remoteCommand(true), remoteCommand(false)]),
+  ),
+];

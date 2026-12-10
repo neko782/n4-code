@@ -1,9 +1,44 @@
 {
   "25b93acb997e0268": "Emparejar un dispositivo",
   "43157b62f6597c51": "Administrar dispositivos emparejados",
+  "a5e2477649198b49": "Se encuentra automáticamente en esta red",
+  "ef47854ab3206640": "Vinculando…",
+  "29a07c4351753f34": "Ese no es un código de vinculación de N4. Empieza por n4pair:.",
+  "b891324fd1a0d09c": "Ningún servidor con este código respondió en esta red. Introduce la dirección del servidor.",
+  "dfe57de30b0f8d2b": "Esa dirección no parece la de un servidor.",
+  "b0ec7ab24f38d585": "El servidor no aceptó este código. Puede que haya caducado o que ya se haya usado.",
+  "382c2405d29da580": "Este sistema no tiene almacenamiento seguro para las claves del servidor.",
+  "6861d8b0c0a0c05b": "El emparejamiento se rechazó en el servidor.",
+  "9e4e105d9532e851": "El emparejamiento caducó porque nadie respondió en el servidor. Crea un código nuevo e inténtalo de nuevo.",
+  "49d6f36671787886": "Añade servidores N4 desde la app de escritorio o móvil.",
+  "d86066bc2fe27ba3": [
+    "Confirma este código en el otro ordenador:",
+    " ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "d5673fb343e0df62": "Error desconocido.",
   "6bb3f3f5cf99a9ae": "En pausa. Ningún dispositivo puede conectarse; los dispositivos emparejados siguen emparejados.",
+  "444b452577b069bf": [
+    "El acceso remoto no está disponible: otro programa ya usa el puerto ",
+    ["port"],
+    ". Libéralo o define N4_GATEWAY_PORT y reinicia N4 Code."
+  ],
+  "ea57f16994d6e8d1": [
+    "El acceso remoto no está disponible: la pasarela no pudo escuchar en el puerto ",
+    ["port"],
+    ". El registro del servidor indica el motivo."
+  ],
   "5b8ff0d0d92f1960": "La pasarela no está en ejecución, así que los dispositivos no pueden llegar a este servidor.",
+  "3a54b1773dfc7996": [
+    "Los dispositivos vinculados se conectan a través de la pasarela cifrada en el puerto ",
+    ["port"],
+    ", o desde cualquier lugar en ",
+    ["url"],
+    "."
+  ],
   "60fd4e99cb2763ef": [
     "Los dispositivos emparejados se conectan a través de la pasarela cifrada en el puerto ",
     ["port"],
@@ -44,67 +79,6 @@
     ". ¿No fuiste tú? Desemparéjalo en la configuración."
   ],
   "7318a28388701a81": "Revisar",
-  "32ab188f577e5bcf": "Código de emparejamiento de N4",
-  "71c39c3fd834a887": "Copiar código de emparejamiento",
-  "772fd689e339f971": "Emparejar un dispositivo",
-  "28f6336119859ad0": "En N4 Code, en el dispositivo nuevo, elige Añadir servidor y escanea o pega este código. El código funciona una sola vez.",
-  "6e51b52719bfb958": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " emparejado."
-  ],
-  "d05f505f492df111": "Este código caducó.",
-  "c99799f32637c7c3": "Código nuevo",
-  "cfe33a1339881ed3": [
-    "Caduca en ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
-  "a5e2477649198b49": "Se encuentra automáticamente en esta red",
-  "ef47854ab3206640": "Vinculando…",
-  "29a07c4351753f34": "Ese no es un código de vinculación de N4. Empieza por n4pair:.",
-  "b891324fd1a0d09c": "Ningún servidor con este código respondió en esta red. Introduce la dirección del servidor.",
-  "dfe57de30b0f8d2b": "Esa dirección no parece la de un servidor.",
-  "b0ec7ab24f38d585": "El servidor no aceptó este código. Puede que haya caducado o que ya se haya usado.",
-  "c7262140ffa303f1": "No se pudo conectar con el servidor. Comprueba que esté en marcha con el acceso remoto activado, y la dirección si has introducido una.",
-  "382c2405d29da580": "Este sistema no tiene almacenamiento seguro para las claves del servidor.",
-  "49d6f36671787886": "Añade servidores N4 desde la app de escritorio o móvil.",
-  "bcc4102e022f1749": "Crea un código en el servidor en Ajustes → Compartir y acceso o con t3 n4 pair. Introduce su dirección, como una URL de túnel, solo si está en otra red.",
-  "119790d0aae9ef37": "Vincula con el código de un solo uso de un servidor mediante un canal cifrado de extremo a extremo.",
-  "4a6143e08f1a907f": [["host"], " está vinculado y se volverá a conectar al iniciar la app."],
-  "3a54b1773dfc7996": [
-    "Los dispositivos vinculados se conectan a través de la pasarela cifrada en el puerto ",
-    ["port"],
-    ", o desde cualquier lugar en ",
-    ["url"],
-    "."
-  ],
-  "444b452577b069bf": [
-    "El acceso remoto no está disponible: otro programa ya usa el puerto ",
-    ["port"],
-    ". Libéralo o define N4_GATEWAY_PORT y reinicia N4 Code."
-  ],
-  "ea57f16994d6e8d1": [
-    "El acceso remoto no está disponible: la pasarela no pudo escuchar en el puerto ",
-    ["port"],
-    ". El registro del servidor indica el motivo."
-  ],
-  "ce5b07009ca18b9e": "Preparando…",
-  "86e474c9474ee61b": "Este ordenador todavía no es accesible desde otras redes, así que solo lo encuentra un dispositivo de esta red. Desde otro lugar, introduce la dirección de este ordenador en el dispositivo.",
-  "6861d8b0c0a0c05b": "El emparejamiento se rechazó en el servidor.",
-  "9e4e105d9532e851": "El emparejamiento caducó porque nadie respondió en el servidor. Crea un código nuevo e inténtalo de nuevo.",
-  "d86066bc2fe27ba3": [
-    "Confirma este código en el otro ordenador:",
-    " ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
   "5b7757159ed55558": [
     "¿Permitir que ",
     {
@@ -121,11 +95,37 @@
     },
     " desde cualquier lugar."
   ],
+  "32ab188f577e5bcf": "Código de emparejamiento de N4",
+  "71c39c3fd834a887": "Copiar código de emparejamiento",
+  "772fd689e339f971": "Emparejar un dispositivo",
+  "28f6336119859ad0": "En N4 Code, en el dispositivo nuevo, elige Añadir servidor y escanea o pega este código. El código funciona una sola vez.",
+  "6e51b52719bfb958": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " emparejado."
+  ],
+  "ce5b07009ca18b9e": "Preparando…",
+  "d05f505f492df111": "Este código caducó.",
+  "c99799f32637c7c3": "Código nuevo",
+  "86e474c9474ee61b": "Este ordenador todavía no es accesible desde otras redes, así que solo lo encuentra un dispositivo de esta red. Desde otro lugar, introduce la dirección de este ordenador en el dispositivo.",
+  "cfe33a1339881ed3": [
+    "Caduca en ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "119790d0aae9ef37": "Vincula con el código de un solo uso de un servidor mediante un canal cifrado de extremo a extremo.",
+  "4a6143e08f1a907f": [["host"], " está vinculado y se volverá a conectar al iniciar la app."],
   "32cef1613908aea8": [["device"], " no terminó el emparejamiento"],
   "db449ad5bfa97230": "Se desconectó antes de guardar sus claves, así que no se guardó nada. Crea un código nuevo para intentarlo de nuevo.",
+  "c7262140ffa303f1": "No se pudo conectar con el servidor. Comprueba que esté en marcha con el acceso remoto activado, y la dirección si has introducido una.",
   "4bdd11b01dc032a9": "Algo salió mal durante el emparejamiento. Crea un código nuevo e inténtalo de nuevo.",
   "3be515a2e69339c0": "Descargando el programa del túnel. Solo ocurre una vez.",
   "674c3b7003fb7fb9": "Abriendo un túnel para que los dispositivos puedan conectarse desde cualquier lugar.",
   "2b6ba841f903cd32": "Esperando a que Cloudflare active el túnel. Puede tardar uno o dos minutos.",
-  "b8393f474b5e165e": "Publicando el código para que tu dispositivo lo encuentre."
+  "b8393f474b5e165e": "Publicando el código para que tu dispositivo lo encuentre.",
+  "55493e193f1fb0b7": "Crea un código en el servidor en Ajustes → Compartir y acceso o con n4 pair. Introduce su dirección, como una URL de túnel, solo si está en otra red."
 }

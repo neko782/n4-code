@@ -1,9 +1,44 @@
 {
   "25b93acb997e0268": "Parear um dispositivo",
   "43157b62f6597c51": "Gerenciar dispositivos pareados",
+  "a5e2477649198b49": "Encontrado automaticamente nesta rede",
+  "ef47854ab3206640": "Pareando…",
+  "29a07c4351753f34": "Esse não é um código de pareamento do N4. Ele começa com n4pair:.",
+  "b891324fd1a0d09c": "Nenhum servidor com este código respondeu nesta rede. Informe o endereço do servidor.",
+  "dfe57de30b0f8d2b": "Esse endereço não parece ser de um servidor.",
+  "b0ec7ab24f38d585": "O servidor não aceitou este código. Ele pode ter expirado ou já ter sido usado.",
+  "382c2405d29da580": "Este sistema não tem armazenamento seguro para as chaves do servidor.",
+  "6861d8b0c0a0c05b": "O pareamento foi recusado no servidor.",
+  "9e4e105d9532e851": "O pareamento expirou porque ninguém respondeu no servidor. Crie um novo código e tente novamente.",
+  "49d6f36671787886": "Adicione servidores N4 pelo app para desktop ou celular.",
+  "d86066bc2fe27ba3": [
+    "Confirme este código no outro computador:",
+    " ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "d5673fb343e0df62": "Erro desconhecido.",
   "6bb3f3f5cf99a9ae": "Pausado. Nenhum dispositivo pode se conectar; os dispositivos pareados continuam pareados.",
+  "444b452577b069bf": [
+    "O acesso remoto não está disponível: a porta ",
+    ["port"],
+    " já está em uso por outro programa. Libere-a ou defina N4_GATEWAY_PORT e reinicie o N4 Code."
+  ],
+  "ea57f16994d6e8d1": [
+    "O acesso remoto não está disponível: o gateway não conseguiu escutar na porta ",
+    ["port"],
+    ". O log do servidor mostra o motivo."
+  ],
   "5b8ff0d0d92f1960": "O gateway não está em execução, então os dispositivos não conseguem acessar este servidor.",
+  "3a54b1773dfc7996": [
+    "Dispositivos pareados se conectam pelo gateway criptografado na porta ",
+    ["port"],
+    ", ou de qualquer lugar em ",
+    ["url"],
+    "."
+  ],
   "60fd4e99cb2763ef": [
     "Os dispositivos pareados se conectam pelo gateway criptografado na porta ",
     ["port"],
@@ -40,67 +75,6 @@
   "1a3f775450a7a566": [["device"], " foi pareado com ", ["environment"]],
   "4084261b3f2c644b": ["Chave ", ["fingerprint"], ". Não foi você? Despareie nas configurações."],
   "7318a28388701a81": "Revisar",
-  "32ab188f577e5bcf": "Código de pareamento N4",
-  "71c39c3fd834a887": "Copiar código de pareamento",
-  "772fd689e339f971": "Parear um dispositivo",
-  "28f6336119859ad0": "No N4 Code do novo dispositivo, escolha Adicionar servidor e escaneie ou cole este código. O código funciona uma vez.",
-  "6e51b52719bfb958": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " foi pareado."
-  ],
-  "d05f505f492df111": "Este código expirou.",
-  "c99799f32637c7c3": "Novo código",
-  "cfe33a1339881ed3": [
-    "Expira em ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
-  "a5e2477649198b49": "Encontrado automaticamente nesta rede",
-  "ef47854ab3206640": "Pareando…",
-  "29a07c4351753f34": "Esse não é um código de pareamento do N4. Ele começa com n4pair:.",
-  "b891324fd1a0d09c": "Nenhum servidor com este código respondeu nesta rede. Informe o endereço do servidor.",
-  "dfe57de30b0f8d2b": "Esse endereço não parece ser de um servidor.",
-  "b0ec7ab24f38d585": "O servidor não aceitou este código. Ele pode ter expirado ou já ter sido usado.",
-  "c7262140ffa303f1": "Não foi possível alcançar o servidor. Verifique se ele está em execução com o acesso remoto ativado e, se você digitou um endereço, confira-o.",
-  "382c2405d29da580": "Este sistema não tem armazenamento seguro para as chaves do servidor.",
-  "49d6f36671787886": "Adicione servidores N4 pelo app para desktop ou celular.",
-  "bcc4102e022f1749": "Crie um código no servidor em Configurações → Compartilhamento e acesso ou com t3 n4 pair. Informe o endereço dele, como uma URL de túnel, só quando estiver em outra rede.",
-  "119790d0aae9ef37": "Pareie com o código de uso único de um servidor por um canal com criptografia de ponta a ponta.",
-  "4a6143e08f1a907f": [["host"], " está pareado e vai se reconectar quando o app iniciar."],
-  "3a54b1773dfc7996": [
-    "Dispositivos pareados se conectam pelo gateway criptografado na porta ",
-    ["port"],
-    ", ou de qualquer lugar em ",
-    ["url"],
-    "."
-  ],
-  "444b452577b069bf": [
-    "O acesso remoto não está disponível: a porta ",
-    ["port"],
-    " já está em uso por outro programa. Libere-a ou defina N4_GATEWAY_PORT e reinicie o N4 Code."
-  ],
-  "ea57f16994d6e8d1": [
-    "O acesso remoto não está disponível: o gateway não conseguiu escutar na porta ",
-    ["port"],
-    ". O log do servidor mostra o motivo."
-  ],
-  "ce5b07009ca18b9e": "Preparando…",
-  "86e474c9474ee61b": "Este computador ainda não pode ser acessado de outras redes, então só um dispositivo nesta rede o encontra. De outro lugar, digite o endereço deste computador no dispositivo.",
-  "6861d8b0c0a0c05b": "O pareamento foi recusado no servidor.",
-  "9e4e105d9532e851": "O pareamento expirou porque ninguém respondeu no servidor. Crie um novo código e tente novamente.",
-  "d86066bc2fe27ba3": [
-    "Confirme este código no outro computador:",
-    " ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
   "5b7757159ed55558": [
     "Permitir que ",
     {
@@ -117,11 +91,37 @@
     },
     " de qualquer lugar."
   ],
+  "32ab188f577e5bcf": "Código de pareamento N4",
+  "71c39c3fd834a887": "Copiar código de pareamento",
+  "772fd689e339f971": "Parear um dispositivo",
+  "28f6336119859ad0": "No N4 Code do novo dispositivo, escolha Adicionar servidor e escaneie ou cole este código. O código funciona uma vez.",
+  "6e51b52719bfb958": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " foi pareado."
+  ],
+  "ce5b07009ca18b9e": "Preparando…",
+  "d05f505f492df111": "Este código expirou.",
+  "c99799f32637c7c3": "Novo código",
+  "86e474c9474ee61b": "Este computador ainda não pode ser acessado de outras redes, então só um dispositivo nesta rede o encontra. De outro lugar, digite o endereço deste computador no dispositivo.",
+  "cfe33a1339881ed3": [
+    "Expira em ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "119790d0aae9ef37": "Pareie com o código de uso único de um servidor por um canal com criptografia de ponta a ponta.",
+  "4a6143e08f1a907f": [["host"], " está pareado e vai se reconectar quando o app iniciar."],
   "32cef1613908aea8": [["device"], " não concluiu o pareamento"],
   "db449ad5bfa97230": "Ele se desconectou antes de salvar as chaves, então nada foi salvo. Crie um novo código para tentar de novo.",
+  "c7262140ffa303f1": "Não foi possível alcançar o servidor. Verifique se ele está em execução com o acesso remoto ativado e, se você digitou um endereço, confira-o.",
   "4bdd11b01dc032a9": "Algo deu errado durante o pareamento. Crie um novo código e tente novamente.",
   "3be515a2e69339c0": "Baixando o programa do túnel. Isso só acontece uma vez.",
   "674c3b7003fb7fb9": "Abrindo um túnel para que os dispositivos possam se conectar de qualquer lugar.",
   "2b6ba841f903cd32": "Aguardando a Cloudflare ativar o túnel. Isso pode levar um ou dois minutos.",
-  "b8393f474b5e165e": "Publicando o código para que o seu dispositivo o encontre."
+  "b8393f474b5e165e": "Publicando o código para que o seu dispositivo o encontre.",
+  "55493e193f1fb0b7": "Crie um código no servidor em Configurações → Compartilhamento e acesso ou com n4 pair. Informe o endereço dele, como uma URL de túnel, só quando estiver em outra rede."
 }

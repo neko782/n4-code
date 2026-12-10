@@ -1,9 +1,44 @@
 {
   "25b93acb997e0268": "Parkoppla en enhet",
   "43157b62f6597c51": "Hantera parkopplade enheter",
+  "a5e2477649198b49": "Hittas automatiskt i det här nätverket",
+  "ef47854ab3206640": "Parkopplar…",
+  "29a07c4351753f34": "Det är ingen N4-parkopplingskod. Den börjar med n4pair:.",
+  "b891324fd1a0d09c": "Ingen server med den här koden svarade i det här nätverket. Ange serverns adress.",
+  "dfe57de30b0f8d2b": "Det ser inte ut som en serveradress.",
+  "b0ec7ab24f38d585": "Servern godtog inte koden. Den kan ha gått ut eller redan använts.",
+  "382c2405d29da580": "Systemet har ingen säker lagring för serverns nycklar.",
+  "6861d8b0c0a0c05b": "Parkopplingen avböjdes på servern.",
+  "9e4e105d9532e851": "Parkopplingen tog för lång tid eftersom ingen svarade på servern. Skapa en ny kod och försök igen.",
+  "49d6f36671787886": "Lägg till N4-servrar från skrivbords- eller mobilappen.",
+  "d86066bc2fe27ba3": [
+    "Bekräfta den här koden på den andra datorn:",
+    " ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "d5673fb343e0df62": "Okänt fel.",
   "6bb3f3f5cf99a9ae": "Pausad. Ingen enhet kan ansluta; parkopplade enheter förblir parkopplade.",
+  "444b452577b069bf": [
+    "Fjärråtkomst är inte tillgänglig: port ",
+    ["port"],
+    " används redan av ett annat program. Frigör den eller ange N4_GATEWAY_PORT och starta sedan om N4 Code."
+  ],
+  "ea57f16994d6e8d1": [
+    "Fjärråtkomst är inte tillgänglig: gatewayen kunde inte lyssna på port ",
+    ["port"],
+    ". Orsaken finns i serverloggen."
+  ],
   "5b8ff0d0d92f1960": "Gatewayen körs inte, så enheter kan inte nå den här servern.",
+  "3a54b1773dfc7996": [
+    "Parkopplade enheter ansluter via den krypterade gatewayen på port ",
+    ["port"],
+    " eller var som helst via ",
+    ["url"],
+    "."
+  ],
   "60fd4e99cb2763ef": [
     "Parkopplade enheter ansluter via den krypterade gatewayen på port ",
     ["port"],
@@ -44,67 +79,6 @@
     ". Inte du? Ta bort parkopplingen i inställningarna."
   ],
   "7318a28388701a81": "Granska",
-  "32ab188f577e5bcf": "N4-parkopplingskod",
-  "71c39c3fd834a887": "Kopiera parkopplingskod",
-  "772fd689e339f971": "Parkoppla en enhet",
-  "28f6336119859ad0": "Välj Lägg till server i N4 Code på den nya enheten och skanna eller klistra in den här koden. Koden fungerar en gång.",
-  "6e51b52719bfb958": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " är parkopplad."
-  ],
-  "d05f505f492df111": "Koden har gått ut.",
-  "c99799f32637c7c3": "Ny kod",
-  "cfe33a1339881ed3": [
-    "Går ut om ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
-  "a5e2477649198b49": "Hittas automatiskt i det här nätverket",
-  "ef47854ab3206640": "Parkopplar…",
-  "29a07c4351753f34": "Det är ingen N4-parkopplingskod. Den börjar med n4pair:.",
-  "b891324fd1a0d09c": "Ingen server med den här koden svarade i det här nätverket. Ange serverns adress.",
-  "dfe57de30b0f8d2b": "Det ser inte ut som en serveradress.",
-  "b0ec7ab24f38d585": "Servern godtog inte koden. Den kan ha gått ut eller redan använts.",
-  "c7262140ffa303f1": "Det gick inte att nå servern. Kontrollera att den är igång med fjärråtkomst på, och adressen om du angav en.",
-  "382c2405d29da580": "Systemet har ingen säker lagring för serverns nycklar.",
-  "49d6f36671787886": "Lägg till N4-servrar från skrivbords- eller mobilappen.",
-  "bcc4102e022f1749": "Skapa en kod på servern under Inställningar → Delning och åtkomst eller med t3 n4 pair. Ange adressen, till exempel en tunnel-URL, bara när den är i ett annat nätverk.",
-  "119790d0aae9ef37": "Parkoppla med en servers engångskod över en end-to-end-krypterad kanal.",
-  "4a6143e08f1a907f": [["host"], " är parkopplad och ansluter igen när appen startar."],
-  "3a54b1773dfc7996": [
-    "Parkopplade enheter ansluter via den krypterade gatewayen på port ",
-    ["port"],
-    " eller var som helst via ",
-    ["url"],
-    "."
-  ],
-  "444b452577b069bf": [
-    "Fjärråtkomst är inte tillgänglig: port ",
-    ["port"],
-    " används redan av ett annat program. Frigör den eller ange N4_GATEWAY_PORT och starta sedan om N4 Code."
-  ],
-  "ea57f16994d6e8d1": [
-    "Fjärråtkomst är inte tillgänglig: gatewayen kunde inte lyssna på port ",
-    ["port"],
-    ". Orsaken finns i serverloggen."
-  ],
-  "ce5b07009ca18b9e": "Förbereder…",
-  "86e474c9474ee61b": "Den här datorn går ännu inte att nå från andra nätverk, så bara en enhet i det här nätverket hittar den. Ange datorns adress på enheten om du är någon annanstans.",
-  "6861d8b0c0a0c05b": "Parkopplingen avböjdes på servern.",
-  "9e4e105d9532e851": "Parkopplingen tog för lång tid eftersom ingen svarade på servern. Skapa en ny kod och försök igen.",
-  "d86066bc2fe27ba3": [
-    "Bekräfta den här koden på den andra datorn:",
-    " ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
   "5b7757159ed55558": [
     "Tillåt ",
     {
@@ -121,11 +95,37 @@
     },
     " var som helst ifrån."
   ],
+  "32ab188f577e5bcf": "N4-parkopplingskod",
+  "71c39c3fd834a887": "Kopiera parkopplingskod",
+  "772fd689e339f971": "Parkoppla en enhet",
+  "28f6336119859ad0": "Välj Lägg till server i N4 Code på den nya enheten och skanna eller klistra in den här koden. Koden fungerar en gång.",
+  "6e51b52719bfb958": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " är parkopplad."
+  ],
+  "ce5b07009ca18b9e": "Förbereder…",
+  "d05f505f492df111": "Koden har gått ut.",
+  "c99799f32637c7c3": "Ny kod",
+  "86e474c9474ee61b": "Den här datorn går ännu inte att nå från andra nätverk, så bara en enhet i det här nätverket hittar den. Ange datorns adress på enheten om du är någon annanstans.",
+  "cfe33a1339881ed3": [
+    "Går ut om ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "119790d0aae9ef37": "Parkoppla med en servers engångskod över en end-to-end-krypterad kanal.",
+  "4a6143e08f1a907f": [["host"], " är parkopplad och ansluter igen när appen startar."],
   "32cef1613908aea8": [["device"], " slutförde inte parkopplingen"],
   "db449ad5bfa97230": "Den kopplades från innan den sparade sina nycklar, så inget sparades. Skapa en ny kod för att försöka igen.",
+  "c7262140ffa303f1": "Det gick inte att nå servern. Kontrollera att den är igång med fjärråtkomst på, och adressen om du angav en.",
   "4bdd11b01dc032a9": "Något gick fel vid parkopplingen. Skapa en ny kod och försök igen.",
   "3be515a2e69339c0": "Laddar ner tunnelprogrammet. Det händer bara en gång.",
   "674c3b7003fb7fb9": "Öppnar en tunnel så att enheter kan ansluta varifrån som helst.",
   "2b6ba841f903cd32": "Väntar på att Cloudflare ska slå på tunneln. Det kan ta en minut eller två.",
-  "b8393f474b5e165e": "Publicerar koden så att din enhet hittar den."
+  "b8393f474b5e165e": "Publicerar koden så att din enhet hittar den.",
+  "55493e193f1fb0b7": "Skapa en kod på servern under Inställningar → Delning och åtkomst eller med n4 pair. Ange adressen, till exempel en tunnel-URL, bara när den är i ett annat nätverk."
 }

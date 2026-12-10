@@ -4,6 +4,16 @@
   "30bbb898c5cfde05": "Gekoppelte Geräte",
   "dc3efd230fd7c520": "Fernzugriff",
   "6bb3f3f5cf99a9ae": "Pausiert. Kein Gerät kann sich verbinden; gekoppelte Geräte bleiben gekoppelt.",
+  "444b452577b069bf": [
+    "Fernzugriff ist nicht verfügbar: Port ",
+    ["port"],
+    " wird bereits von einem anderen Programm verwendet. Gib ihn frei oder setze N4_GATEWAY_PORT und starte N4 Code dann neu."
+  ],
+  "ea57f16994d6e8d1": [
+    "Fernzugriff ist nicht verfügbar: Das Gateway konnte nicht auf Port ",
+    ["port"],
+    " lauschen. Der Grund steht im Serverprotokoll."
+  ],
   "82d3cc0945f000ba": "Gekoppelte Geräte verbinden sich über das verschlüsselte Gateway.",
   "4b607efff627126c": "Fernzugriff pausieren?",
   "ebe1f4148730b38e": "Alle verbundenen Geräte werden sofort getrennt.",
@@ -19,22 +29,28 @@
   "904d137dbfec337c": ["", ["device"], " entkoppeln?"],
   "f78f44c5fa617d27": "Es wird sofort getrennt und braucht einen neuen Code, um sich wieder zu koppeln.",
   "6ee7f018cc1b25f8": "Gerät konnte nicht entkoppelt werden",
-  "7315ad6c5c9be9fa": "Code wird erstellt…",
+  "ff3b234d740f8996": "Die Kopplungsanfrage konnte nicht beantwortet werden",
+  "f05af11fb1fe50a6": ["Darf ", ["device"], " koppeln?"],
+  "c1d6c1a2db62983e": "Prüfe, ob das Gerät diesen Code zeigt:",
+  "36707b365ab341bd": "Erlaube es nur, wenn die Codes übereinstimmen. Danach kann das Gerät diesen Server von überall verwenden.",
+  "8479756dc15d91b6": "Ein Gerät hat diesen Code verwendet, wurde aber nicht rechtzeitig zugelassen oder hat die Verbindung getrennt. Erstelle einen neuen Code, um es erneut zu versuchen.",
   "ec0c1751b699a53b": [
     "Scanne oder füge ihn in N4 Code auf dem neuen Gerät ein. Er funktioniert einmal und läuft um ",
     ["time"],
     " ab."
   ],
+  "98a2882869845e16": "Dieser Server ist von anderen Netzwerken aus noch nicht erreichbar, daher findet ihn nur ein Gerät in seinem Netzwerk. Gib von anderswo die Adresse des Servers auf dem Gerät ein.",
   "376ea36e2bc8b32e": "Neuer Code",
   "54012076139dd46f": "Backend konnte nicht hinzugefügt werden.",
-  "855574f363bac0fa": "Scanne den Code aus Einstellungen → Teilen & Zugriff oder vom Befehl t3 n4 pair",
   "e2308f51e089a1a7": "Optional",
   "02e7ab2a48381c25": "Die Verbindung ist Ende-zu-Ende-verschlüsselt. Gib die Adresse des Servers, etwa seine LAN-Adresse oder Tunnel-URL, nur ein, wenn er nicht von selbst gefunden wird.",
   "29a07c4351753f34": "Das ist kein N4-Kopplungscode. Er beginnt mit n4pair:.",
   "a8aa0743a9571e3a": "Der Server zu diesem Code wurde nicht gefunden. Gib seine Adresse ein.",
   "dfe57de30b0f8d2b": "Das sieht nicht nach einer Serveradresse aus.",
   "b0ec7ab24f38d585": "Der Server hat diesen Code nicht angenommen. Er ist vielleicht abgelaufen oder wurde schon verwendet.",
-  "c7262140ffa303f1": "Der Server ist nicht erreichbar. Prüfe, ob er läuft und der Fernzugriff aktiv ist, und die Adresse, falls du eine eingegeben hast.",
+  "6861d8b0c0a0c05b": "Das Koppeln wurde auf dem Server abgelehnt.",
+  "9e4e105d9532e851": "Das Koppeln ist abgelaufen, weil niemand auf dem Server geantwortet hat. Erstelle einen neuen Code und versuche es erneut.",
+  "52bd03e5408e8cd3": "Bestätige diesen Code auf deinem Computer:",
   "7675af089a1ff471": "Automatisch nach Updates suchen",
   "4bc4acda26034f18": ["Nightly ", ["_gt_1"], ". Sucht beim Öffnen der App in GitHub Releases."],
   "d94cceb208eb331e": ["Stable ", ["_gt_1"], ". Sucht beim Öffnen der App in GitHub Releases."],
@@ -47,28 +63,12 @@
   "64ecfabf6bba4a89": "Lade sie von der Release-Seite herunter.",
   "b90f9461fbe36a86": "Release-Seite öffnen",
   "017b8a6646aff81c": "Mit einem Server koppeln",
-  "444b452577b069bf": [
-    "Fernzugriff ist nicht verfügbar: Port ",
-    ["port"],
-    " wird bereits von einem anderen Programm verwendet. Gib ihn frei oder setze N4_GATEWAY_PORT und starte N4 Code dann neu."
-  ],
-  "ea57f16994d6e8d1": [
-    "Fernzugriff ist nicht verfügbar: Das Gateway konnte nicht auf Port ",
-    ["port"],
-    " lauschen. Der Grund steht im Serverprotokoll."
-  ],
-  "98a2882869845e16": "Dieser Server ist von anderen Netzwerken aus noch nicht erreichbar, daher findet ihn nur ein Gerät in seinem Netzwerk. Gib von anderswo die Adresse des Servers auf dem Gerät ein.",
-  "6861d8b0c0a0c05b": "Das Koppeln wurde auf dem Server abgelehnt.",
-  "9e4e105d9532e851": "Das Koppeln ist abgelaufen, weil niemand auf dem Server geantwortet hat. Erstelle einen neuen Code und versuche es erneut.",
-  "f05af11fb1fe50a6": ["Darf ", ["device"], " koppeln?"],
-  "ff3b234d740f8996": "Die Kopplungsanfrage konnte nicht beantwortet werden",
-  "c1d6c1a2db62983e": "Prüfe, ob das Gerät diesen Code zeigt:",
-  "36707b365ab341bd": "Erlaube es nur, wenn die Codes übereinstimmen. Danach kann das Gerät diesen Server von überall verwenden.",
-  "8479756dc15d91b6": "Ein Gerät hat diesen Code verwendet, wurde aber nicht rechtzeitig zugelassen oder hat die Verbindung getrennt. Erstelle einen neuen Code, um es erneut zu versuchen.",
-  "52bd03e5408e8cd3": "Bestätige diesen Code auf deinem Computer:",
+  "c7262140ffa303f1": "Der Server ist nicht erreichbar. Prüfe, ob er läuft und der Fernzugriff aktiv ist, und die Adresse, falls du eine eingegeben hast.",
   "4bdd11b01dc032a9": "Beim Koppeln ist etwas schiefgegangen. Erstelle einen neuen Code und versuche es erneut.",
+  "7315ad6c5c9be9fa": "Code wird erstellt…",
   "3be515a2e69339c0": "Das Tunnelprogramm wird heruntergeladen. Das passiert nur einmal.",
   "674c3b7003fb7fb9": "Ein Tunnel wird geöffnet, damit sich Geräte von überall verbinden können.",
   "2b6ba841f903cd32": "Warten, bis Cloudflare den Tunnel freischaltet. Das kann ein bis zwei Minuten dauern.",
-  "b8393f474b5e165e": "Der Code wird veröffentlicht, damit dein Gerät ihn findet."
+  "b8393f474b5e165e": "Der Code wird veröffentlicht, damit dein Gerät ihn findet.",
+  "fa13c206cdc4f82d": "Scanne den Code aus Einstellungen → Teilen & Zugriff oder vom Befehl n4 pair"
 }

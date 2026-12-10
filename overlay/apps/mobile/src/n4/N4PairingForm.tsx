@@ -182,7 +182,7 @@ export function N4PairingForm({
           ) : null}
           <ScanCard
             cameraActive={cameraPermission?.granted === true && focused && !scanned}
-            caption={gt`Scan the code from Settings → Sharing & access or the t3 n4 pair command`}
+            caption={gt`Scan the code from Settings → Sharing & access or the n4 pair command`}
             onScan={handleScan}
             onScanPress={() => void handleScanPress()}
           />

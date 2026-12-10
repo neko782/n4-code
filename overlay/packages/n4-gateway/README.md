@@ -73,8 +73,8 @@ while remote access is not paused. Everything the device learns comes from the s
    like any other paired client.
 
 Owners answer in the app (a prompt over any screen on web and desktop, the pairing card on
-mobile), with `t3 n4 pair`, which waits for the device and asks y/N, or with
-`t3 n4 pairing list|allow|deny`. Any session with `access:write` can answer, including a paired
+mobile), with `n4 pair`, which waits for the device and asks y/N, or with
+`n4 pairing list|allow|deny`. Any session with `access:write` can answer, including a paired
 device's. There is deliberately no MCP tool, so an agent can't be talked into approving a device.
 
 Both ends show a device by its fingerprint, the first 8 bytes of BLAKE2b keyed with the PSK over

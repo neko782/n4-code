@@ -1,9 +1,44 @@
 {
   "25b93acb997e0268": "Sparuj urządzenie",
   "43157b62f6597c51": "Zarządzaj sparowanymi urządzeniami",
+  "a5e2477649198b49": "Wykrywany automatycznie w tej sieci",
+  "ef47854ab3206640": "Parowanie…",
+  "29a07c4351753f34": "To nie jest kod parowania N4. Zaczyna się od n4pair:.",
+  "b891324fd1a0d09c": "Żaden serwer z tym kodem nie odpowiedział w tej sieci. Wpisz adres serwera.",
+  "dfe57de30b0f8d2b": "Ten adres nie wygląda na adres serwera.",
+  "b0ec7ab24f38d585": "Serwer nie przyjął tego kodu. Mógł wygasnąć lub zostać już użyty.",
+  "382c2405d29da580": "Ten system nie ma bezpiecznego magazynu na klucze serwera.",
+  "6861d8b0c0a0c05b": "Parowanie zostało odrzucone na serwerze.",
+  "9e4e105d9532e851": "Upłynął limit czasu parowania, bo nikt nie odpowiedział na serwerze. Utwórz nowy kod i spróbuj ponownie.",
+  "49d6f36671787886": "Dodawaj serwery N4 w aplikacji na komputer lub telefon.",
+  "d86066bc2fe27ba3": [
+    "Potwierdź ten kod na drugim komputerze:",
+    " ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "d5673fb343e0df62": "Nieznany błąd.",
   "6bb3f3f5cf99a9ae": "Wstrzymano. Żadne urządzenie nie może się połączyć; sparowane urządzenia pozostają sparowane.",
+  "444b452577b069bf": [
+    "Dostęp zdalny jest niedostępny: port ",
+    ["port"],
+    " jest już używany przez inny program. Zwolnij go lub ustaw N4_GATEWAY_PORT, a potem uruchom ponownie N4 Code."
+  ],
+  "ea57f16994d6e8d1": [
+    "Dostęp zdalny jest niedostępny: brama nie mogła nasłuchiwać na porcie ",
+    ["port"],
+    ". Przyczyna jest w dzienniku serwera."
+  ],
   "5b8ff0d0d92f1960": "Brama nie działa, więc urządzenia nie mogą połączyć się z tym serwerem.",
+  "3a54b1773dfc7996": [
+    "Sparowane urządzenia łączą się przez szyfrowaną bramę na porcie ",
+    ["port"],
+    " lub z dowolnego miejsca przez ",
+    ["url"],
+    "."
+  ],
   "60fd4e99cb2763ef": [
     "Sparowane urządzenia łączą się przez szyfrowaną bramę na porcie ",
     ["port"],
@@ -40,71 +75,6 @@
   "1a3f775450a7a566": [["device"], " sparowano z ", ["environment"]],
   "4084261b3f2c644b": ["Klucz ", ["fingerprint"], ". To nie Ty? Rozparuj je w ustawieniach."],
   "7318a28388701a81": "Przegląd",
-  "32ab188f577e5bcf": "Kod parowania N4",
-  "71c39c3fd834a887": "Kopiuj kod parowania",
-  "772fd689e339f971": "Sparuj urządzenie",
-  "28f6336119859ad0": "W N4 Code na nowym urządzeniu wybierz Dodaj serwer i zeskanuj lub wklej ten kod. Kod działa tylko raz.",
-  "6e51b52719bfb958": [
-    "Sparowano ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    "."
-  ],
-  "d05f505f492df111": "Ten kod wygasł.",
-  "c99799f32637c7c3": "Nowy kod",
-  "cfe33a1339881ed3": [
-    "Wygasa za ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
-  "a5e2477649198b49": "Wykrywany automatycznie w tej sieci",
-  "ef47854ab3206640": "Parowanie…",
-  "29a07c4351753f34": "To nie jest kod parowania N4. Zaczyna się od n4pair:.",
-  "b891324fd1a0d09c": "Żaden serwer z tym kodem nie odpowiedział w tej sieci. Wpisz adres serwera.",
-  "dfe57de30b0f8d2b": "Ten adres nie wygląda na adres serwera.",
-  "b0ec7ab24f38d585": "Serwer nie przyjął tego kodu. Mógł wygasnąć lub zostać już użyty.",
-  "c7262140ffa303f1": "Nie udało się połączyć z serwerem. Sprawdź, czy działa i ma włączony dostęp zdalny, a także adres, jeśli go wpisano.",
-  "382c2405d29da580": "Ten system nie ma bezpiecznego magazynu na klucze serwera.",
-  "49d6f36671787886": "Dodawaj serwery N4 w aplikacji na komputer lub telefon.",
-  "bcc4102e022f1749": "Utwórz kod na serwerze w Ustawienia → Udostępnianie i dostęp lub poleceniem t3 n4 pair. Wpisz jego adres, np. URL tunelu, tylko gdy jest w innej sieci.",
-  "119790d0aae9ef37": "Sparuj za pomocą jednorazowego kodu serwera przez kanał szyfrowany end-to-end.",
-  "4a6143e08f1a907f": [
-    ["host"],
-    " jest sparowany i połączy się ponownie przy uruchomieniu aplikacji."
-  ],
-  "3a54b1773dfc7996": [
-    "Sparowane urządzenia łączą się przez szyfrowaną bramę na porcie ",
-    ["port"],
-    " lub z dowolnego miejsca przez ",
-    ["url"],
-    "."
-  ],
-  "444b452577b069bf": [
-    "Dostęp zdalny jest niedostępny: port ",
-    ["port"],
-    " jest już używany przez inny program. Zwolnij go lub ustaw N4_GATEWAY_PORT, a potem uruchom ponownie N4 Code."
-  ],
-  "ea57f16994d6e8d1": [
-    "Dostęp zdalny jest niedostępny: brama nie mogła nasłuchiwać na porcie ",
-    ["port"],
-    ". Przyczyna jest w dzienniku serwera."
-  ],
-  "ce5b07009ca18b9e": "Przygotowywanie…",
-  "86e474c9474ee61b": "Ten komputer nie jest jeszcze osiągalny z innych sieci, więc znajdzie go tylko urządzenie w tej sieci. Z innego miejsca wpisz na urządzeniu adres tego komputera.",
-  "6861d8b0c0a0c05b": "Parowanie zostało odrzucone na serwerze.",
-  "9e4e105d9532e851": "Upłynął limit czasu parowania, bo nikt nie odpowiedział na serwerze. Utwórz nowy kod i spróbuj ponownie.",
-  "d86066bc2fe27ba3": [
-    "Potwierdź ten kod na drugim komputerze:",
-    " ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
   "5b7757159ed55558": [
     "Zezwolić ",
     {
@@ -121,11 +91,41 @@
     },
     " z dowolnego miejsca."
   ],
+  "32ab188f577e5bcf": "Kod parowania N4",
+  "71c39c3fd834a887": "Kopiuj kod parowania",
+  "772fd689e339f971": "Sparuj urządzenie",
+  "28f6336119859ad0": "W N4 Code na nowym urządzeniu wybierz Dodaj serwer i zeskanuj lub wklej ten kod. Kod działa tylko raz.",
+  "6e51b52719bfb958": [
+    "Sparowano ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "."
+  ],
+  "ce5b07009ca18b9e": "Przygotowywanie…",
+  "d05f505f492df111": "Ten kod wygasł.",
+  "c99799f32637c7c3": "Nowy kod",
+  "86e474c9474ee61b": "Ten komputer nie jest jeszcze osiągalny z innych sieci, więc znajdzie go tylko urządzenie w tej sieci. Z innego miejsca wpisz na urządzeniu adres tego komputera.",
+  "cfe33a1339881ed3": [
+    "Wygasa za ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "119790d0aae9ef37": "Sparuj za pomocą jednorazowego kodu serwera przez kanał szyfrowany end-to-end.",
+  "4a6143e08f1a907f": [
+    ["host"],
+    " jest sparowany i połączy się ponownie przy uruchomieniu aplikacji."
+  ],
   "32cef1613908aea8": [["device"], " nie ukończyło parowania"],
   "db449ad5bfa97230": "Rozłączyło się przed zapisaniem kluczy, więc nic nie zostało zapisane. Utwórz nowy kod, aby spróbować ponownie.",
+  "c7262140ffa303f1": "Nie udało się połączyć z serwerem. Sprawdź, czy działa i ma włączony dostęp zdalny, a także adres, jeśli go wpisano.",
   "4bdd11b01dc032a9": "Podczas parowania coś poszło nie tak. Utwórz nowy kod i spróbuj ponownie.",
   "3be515a2e69339c0": "Pobieranie programu tunelu. To dzieje się tylko raz.",
   "674c3b7003fb7fb9": "Otwieranie tunelu, aby urządzenia mogły łączyć się z dowolnego miejsca.",
   "2b6ba841f903cd32": "Oczekiwanie, aż Cloudflare włączy tunel. Może to potrwać minutę lub dwie.",
-  "b8393f474b5e165e": "Publikowanie kodu, aby urządzenie mogło go znaleźć."
+  "b8393f474b5e165e": "Publikowanie kodu, aby urządzenie mogło go znaleźć.",
+  "55493e193f1fb0b7": "Utwórz kod na serwerze w Ustawienia → Udostępnianie i dostęp lub poleceniem n4 pair. Wpisz jego adres, np. URL tunelu, tylko gdy jest w innej sieci."
 }

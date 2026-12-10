@@ -4,6 +4,16 @@
   "30bbb898c5cfde05": "Sparowane urządzenia",
   "dc3efd230fd7c520": "Dostęp zdalny",
   "6bb3f3f5cf99a9ae": "Wstrzymano. Żadne urządzenie nie może się połączyć; sparowane urządzenia pozostają sparowane.",
+  "444b452577b069bf": [
+    "Dostęp zdalny jest niedostępny: port ",
+    ["port"],
+    " jest już używany przez inny program. Zwolnij go lub ustaw N4_GATEWAY_PORT, a potem uruchom ponownie N4 Code."
+  ],
+  "ea57f16994d6e8d1": [
+    "Dostęp zdalny jest niedostępny: brama nie mogła nasłuchiwać na porcie ",
+    ["port"],
+    ". Przyczyna jest w dzienniku serwera."
+  ],
   "82d3cc0945f000ba": "Sparowane urządzenia łączą się przez szyfrowaną bramę.",
   "4b607efff627126c": "Wstrzymać dostęp zdalny?",
   "ebe1f4148730b38e": "Wszystkie połączone urządzenia zostaną teraz rozłączone.",
@@ -19,22 +29,28 @@
   "904d137dbfec337c": ["Rozparować ", ["device"], "?"],
   "f78f44c5fa617d27": "Zostanie teraz rozłączone i będzie potrzebować nowego kodu, aby sparować się ponownie.",
   "6ee7f018cc1b25f8": "Nie udało się rozparować urządzenia",
-  "7315ad6c5c9be9fa": "Tworzenie kodu…",
+  "ff3b234d740f8996": "Nie udało się odpowiedzieć na prośbę o parowanie",
+  "f05af11fb1fe50a6": ["Zezwolić ", ["device"], " na sparowanie?"],
+  "c1d6c1a2db62983e": "Sprawdź, czy urządzenie pokazuje ten kod:",
+  "36707b365ab341bd": "Zezwól tylko wtedy, gdy kody się zgadzają. Urządzenie będzie mogło wtedy używać tego serwera z dowolnego miejsca.",
+  "8479756dc15d91b6": "Urządzenie użyło tego kodu, ale nie zostało dopuszczone na czas albo się rozłączyło. Utwórz nowy kod, aby spróbować ponownie.",
   "ec0c1751b699a53b": [
     "Zeskanuj go lub wklej w N4 Code na nowym urządzeniu. Działa raz i wygasa o ",
     ["time"],
     "."
   ],
+  "98a2882869845e16": "Ten serwer nie jest jeszcze osiągalny z innych sieci, więc znajdzie go tylko urządzenie w jego sieci. Z innego miejsca wpisz na urządzeniu adres serwera.",
   "376ea36e2bc8b32e": "Nowy kod",
   "54012076139dd46f": "Nie udało się dodać backendu.",
-  "855574f363bac0fa": "Zeskanuj kod z Ustawienia → Udostępnianie i dostęp lub z polecenia t3 n4 pair",
   "e2308f51e089a1a7": "Opcjonalne",
   "02e7ab2a48381c25": "Połączenie jest szyfrowane end-to-end. Wpisz adres serwera, np. adres w sieci LAN lub URL tunelu, tylko gdy nie zostanie znaleziony sam.",
   "29a07c4351753f34": "To nie jest kod parowania N4. Zaczyna się od n4pair:.",
   "a8aa0743a9571e3a": "Nie znaleziono serwera dla tego kodu. Wpisz jego adres.",
   "dfe57de30b0f8d2b": "Ten adres nie wygląda na adres serwera.",
   "b0ec7ab24f38d585": "Serwer nie przyjął tego kodu. Mógł wygasnąć lub zostać już użyty.",
-  "c7262140ffa303f1": "Nie udało się połączyć z serwerem. Sprawdź, czy działa i ma włączony dostęp zdalny, a także adres, jeśli go wpisano.",
+  "6861d8b0c0a0c05b": "Parowanie zostało odrzucone na serwerze.",
+  "9e4e105d9532e851": "Upłynął limit czasu parowania, bo nikt nie odpowiedział na serwerze. Utwórz nowy kod i spróbuj ponownie.",
+  "52bd03e5408e8cd3": "Potwierdź ten kod na swoim komputerze:",
   "7675af089a1ff471": "Automatycznie sprawdzaj aktualizacje",
   "4bc4acda26034f18": [
     "Nightly ",
@@ -55,28 +71,12 @@
   "64ecfabf6bba4a89": "Pobierz ze strony wydania.",
   "b90f9461fbe36a86": "Otwórz stronę wydania",
   "017b8a6646aff81c": "Sparuj z serwerem",
-  "444b452577b069bf": [
-    "Dostęp zdalny jest niedostępny: port ",
-    ["port"],
-    " jest już używany przez inny program. Zwolnij go lub ustaw N4_GATEWAY_PORT, a potem uruchom ponownie N4 Code."
-  ],
-  "ea57f16994d6e8d1": [
-    "Dostęp zdalny jest niedostępny: brama nie mogła nasłuchiwać na porcie ",
-    ["port"],
-    ". Przyczyna jest w dzienniku serwera."
-  ],
-  "98a2882869845e16": "Ten serwer nie jest jeszcze osiągalny z innych sieci, więc znajdzie go tylko urządzenie w jego sieci. Z innego miejsca wpisz na urządzeniu adres serwera.",
-  "6861d8b0c0a0c05b": "Parowanie zostało odrzucone na serwerze.",
-  "9e4e105d9532e851": "Upłynął limit czasu parowania, bo nikt nie odpowiedział na serwerze. Utwórz nowy kod i spróbuj ponownie.",
-  "f05af11fb1fe50a6": ["Zezwolić ", ["device"], " na sparowanie?"],
-  "ff3b234d740f8996": "Nie udało się odpowiedzieć na prośbę o parowanie",
-  "c1d6c1a2db62983e": "Sprawdź, czy urządzenie pokazuje ten kod:",
-  "36707b365ab341bd": "Zezwól tylko wtedy, gdy kody się zgadzają. Urządzenie będzie mogło wtedy używać tego serwera z dowolnego miejsca.",
-  "8479756dc15d91b6": "Urządzenie użyło tego kodu, ale nie zostało dopuszczone na czas albo się rozłączyło. Utwórz nowy kod, aby spróbować ponownie.",
-  "52bd03e5408e8cd3": "Potwierdź ten kod na swoim komputerze:",
+  "c7262140ffa303f1": "Nie udało się połączyć z serwerem. Sprawdź, czy działa i ma włączony dostęp zdalny, a także adres, jeśli go wpisano.",
   "4bdd11b01dc032a9": "Podczas parowania coś poszło nie tak. Utwórz nowy kod i spróbuj ponownie.",
+  "7315ad6c5c9be9fa": "Tworzenie kodu…",
   "3be515a2e69339c0": "Pobieranie programu tunelu. To dzieje się tylko raz.",
   "674c3b7003fb7fb9": "Otwieranie tunelu, aby urządzenia mogły łączyć się z dowolnego miejsca.",
   "2b6ba841f903cd32": "Oczekiwanie, aż Cloudflare włączy tunel. Może to potrwać minutę lub dwie.",
-  "b8393f474b5e165e": "Publikowanie kodu, aby urządzenie mogło go znaleźć."
+  "b8393f474b5e165e": "Publikowanie kodu, aby urządzenie mogło go znaleźć.",
+  "fa13c206cdc4f82d": "Zeskanuj kod z Ustawienia → Udostępnianie i dostęp lub z polecenia n4 pair"
 }

@@ -26,7 +26,7 @@ const write = (relative: string, contents: string | Buffer) =>
 
 const T3_NAME = "T3 Code";
 const N4_NAME = N4_BRAND.displayName;
-const { appId, serviceName, urlScheme } = N4_BRAND;
+const { appId, cliName, serviceName, urlScheme } = N4_BRAND;
 const REPO_URL = `https://github.com/${N4_BRAND.releaseRepository}`;
 const INSTALL_URL = `${REPO_URL}#install`;
 
@@ -43,6 +43,10 @@ const r = (file: string, pairs: ReadonlyArray<readonly [string, string]>) =>
   pairs.map(([from, to]): Replacement => ({ file, from, to }));
 
 export const IDENTITY_REPLACEMENTS: ReadonlyArray<Replacement> = [
+  // tsdown still writes dist-exe/t3; only the archived copy is renamed.
+  ...r("scripts/build-cli-archive.ts", [
+    ['"dist-exe", executableName', '"dist-exe", input.platform === "win" ? "t3.exe" : "t3"'],
+  ]),
   ...r("packages/n4-build/src/baked.ts", [
     ["N4_BUILD_BAKED: boolean = false", "N4_BUILD_BAKED: boolean = true"],
   ]),
@@ -56,10 +60,7 @@ export const IDENTITY_REPLACEMENTS: ReadonlyArray<Replacement> = [
       'maintainer: "N4 Code <noreply@users.noreply.github.com>"',
     ],
     ['StartupWMClass: "com.t3tools.T3Code"', `StartupWMClass: "${appId}"`],
-    [
-      "=/usr/share/metainfo/com.t3tools.t3code.metainfo.xml",
-      `=/usr/share/metainfo/${appId}.metainfo.xml`,
-    ],
+    ["com.t3tools.t3code.metainfo.xml", `${appId}.metainfo.xml`],
     ["/usr/share/doc/t3code/", `/usr/share/doc/${serviceName}/`],
     [
       '    name: "t3code",\n    version: appVersion,',
@@ -67,6 +68,11 @@ export const IDENTITY_REPLACEMENTS: ReadonlyArray<Replacement> = [
     ],
     ['homepage: "https://t3.codes"', `homepage: "${REPO_URL}"`],
     ['author: "T3 Tools"', 'author: "N4 Code contributors"'],
+  ]),
+  // N4 always sets its own home, so its service launcher stops one check later than upstream's.
+  ...r("scripts/smoke-cli-archive.ts", [
+    ['"T3CODE_HOME is required"', '"no installed runtime was found"'],
+    ['T3CODE_TELEMETRY_ENABLED: "false",', 'N4_TUNNEL: "off",'],
   ]),
   ...r("apps/desktop/package.json", [
     ['"productName": "T3 Code (Beta)"', `"productName": "${N4_NAME}"`],
@@ -117,7 +123,84 @@ export const IDENTITY_REPLACEMENTS: ReadonlyArray<Replacement> = [
     ],
     ['MOBILE_APP_URL = "https://t3.codes/mobile"', `MOBILE_APP_URL = "${INSTALL_URL}"`],
   ]),
+  ...r("packages/shared/src/cliRelease.ts", [
+    [
+      'CLI_RELEASE_REPOSITORY = "pingdotgg/t3code"',
+      `CLI_RELEASE_REPOSITORY = "${N4_BRAND.releaseRepository}"`,
+    ],
+  ]),
+  ...r("apps/web/src/components/desktopUpdate.logic.ts", [
+    [
+      'DEFAULT_DESKTOP_RELEASE_REPOSITORY = "pingdotgg/t3code"',
+      `DEFAULT_DESKTOP_RELEASE_REPOSITORY = "${N4_BRAND.releaseRepository}"`,
+    ],
+  ]),
+  ...r("apps/web/src/components/GitHubStarPrompt.tsx", [
+    ['REPOSITORY = "pingdotgg/t3code"', `REPOSITORY = "${N4_BRAND.releaseRepository}"`],
+  ]),
+  ...r("apps/desktop/src/app/DesktopStartupRecovery.ts", [
+    [
+      'RELEASES_URL = "https://github.com/pingdotgg/t3code/releases"',
+      `RELEASES_URL = "${REPO_URL}/releases"`,
+    ],
+  ]),
+  ...r("apps/desktop/src/window/DesktopFrontendPages.ts", [
+    [
+      'GUIDE = "https://t3.codes/docs/custom-frontends"',
+      'GUIDE = "https://github.com/pingdotgg/t3code/blob/main/docs/user/custom-frontends.md"',
+    ],
+    // N4 has no terms of service; LICENSE carries the warranty disclaimer.
+    [
+      'TERMS = "https://t3.codes/terms-of-service#liability"',
+      `TERMS = "${REPO_URL}/blob/main/LICENSE"`,
+    ],
+    [
+      '<p>${escapeHtml(m(msg("Use at your own risk. T3 Tools’ liability is limited.")))} <a href="${TERMS}">${escapeHtml(m(msg("Terms of Service")))}</a></p>',
+      '<p><a href="${TERMS}">LICENSE</a></p>',
+    ],
+  ]),
+  ...r("apps/server/src/cli/install.ts", [
+    ["Keep using npx t3.", "Run it by that path instead."],
+    ['"irm https://t3.codes/install.ps1 | iex"', `"${REPO_URL}/releases"`],
+    ['"curl -fsSL https://t3.codes/install.sh | sh"', `"${REPO_URL}/releases"`],
+    ["Use \\`${script}\\`, or", "Get it from ${script}, or"],
+  ]),
+  ...r("apps/server/src/cli/update.ts", [
+    ["access to pingdotgg/t3code.", `access to ${N4_BRAND.releaseRepository}.`],
+  ]),
+  ...r("apps/server/src/cli/service.ts", [
+    [" `t3 up` also chooses how your other devices reach it.", ""],
+  ]),
+  ...r("apps/server/src/cloud/servicePreflight.ts", [
+    [".local/bin/t3 ", `.local/bin/${cliName} `],
+    [
+      "install this exact CLI: \\`curl -fsSL https://t3.codes/install.sh | T3CODE_VERSION=${version} sh\\`.",
+      `install this exact CLI: ${REPO_URL}/releases/tag/v\${version}.`,
+    ],
+  ]),
+  ...r("packages/ssh/src/tunnel.ts", [
+    [
+      "with https://t3.codes/install.sh (T3CODE_VERSION=%s; T3CODE_RELEASE_BASE_URL selects a mirror).",
+      `from ${REPO_URL}/releases/tag/v%s (T3CODE_RELEASE_BASE_URL selects a mirror).`,
+    ],
+  ]),
   ...r("apps/web/src/lib/bootError.ts", [
+    [
+      'ISSUE_URL = "https://github.com/pingdotgg/t3code/issues/new"',
+      `ISSUE_URL = "${REPO_URL}/issues/new"`,
+    ],
+    // N4 has no triage command: upstream's files issues in T3 Code's repository.
+    [
+      `    element("div", {}, [
+      element("p", {
+        textContent:
+          "Run this on the computer that runs T3 Code. Your agent can check the local logs and help you file a bug report.",
+      }),
+      element("div", { id: "boot-error-command" }, [command, copyCommand]),
+    ]),
+`,
+      "",
+    ],
     ['DOWNLOAD_URL = "https://t3.codes/download"', `DOWNLOAD_URL = "${REPO_URL}/releases"`],
   ]),
   ...r("apps/server/src/project/ManagedProjectFolders.ts", [
@@ -156,6 +239,12 @@ export const IDENTITY_REPLACEMENTS: ReadonlyArray<Replacement> = [
   ]),
 ];
 
+// Files the stable pin does not have yet. Remove an entry once stable has the file, so that a later
+// rename upstream fails the rebrand instead of being skipped.
+const NEWER_THAN_STABLE: ReadonlySet<string> = new Set([
+  "apps/desktop/src/window/DesktopFrontendPages.ts",
+]);
+
 export function applyReplacements(
   replacements: ReadonlyArray<Replacement>,
   files: { read: (file: string) => string; write: (file: string, contents: string) => void },
@@ -169,6 +258,55 @@ export function applyReplacements(
     pending.set(file, contents.split(from).join(to));
   }
   for (const [file, contents] of pending) files.write(file, contents);
+}
+
+// Command: the launcher's file name, the archive's executable and the archive's own name, which the
+// CLI, the desktop app, the SSH runner and the release scripts must all agree on. Each root must
+// match something; hints and prose go through renameDisplay.
+
+const COMMAND_ROOTS = [
+  "apps/desktop/src/app/DesktopCliCommand.ts",
+  "apps/desktop/src/app/DesktopCliShim.ts",
+  "apps/desktop/src/backend/DesktopBackendConfiguration.ts",
+  "apps/desktop/src/wsl/DesktopWslEnvironment.ts",
+  "apps/server/src/bin.ts",
+  "apps/server/src/binCli.ts",
+  "apps/server/src/cli",
+  "apps/server/src/cliVersion.ts",
+  "apps/server/src/cloud",
+  "apps/server/src/serviceLauncher.ts",
+  "packages/shared/src/cliRelease.ts",
+  "packages/ssh/src/tunnel.ts",
+  "scripts/build-cli-archive.ts",
+  "scripts/build-desktop-artifact.ts",
+  "scripts/smoke-cli-archive.ts",
+];
+const COMMAND_FILE_NAME = new RegExp(
+  [
+    "(?<=[\"'`/\\]])t3(?=(?:\\\\?\\.(?:exe|cmd))?[\"'`<)])",
+    '(?<=["`])t3(?=-\\$(?:\\{version\\}|T3_ARCHIVE_VERSION))',
+    "(?<=command -v |\\[1m)t3\\b",
+    "(?<= )t3(?=\\.cmd )",
+  ].join("|"),
+  "g",
+);
+
+export const renameCommandFiles = (text: string) => text.replaceAll(COMMAND_FILE_NAME, cliName);
+
+function rewriteCommandFiles(): number {
+  let changed = 0;
+  for (const root of COMMAND_ROOTS) {
+    const before = changed;
+    for (const file of walk(root)) {
+      const contents = read(file);
+      const renamed = renameCommandFiles(contents);
+      if (renamed === contents) continue;
+      write(file, renamed);
+      changed += 1;
+    }
+    if (changed === before) throw new Error(`rebrand: ${root} no longer names the t3 command`);
+  }
+  return changed;
 }
 
 // Display name: user-visible "T3 Code" in every client and server source tree.
@@ -189,6 +327,8 @@ const DISPLAY_ROOTS = [
   "packages/shared/src",
   "packages/client-runtime/src",
   "packages/contracts/src",
+  "packages/provider-core/src",
+  "packages/ssh/src",
   "scripts/build-desktop-artifact.ts",
 ];
 const DISPLAY_EXTENSIONS = new Set([
@@ -217,7 +357,37 @@ function* walk(relative: string): Generator<string> {
   }
 }
 
-export const renameDisplay = (text: string) => text.split(T3_NAME).join(N4_NAME);
+// Upstream's `t3` command as source prose spells it: `t3`, "t3 pair", "t3@1.2.3", "to run t3.",
+// <code>t3</code>. Identifiers, `"t3"` values, paths, t3.chat and branch prefixes stay.
+const COMMAND_IN_SOURCE = new RegExp(
+  [
+    "(?<=`)t3(?=\\\\?`)",
+    "(?<=>)t3(?=<)",
+    "(?<![\\w./@:$\\\\-])t3(?=@[$\\d]| \\$\\{| (?!chat\\b|team\\b|or t3/)[a-z%-]| \\./)",
+    "(?<=[A-Za-z] )t3(?! chat| team)(?=[.,]? [a-z(%]| [A-Z]|[.,]?[\"'`)]|[.,] )",
+  ].join("|"),
+  "g",
+);
+
+export const renameDisplay = (text: string) =>
+  text
+    .split(T3_NAME)
+    .join(N4_NAME)
+    .replaceAll("T3 home", "N4 home")
+    .replaceAll("npx t3 ", `${cliName} `)
+    // `up` sets up T3 Connect and LAN access; N4 pairs devices through its gateway instead.
+    .replaceAll("`t3 up`", `\`${cliName} pair\``)
+    .replaceAll(COMMAND_IN_SOURCE, cliName)
+    .replaceAll(/\b([Aa]) (?=`?(?:N4 |n4 |n4\.))/g, "$1n ");
+
+// Translations glue their own words to the command ("t3-Befehl"), and hold no code.
+const COMMAND_IN_TRANSLATION = /(?<![\w./@:$-])t3(?![\w/:]|\.\w| chat| team)/g;
+
+export const renameTranslation = (text: string) => {
+  const renamed = text.split(T3_NAME).join(N4_NAME).replaceAll("npx t3 ", `${cliName} `);
+  // The branch prefix setting's example ("t3 or t3/ gives t3/add-search") is not the command.
+  return renamed.includes("t3/") ? renamed : renamed.replaceAll(COMMAND_IN_TRANSLATION, cliName);
+};
 
 function rewriteDisplayNames(): number {
   let changed = 0;
@@ -239,13 +409,15 @@ function rewriteDisplayNames(): number {
 
 type Catalog = Record<string, unknown>;
 
-const renameDeep = (value: unknown): unknown =>
+const renameDeep = (value: unknown, rename: (text: string) => string): unknown =>
   typeof value === "string"
-    ? renameDisplay(value)
+    ? rename(value)
     : Array.isArray(value)
-      ? value.map(renameDeep)
+      ? value.map((item) => renameDeep(item, rename))
       : typeof value === "object" && value !== null
-        ? Object.fromEntries(Object.entries(value).map(([key, item]) => [key, renameDeep(item)]))
+        ? Object.fromEntries(
+            Object.entries(value).map(([key, item]) => [key, renameDeep(item, rename)]),
+          )
         : value;
 
 export function rekeyCatalog(input: {
@@ -257,7 +429,7 @@ export function rekeyCatalog(input: {
   const translatedByRenamedEnglish = new Map<string, unknown>();
   for (const [key, english] of Object.entries(input.englishBefore)) {
     const translation = input.localeBefore[key];
-    const renamed = JSON.stringify(renameDeep(english));
+    const renamed = JSON.stringify(renameDeep(english, renameDisplay));
     if (translation === undefined || JSON.stringify(translation) === JSON.stringify(english))
       continue;
     if (!translatedByRenamedEnglish.has(renamed))
@@ -269,7 +441,7 @@ export function rekeyCatalog(input: {
       key in input.localeBefore
         ? input.localeBefore[key]
         : translatedByRenamedEnglish.get(JSON.stringify(english));
-    result[key] = translation === undefined ? english : renameDeep(translation);
+    result[key] = translation === undefined ? english : renameDeep(translation, renameTranslation);
   }
   return result;
 }
@@ -339,8 +511,9 @@ function replaceMarkPaths(markPath: string): void {
 }
 
 function writeLinuxMetainfo(): void {
+  NodeFS.rmSync(at("apps/desktop/resources/linux/com.t3tools.t3code.metainfo.xml"));
   write(
-    "apps/desktop/resources/linux/com.t3tools.t3code.metainfo.xml",
+    `apps/desktop/resources/linux/${appId}.metainfo.xml`,
     `<?xml version="1.0" encoding="UTF-8"?>
 <component type="desktop-application">
   <id>${appId}</id>
@@ -369,7 +542,13 @@ async function main(): Promise<void> {
     throw new Error("rebrand: run with N4_BUILD=1; it rewrites this checkout in place.");
   }
   const catalogsBefore = new Map(CATALOG_APPS.map((app) => [app, readCatalogs(app)]));
-  applyReplacements(IDENTITY_REPLACEMENTS, { read, write });
+  console.log(`rebrand: renamed the command in ${rewriteCommandFiles()} files`);
+  applyReplacements(
+    IDENTITY_REPLACEMENTS.filter(
+      ({ file }) => !NEWER_THAN_STABLE.has(file) || NodeFS.existsSync(at(file)),
+    ),
+    { read, write },
+  );
   console.log(`rebrand: ${IDENTITY_REPLACEMENTS.length} identity replacements`);
   console.log(`rebrand: renamed ${T3_NAME} in ${rewriteDisplayNames()} files`);
   rekeyCatalogs(catalogsBefore);
