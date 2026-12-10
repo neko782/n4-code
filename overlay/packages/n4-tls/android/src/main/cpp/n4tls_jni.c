@@ -10,7 +10,9 @@
 #define JNI(name) JNIEXPORT JNICALL Java_expo_modules_n4tls_N4TlsNative_##name
 #define TLS(handle) ((n4tls *)(intptr_t)(handle))
 
+/* Throws unless a Java exception is already pending: JNI allows no further calls then. */
 static void throw_state(JNIEnv *env, const char *message) {
+  if ((*env)->ExceptionCheck(env)) return;
   jclass type = (*env)->FindClass(env, "java/lang/IllegalStateException");
   if (type != NULL) (*env)->ThrowNew(env, type, message);
 }
@@ -23,9 +25,11 @@ static jbyteArray bytes(JNIEnv *env, const unsigned char *data, size_t len) {
 
 /* Copies a Java byte array into `out`; false when it is longer than `cap`. */
 static int copy_in(JNIEnv *env, jbyteArray array, unsigned char *out, size_t cap, size_t *len) {
+  if (array == NULL) return 0;
   jsize n = (*env)->GetArrayLength(env, array);
   if (n < 0 || (size_t)n > cap) return 0;
   (*env)->GetByteArrayRegion(env, array, 0, n, (jbyte *)out);
+  if ((*env)->ExceptionCheck(env)) return 0;
   *len = (size_t)n;
   return 1;
 }
@@ -37,15 +41,17 @@ jlong JNI(clientNew)(JNIEnv *env, jclass type, jstring group, jstring suite, jby
   size_t id_len, key_len;
   if (!copy_in(env, identity, id, sizeof id, &id_len) ||
       !copy_in(env, psk, key, sizeof key, &key_len)) {
+    OPENSSL_cleanse(key, sizeof key);
     throw_state(env, "n4tls: invalid arguments");
     return 0;
   }
+  /* A NULL here leaves an OutOfMemoryError pending: release and return without more calls. */
   const char *g = (*env)->GetStringUTFChars(env, group, NULL);
-  const char *s = (*env)->GetStringUTFChars(env, suite, NULL);
+  const char *s = g != NULL ? (*env)->GetStringUTFChars(env, suite, NULL) : NULL;
   n4tls *tls = g && s ? n4tls_client_new(g, s, id, id_len, key, key_len) : NULL;
-  if (g) (*env)->ReleaseStringUTFChars(env, group, g);
-  if (s) (*env)->ReleaseStringUTFChars(env, suite, s);
   OPENSSL_cleanse(key, sizeof key);
+  if (s) (*env)->ReleaseStringUTFChars(env, suite, s);
+  if (g) (*env)->ReleaseStringUTFChars(env, group, g);
   if (tls == NULL) throw_state(env, "n4tls: OpenSSL rejected the configuration");
   return (jlong)(intptr_t)tls;
 }

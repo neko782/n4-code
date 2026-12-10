@@ -5,17 +5,40 @@ private struct N4TlsError: Error, CustomStringConvertible {
   let description: String
 }
 
+/// One native connection. Every call and the free hold its lock, so a free never lands mid-call.
+private final class Handle {
+  private var tls: OpaquePointer?
+  private let lock = NSLock()
+
+  init(_ tls: OpaquePointer) { self.tls = tls }
+
+  func use<T>(_ body: (OpaquePointer) throws -> T) throws -> T {
+    lock.lock()
+    defer { lock.unlock() }
+    guard let tls else { throw N4TlsError(description: "n4tls: closed connection") }
+    return try body(tls)
+  }
+
+  func free() {
+    lock.lock()
+    defer { lock.unlock() }
+    if let tls { n4tls_free(tls) }
+    tls = nil
+  }
+}
+
 /// The client half of packages/n4-tls's NativeTls over n4tls.c. JS gets small integer ids.
 public final class N4TlsModule: Module {
-  private var handles: [Int: OpaquePointer] = [:]
+  private var handles: [Int: Handle] = [:]
   private var nextId = 1
   private let lock = NSLock()
 
-  private func handle(_ id: Int) throws -> OpaquePointer {
+  private func use<T>(_ id: Int, _ body: (OpaquePointer) throws -> T) throws -> T {
     lock.lock()
-    defer { lock.unlock() }
-    guard let tls = handles[id] else { throw N4TlsError(description: "n4tls: closed connection") }
-    return tls
+    let handle = handles[id]
+    lock.unlock()
+    guard let handle else { throw N4TlsError(description: "n4tls: closed connection") }
+    return try handle.use(body)
   }
 
   private func failure(_ tls: OpaquePointer) -> N4TlsError {
@@ -27,81 +50,92 @@ public final class N4TlsModule: Module {
 
     Function("clientNew") { (group: String, suite: String, identity: Data, psk: Data) throws -> Int in
       var key = [UInt8](psk)
-      defer { key.withUnsafeMutableBytes { $0.initializeMemory(as: UInt8.self, repeating: 0) } }
+      // OPENSSL_cleanse, which the optimizer can't drop.
+      defer { key.withUnsafeMutableBytes { n4tls_cleanse($0.baseAddress, $0.count) } }
       let id = [UInt8](identity)
       guard let tls = n4tls_client_new(group, suite, id, id.count, key, key.count) else {
         throw N4TlsError(description: "n4tls: OpenSSL rejected the configuration")
       }
       self.lock.lock()
       defer { self.lock.unlock() }
+      // Ids stay positive and are never reused while open.
+      while self.handles[self.nextId] != nil { self.nextId = self.nextId == Int.max ? 1 : self.nextId + 1 }
       let handleId = self.nextId
-      self.nextId += 1
-      self.handles[handleId] = tls
+      self.nextId = self.nextId == Int.max ? 1 : self.nextId + 1
+      self.handles[handleId] = Handle(tls)
       return handleId
     }
 
     Function("feed") { (id: Int, data: Data) throws in
-      let tls = try self.handle(id)
-      let result = data.withUnsafeBytes { n4tls_feed(tls, $0.bindMemory(to: UInt8.self).baseAddress, $0.count) }
-      if result != 0 { throw self.failure(tls) }
+      try self.use(id) { tls in
+        let result = data.withUnsafeBytes { n4tls_feed(tls, $0.bindMemory(to: UInt8.self).baseAddress, $0.count) }
+        if result != 0 { throw self.failure(tls) }
+      }
     }
 
     Function("handshake") { (id: Int) throws -> Bool in
-      let tls = try self.handle(id)
-      let state = n4tls_handshake(tls)
-      if state == N4TLS_ERROR || state == N4TLS_CLOSED { throw self.failure(tls) }
-      return state == N4TLS_DONE
+      try self.use(id) { tls in
+        let state = n4tls_handshake(tls)
+        if state == N4TLS_ERROR || state == N4TLS_CLOSED { throw self.failure(tls) }
+        return state == N4TLS_DONE
+      }
     }
 
     // All plaintext available now; nil once the peer sent close_notify.
     Function("read") { (id: Int) throws -> Data? in
-      let tls = try self.handle(id)
-      var out = Data()
-      var chunk = [UInt8](repeating: 0, count: 16384)
-      while true {
-        let n = n4tls_read(tls, &chunk, chunk.count)
-        if n > 0 {
-          out.append(chunk, count: Int(n))
-          continue
+      try self.use(id) { tls in
+        var out = Data()
+        var chunk = [UInt8](repeating: 0, count: 16384)
+        defer { chunk.withUnsafeMutableBytes { n4tls_cleanse($0.baseAddress, $0.count) } }
+        while true {
+          let n = n4tls_read(tls, &chunk, chunk.count)
+          if n > 0 {
+            out.append(chunk, count: Int(n))
+            continue
+          }
+          if n == N4TLS_ERROR { throw self.failure(tls) }
+          if n == N4TLS_CLOSED && out.isEmpty { return nil }
+          return out
         }
-        if n == N4TLS_ERROR { throw self.failure(tls) }
-        if n == N4TLS_CLOSED && out.isEmpty { return nil }
-        return out
       }
     }
 
     Function("write") { (id: Int, data: Data) throws in
-      let tls = try self.handle(id)
-      let result = data.withUnsafeBytes { n4tls_write(tls, $0.bindMemory(to: UInt8.self).baseAddress, $0.count) }
-      if result != 0 { throw self.failure(tls) }
+      try self.use(id) { tls in
+        let result = data.withUnsafeBytes { n4tls_write(tls, $0.bindMemory(to: UInt8.self).baseAddress, $0.count) }
+        if result != 0 { throw self.failure(tls) }
+      }
     }
 
     Function("shutdown") { (id: Int) throws in
-      n4tls_shutdown(try self.handle(id))
+      try self.use(id) { tls in _ = n4tls_shutdown(tls) }
     }
 
     Function("takeOutput") { (id: Int) throws -> Data in
-      let tls = try self.handle(id)
-      let pending = n4tls_pending_output(tls)
-      var out = [UInt8](repeating: 0, count: pending)
-      let taken = pending > 0 ? n4tls_take_output(tls, &out, pending) : 0
-      return Data(out.prefix(taken))
+      try self.use(id) { tls in
+        let pending = n4tls_pending_output(tls)
+        var out = [UInt8](repeating: 0, count: pending)
+        let taken = pending > 0 ? n4tls_take_output(tls, &out, pending) : 0
+        return Data(out.prefix(taken))
+      }
     }
 
-    Function("info") { (id: Int) throws -> [String: Any?] in
-      let tls = try self.handle(id)
-      return [
-        "group": String(cString: n4tls_group(tls)),
-        "cipher": String(cString: n4tls_cipher(tls)),
-        "identity": nil,
-      ]
+    Function("info") { (id: Int) throws -> [String: Any] in
+      try self.use(id) { tls in
+        [
+          "group": String(cString: n4tls_group(tls)),
+          "cipher": String(cString: n4tls_cipher(tls)),
+          // A Swift nil in [String: Any?] doesn't reach JS as null.
+          "identity": NSNull(),
+        ]
+      }
     }
 
     Function("free") { (id: Int) in
       self.lock.lock()
-      let tls = self.handles.removeValue(forKey: id)
+      let handle = self.handles.removeValue(forKey: id)
       self.lock.unlock()
-      if let tls { n4tls_free(tls) }
+      handle?.free()
     }
 
     Function("opensslVersion") { () -> String in
@@ -113,7 +147,7 @@ public final class N4TlsModule: Module {
       let open = Array(self.handles.values)
       self.handles.removeAll()
       self.lock.unlock()
-      open.forEach { n4tls_free($0) }
+      open.forEach { $0.free() }
     }
   }
 }

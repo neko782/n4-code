@@ -6,15 +6,31 @@ import expo.modules.kotlin.modules.ModuleDefinition
 
 private class N4TlsClosedException : CodedException("n4tls: closed connection")
 
+private class N4TlsExhaustedException : CodedException("n4tls: too many connections")
+
+/** One native connection. Every call and the free hold its lock, so a free never lands mid-call. */
+private class Handle(private var tls: Long) {
+  fun <T> use(block: (Long) -> T): T = synchronized(this) {
+    if (tls == 0L) throw N4TlsClosedException()
+    block(tls)
+  }
+
+  fun free() = synchronized(this) {
+    if (tls != 0L) N4TlsNative.free(tls)
+    tls = 0L
+  }
+}
+
 /**
  * The client half of packages/n4-tls's NativeTls over n4tls.c. JS gets small integer ids, not
  * pointers: Android's tagged heap pointers don't fit a JS number.
  */
 class N4TlsModule : Module() {
-  private val handles = HashMap<Int, Long>()
+  private val handles = HashMap<Int, Handle>()
   private var nextId = 1
 
-  private fun handle(id: Int): Long = synchronized(handles) { handles[id] } ?: throw N4TlsClosedException()
+  private fun <T> use(id: Int, block: (Long) -> T): T =
+    (synchronized(handles) { handles[id] } ?: throw N4TlsClosedException()).use(block)
 
   override fun definition() = ModuleDefinition {
     Name("N4Tls")
@@ -26,29 +42,35 @@ class N4TlsModule : Module() {
         psk.fill(0)
       }
       synchronized(handles) {
-        val id = nextId++
-        handles[id] = tls
+        if (handles.size >= Int.MAX_VALUE - 1) {
+          N4TlsNative.free(tls)
+          throw N4TlsExhaustedException()
+        }
+        // Ids stay positive and are never reused while open.
+        while (handles.containsKey(nextId)) nextId = if (nextId == Int.MAX_VALUE) 1 else nextId + 1
+        val id = nextId
+        nextId = if (nextId == Int.MAX_VALUE) 1 else nextId + 1
+        handles[id] = Handle(tls)
         id
       }
     }
-    Function("feed") { id: Int, data: ByteArray -> N4TlsNative.feed(handle(id), data) }
-    Function("handshake") { id: Int -> N4TlsNative.handshake(handle(id)) }
-    Function("read") { id: Int -> N4TlsNative.read(handle(id)) }
-    Function("write") { id: Int, data: ByteArray -> N4TlsNative.write(handle(id), data) }
-    Function("shutdown") { id: Int -> N4TlsNative.shutdown(handle(id)) }
-    Function("takeOutput") { id: Int -> N4TlsNative.takeOutput(handle(id)) }
+    Function("feed") { id: Int, data: ByteArray -> use(id) { N4TlsNative.feed(it, data) } }
+    Function("handshake") { id: Int -> use(id) { N4TlsNative.handshake(it) } }
+    Function("read") { id: Int -> use(id) { N4TlsNative.read(it) } }
+    Function("write") { id: Int, data: ByteArray -> use(id) { N4TlsNative.write(it, data) } }
+    Function("shutdown") { id: Int -> use(id) { N4TlsNative.shutdown(it) } }
+    Function("takeOutput") { id: Int -> use(id) { N4TlsNative.takeOutput(it) } }
     Function("info") { id: Int ->
-      val tls = handle(id)
-      mapOf("group" to N4TlsNative.group(tls), "cipher" to N4TlsNative.cipher(tls), "identity" to null)
+      use(id) {
+        mapOf("group" to N4TlsNative.group(it), "cipher" to N4TlsNative.cipher(it), "identity" to null)
+      }
     }
-    Function("free") { id: Int ->
-      synchronized(handles) { handles.remove(id) }?.let { N4TlsNative.free(it) }
-    }
+    Function("free") { id: Int -> synchronized(handles) { handles.remove(id) }?.free() }
     Function("opensslVersion") { N4TlsNative.opensslVersion() }
 
     OnDestroy {
       val open = synchronized(handles) { handles.values.toList().also { handles.clear() } }
-      open.forEach { N4TlsNative.free(it) }
+      open.forEach { it.free() }
     }
   }
 }
