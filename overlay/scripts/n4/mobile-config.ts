@@ -70,7 +70,9 @@ export function withN4MobileConfig<C extends ExpoConfigLike>(config: C, env: Env
       ...versions.android,
       permissions: [...(android.permissions ?? []), "android.permission.REQUEST_INSTALL_PACKAGES"],
     },
-    plugins: [...plugins, "./plugins/n4WithoutIosPushEntitlements.cjs"],
+    // Expo runs entitlement mods last-registered first, so this one goes first to run after
+    // every plugin that adds push or Sign in with Apple.
+    plugins: ["./plugins/n4WithoutIosPushEntitlements.cjs", ...plugins],
     extra: {
       ...Object.fromEntries(
         Object.entries(extra).filter(([key]) => !key.startsWith("EXPO_PUBLIC_CLERK_")),

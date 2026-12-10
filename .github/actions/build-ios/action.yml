@@ -39,15 +39,6 @@ runs:
         export T3CODE_IOS_PERSONAL_TEAM_BUNDLE_ID
         vp exec expo prebuild --platform ios --clean
 
-    - name: Strip remaining push entitlements
-      shell: bash
-      working-directory: t3code/apps/mobile/ios
-      run: |
-        for file in $(find . -name '*.entitlements' -not -path './Pods/*'); do
-          /usr/libexec/PlistBuddy -c 'Delete :aps-environment' "$file" 2>/dev/null || true
-          /usr/libexec/PlistBuddy -c 'Delete :com.apple.developer.applesignin' "$file" 2>/dev/null || true
-        done
-
     - name: Archive without signing
       shell: bash
       working-directory: t3code/apps/mobile/ios

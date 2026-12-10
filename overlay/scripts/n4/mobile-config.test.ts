@@ -36,6 +36,8 @@ describe("withN4MobileConfig", () => {
     expect(config.updates).toEqual({ enabled: false });
     expect(config.extra).toEqual({ appVariant: "production", n4Build: true });
     expect(config.plugins).toContainEqual(["expo-widgets", { enablePushNotifications: false }]);
+    // Registered first so its entitlement mod runs after every other plugin's.
+    expect(config.plugins?.[0]).toBe("./plugins/n4WithoutIosPushEntitlements.cjs");
     expect(config.android).toMatchObject({
       permissions: ["android.permission.REQUEST_INSTALL_PACKAGES"],
     });
