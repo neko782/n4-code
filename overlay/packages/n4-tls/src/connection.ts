@@ -30,6 +30,8 @@ export interface TlsConnection {
   /** The carrier closed under us. */
   readonly carrierClosed: () => void;
   readonly write: (plaintext: Uint8Array) => void;
+  /** The engine's exporter; throws unless the handshake finished and the connection is open. */
+  readonly exportKeyingMaterial: (label: string, length: number) => Uint8Array;
   readonly close: () => void;
   /** Plaintext that arrives before this is set is kept and delivered when it is. */
   onData: ((plaintext: Uint8Array) => void) | undefined;
@@ -88,6 +90,10 @@ function open(
     write: (plaintext) => {
       if (closed || closing || settle) throw new TlsHandshakeError("not connected");
       engine?.write(plaintext);
+    },
+    exportKeyingMaterial: (label, length) => {
+      if (closed || settle || !engine) throw new TlsHandshakeError("not connected");
+      return engine.exportKeyingMaterial(label, length);
     },
     close: () => {
       if (closed || closing) return;

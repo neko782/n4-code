@@ -351,6 +351,26 @@ static napi_value info_of(napi_env env, napi_callback_info info) {
   return result;
 }
 
+static napi_value export_keying_material(napi_env env, napi_callback_info info) {
+  napi_value argv[3], result;
+  char label[N4TLS_MAX_EXPORT_LABEL + 2];
+  unsigned char out[N4TLS_MAX_EXPORT];
+  uint32_t len;
+  if (args(env, info, 3, argv) == NULL) return NULL;
+  handle *h = get_handle(env, argv[0]);
+  if (h == NULL) return NULL;
+  if (!get_string(env, argv[1], label, sizeof label) ||
+      napi_get_value_uint32(env, argv[2], &len) != napi_ok || len == 0 || len > sizeof out) {
+    throw_once(env, "n4tls: invalid arguments");
+    return NULL;
+  }
+  if (n4tls_export(h->tls, label, strlen(label), out, len) != 0) return fail(env, h);
+  result = make_bytes(env, out, len);
+  n4tls_cleanse(out, sizeof out);
+  if (result == NULL) throw_once(env, "n4tls: out of memory");
+  return result;
+}
+
 static napi_value free_tls(napi_env env, napi_callback_info info) {
   napi_value argv[1];
   void *data = NULL;
@@ -387,6 +407,7 @@ NAPI_MODULE_INIT(/* napi_env env, napi_value exports */) {
       {"shutdown", NULL, shutdown_tls, NULL, NULL, NULL, napi_default, NULL},
       {"takeOutput", NULL, take_output, NULL, NULL, NULL, napi_default, NULL},
       {"info", NULL, info_of, NULL, NULL, NULL, napi_default, NULL},
+      {"exportKeyingMaterial", NULL, export_keying_material, NULL, NULL, NULL, napi_default, NULL},
       {"free", NULL, free_tls, NULL, NULL, NULL, napi_default, NULL},
       {"opensslVersion", NULL, openssl_version, NULL, NULL, NULL, napi_default, NULL},
   };

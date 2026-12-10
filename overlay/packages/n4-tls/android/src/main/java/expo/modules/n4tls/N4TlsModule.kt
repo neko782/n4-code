@@ -65,6 +65,9 @@ class N4TlsModule : Module() {
         mapOf("group" to N4TlsNative.group(it), "cipher" to N4TlsNative.cipher(it), "identity" to null)
       }
     }
+    Function("exportKeyingMaterial") { id: Int, label: String, length: Int ->
+      use(id) { N4TlsNative.exportKeyingMaterial(it, label, length) }
+    }
     Function("free") { id: Int -> synchronized(handles) { handles.remove(id) }?.free() }
     Function("opensslVersion") { N4TlsNative.opensslVersion() }
 

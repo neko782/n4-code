@@ -176,11 +176,44 @@ export function sServer(args: ReadonlyArray<string>): Promise<SServer> {
   });
 }
 
+/** Two connections wired to each other in memory, resolved once both finished the handshake. */
+export async function connectedPair(
+  server: TlsBackend,
+  client: TlsBackend,
+): Promise<{ readonly server: TlsConnection; readonly client: TlsConnection }> {
+  const ends: { server?: TlsConnection; client?: TlsConnection } = {};
+  const carrier = (peer: () => TlsConnection | undefined) => ({
+    send: (bytes: Uint8Array) => {
+      const copy = bytes.slice();
+      setImmediate(() => peer()?.receive(copy));
+    },
+    close: () => undefined,
+  });
+  ends.server = acceptTls({
+    backend: server,
+    carrier: carrier(() => ends.client),
+    lookup: (identity) => (identity === IDENTITY ? PSK : undefined),
+  });
+  ends.client = connectTls({
+    backend: client,
+    carrier: carrier(() => ends.server),
+    identity: IDENTITY,
+    psk: PSK,
+  });
+  await Promise.all([ends.server.secure, ends.client.secure]);
+  return { server: ends.server, client: ends.client };
+}
+
 /** Connects with `backend` and resolves with the handshake info, then closes. */
 export function clientHandshake(
   backend: TlsBackend,
   port: number,
-  options: { readonly identity?: string; readonly psk?: Uint8Array } = {},
+  options: {
+    readonly identity?: string;
+    readonly psk?: Uint8Array;
+    /** Runs on the finished connection before it closes. */
+    readonly onSecure?: (connection: TlsConnection) => void;
+  } = {},
 ): Promise<TlsInfo> {
   return new Promise((resolve, reject) => {
     const socket = NodeNet.connect(port, "127.0.0.1");
@@ -195,6 +228,7 @@ export function clientHandshake(
       socket.on("data", (chunk) => connection.receive(chunk));
       socket.on("close", () => connection.carrierClosed());
       connection.secure.then((info) => {
+        options.onSecure?.(connection);
         connection.close();
         resolve(info);
       }, reject);

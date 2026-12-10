@@ -16,5 +16,6 @@ internal object N4TlsNative {
   @JvmStatic external fun takeOutput(handle: Long): ByteArray
   @JvmStatic external fun group(handle: Long): String
   @JvmStatic external fun cipher(handle: Long): String
+  @JvmStatic external fun exportKeyingMaterial(handle: Long, label: String, length: Int): ByteArray
   @JvmStatic external fun opensslVersion(): String
 }

@@ -290,6 +290,21 @@ size_t n4tls_peer_identity(n4tls *tls, unsigned char *out, size_t cap) {
   return tls->identity_len;
 }
 
+int n4tls_export(n4tls *tls, const char *label, size_t label_len, unsigned char *out, size_t len) {
+  if (!tls->done || label == NULL || label_len == 0 || label_len > N4TLS_MAX_EXPORT_LABEL ||
+      out == NULL || len == 0 || len > N4TLS_MAX_EXPORT) {
+    snprintf(tls->error, sizeof tls->error, "export unavailable");
+    return N4TLS_ERROR;
+  }
+  ERR_clear_error();
+  /* use_context 0: TLS 1.3 then derives with an empty context, as node:tls does without one. */
+  if (SSL_export_keying_material(tls->ssl, out, len, label, label_len, NULL, 0, 0) != 1) {
+    set_error(tls, "export failed");
+    return N4TLS_ERROR;
+  }
+  return 0;
+}
+
 const char *n4tls_openssl_version(void) { return OpenSSL_version(OPENSSL_VERSION); }
 
 const char *n4tls_last_error(n4tls *tls) { return tls->error; }

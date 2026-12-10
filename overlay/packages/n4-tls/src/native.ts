@@ -1,6 +1,7 @@
 import { N4_TLS } from "./config.ts";
 import {
   checkClientOptions,
+  checkExporter,
   checkNegotiated,
   isValidIdentity,
   type TlsBackend,
@@ -37,6 +38,7 @@ export interface NativeTls<Handle> {
     readonly cipher: string;
     readonly identity: Uint8Array | null;
   };
+  readonly exportKeyingMaterial: (handle: Handle, label: string, length: number) => Uint8Array;
   readonly free: (handle: Handle) => void;
   readonly opensslVersion: () => string;
 }
@@ -120,6 +122,11 @@ function engine<Handle>(
         binding.write(handle, plaintext);
         flush();
       }),
+    exportKeyingMaterial: (label, length) => {
+      checkExporter(label, length);
+      if (handle === undefined || !secure) throw new Error("not connected");
+      return binding.exportKeyingMaterial(handle, label, length);
+    },
     close: () =>
       guarded(() => {
         if (handle === undefined) return;

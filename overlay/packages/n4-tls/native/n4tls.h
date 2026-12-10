@@ -55,6 +55,12 @@ size_t n4tls_take_output(n4tls *tls, unsigned char *out, size_t cap);
 const char *n4tls_group(n4tls *tls);
 const char *n4tls_cipher(n4tls *tls);
 size_t n4tls_peer_identity(n4tls *tls, unsigned char *out, size_t cap);
+
+#define N4TLS_MAX_EXPORT 64
+#define N4TLS_MAX_EXPORT_LABEL 64
+/* After the handshake: `len` bytes of the RFC 8446 §7.5 exporter for `label`, without a context.
+ * Returns 0, or N4TLS_ERROR for a bad label or length or before the handshake completed. */
+int n4tls_export(n4tls *tls, const char *label, size_t label_len, unsigned char *out, size_t len);
 /* OpenSSL's version string, such as "OpenSSL 3.5.10 27 Jan 2026". */
 const char *n4tls_openssl_version(void);
 const char *n4tls_last_error(n4tls *tls);

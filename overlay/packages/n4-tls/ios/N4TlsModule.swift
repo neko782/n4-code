@@ -131,6 +131,19 @@ public final class N4TlsModule: Module {
       }
     }
 
+    Function("exportKeyingMaterial") { (id: Int, label: String, length: Int) throws -> Data in
+      try self.use(id) { tls in
+        guard length > 0, length <= Int(N4TLS_MAX_EXPORT) else {
+          throw N4TlsError(description: "n4tls: invalid arguments")
+        }
+        var out = [UInt8](repeating: 0, count: length)
+        defer { out.withUnsafeMutableBytes { n4tls_cleanse($0.baseAddress, $0.count) } }
+        // The String bridges to a NUL-terminated C string; its UTF-8 length excludes the NUL.
+        if n4tls_export(tls, label, label.utf8.count, &out, length) != 0 { throw self.failure(tls) }
+        return Data(out)
+      }
+    }
+
     Function("free") { (id: Int) in
       self.lock.lock()
       let handle = self.handles.removeValue(forKey: id)

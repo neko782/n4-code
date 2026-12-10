@@ -1,4 +1,4 @@
-export { N4_TLS, PSK_IDENTITY, PSK_LEN } from "./config.ts";
+export { EXPORTER_MAX_LEN, N4_TLS, PSK_IDENTITY, PSK_LEN } from "./config.ts";
 export {
   checkNegotiated,
   TlsPolicyError,

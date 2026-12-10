@@ -1,5 +1,5 @@
 // @effect-diagnostics extendsNativeError:off - Plain runtime shared with React Native, outside any Effect runtime.
-import { N4_TLS, PSK_IDENTITY, PSK_LEN } from "./config.ts";
+import { EXPORTER_LABEL, EXPORTER_MAX_LEN, N4_TLS, PSK_IDENTITY, PSK_LEN } from "./config.ts";
 
 /** What a finished handshake negotiated. */
 export interface TlsInfo {
@@ -22,6 +22,11 @@ export interface TlsEngineHandlers {
 export interface TlsEngine {
   readonly receive: (ciphertext: Uint8Array) => void;
   readonly write: (plaintext: Uint8Array) => void;
+  /**
+   * After `secure`: `length` bytes of the RFC 8446 §7.5 exporter for `label`, without a context.
+   * Both ends of one connection get the same bytes; any other connection gets different ones.
+   */
+  readonly exportKeyingMaterial: (label: string, length: number) => Uint8Array;
   /**
    * Sends close_notify after pending writes and releases the connection. Ciphertext may still
    * arrive through `ciphertext` until `closed` is called, which happens exactly once either way.
@@ -71,3 +76,11 @@ export function checkNegotiated(
 }
 
 export const isValidIdentity = (identity: string) => PSK_IDENTITY.test(identity);
+
+/** Labels are printable ASCII, so every backend hashes the same bytes. */
+export function checkExporter(label: string, length: number): void {
+  if (!EXPORTER_LABEL.test(label)) throw new TlsPolicyError("bad exporter label");
+  if (!Number.isInteger(length) || length < 1 || length > EXPORTER_MAX_LEN) {
+    throw new TlsPolicyError("bad exporter length");
+  }
+}

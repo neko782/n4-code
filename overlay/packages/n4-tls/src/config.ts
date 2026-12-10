@@ -13,3 +13,6 @@ export const N4_TLS = {
 /** PSK identities are short printable ids, so both backends see the same bytes. */
 export const PSK_IDENTITY = /^[A-Za-z0-9_-]{1,128}$/;
 export const PSK_LEN = 32;
+/** Exporter limits, as native/n4tls.c enforces them (N4TLS_MAX_EXPORT, N4TLS_MAX_EXPORT_LABEL). */
+export const EXPORTER_LABEL = /^[\x20-\x7e]{1,64}$/;
+export const EXPORTER_MAX_LEN = 64;

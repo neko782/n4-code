@@ -29,6 +29,13 @@ only one is configured.
 The PSK identity is the device id (a random UUID) and travels in the clear in the ClientHello, so a
 network observer can tell which paired device is connecting, though not to what or with which key.
 
+## Exporter
+
+Every backend exposes the TLS 1.3 exporter (RFC 8446 §7.5) on a finished connection: a printable
+label of up to 64 characters, no context (node:tls passes an empty one, which TLS 1.3 treats the
+same), up to 64 bytes. Both ends of one connection get the same bytes and no other connection does,
+which is what pairing's confirmation code rests on.
+
 ## Backends
 
 - **`node:tls`** ([`src/node.ts`](src/node.ts)) for plain Node: the CLI and headless servers. It
@@ -65,5 +72,6 @@ The Android module's Gradle build runs `build-openssl.ts` for its ABIs itself (n
 `src/conformance.test.ts` runs every backend pair and each backend against `openssl s_client` /
 `s_server` (when the CLI is ≥ 3.5): the policy is negotiated; another group, `psk_ke`, AES-only,
 TLS 1.2, a wrong PSK, an unknown identity and a server certificate are refused; a ticket from a
-revoked device can't resume; no early data is accepted. Addon cases run when `out/addon` holds a
+revoked device can't resume; no early data is accepted; both ends export the same keying
+material, which matches `s_server -keymatexport`. Addon cases run when `out/addon` holds a
 build for this machine.

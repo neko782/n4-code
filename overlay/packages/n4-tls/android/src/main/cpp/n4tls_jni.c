@@ -2,6 +2,7 @@
 #include <jni.h>
 #include <stdint.h>
 #include <stdlib.h>
+#include <string.h>
 
 #include <openssl/crypto.h>
 
@@ -158,6 +159,28 @@ jstring JNI(group)(JNIEnv *env, jclass type, jlong handle) {
 jstring JNI(cipher)(JNIEnv *env, jclass type, jlong handle) {
   (void)type;
   return (*env)->NewStringUTF(env, n4tls_cipher(TLS(handle)));
+}
+
+jbyteArray JNI(exportKeyingMaterial)(JNIEnv *env, jclass type, jlong handle, jstring label,
+                                     jint length) {
+  (void)type;
+  unsigned char out[N4TLS_MAX_EXPORT];
+  if (label == NULL || length <= 0 || (size_t)length > sizeof out) {
+    throw_state(env, "n4tls: invalid arguments");
+    return NULL;
+  }
+  /* A NULL here leaves an OutOfMemoryError pending. */
+  const char *l = (*env)->GetStringUTFChars(env, label, NULL);
+  if (l == NULL) return NULL;
+  int result = n4tls_export(TLS(handle), l, strlen(l), out, (size_t)length);
+  (*env)->ReleaseStringUTFChars(env, label, l);
+  if (result != 0) {
+    throw_state(env, n4tls_last_error(TLS(handle)));
+    return NULL;
+  }
+  jbyteArray array = bytes(env, out, (size_t)length);
+  OPENSSL_cleanse(out, sizeof out);
+  return array;
 }
 
 jstring JNI(opensslVersion)(JNIEnv *env, jclass type) {

@@ -7,6 +7,7 @@ import * as NodeTls from "node:tls";
 import { N4_TLS, PSK_LEN } from "./config.ts";
 import {
   checkClientOptions,
+  checkExporter,
   checkNegotiated,
   isValidIdentity,
   type TlsBackend,
@@ -98,6 +99,13 @@ function nodeEngine(
     },
     write: (plaintext) => {
       if (!ended) socket.write(plaintext);
+    },
+    exportKeyingMaterial: (label, length) => {
+      checkExporter(label, length);
+      if (!secured || ended) throw new Error("not connected");
+      // TLS 1.3 derives the same output for an empty context as for none (RFC 8446 §7.5).
+      const bytes = socket.exportKeyingMaterial(length, label, Buffer.alloc(0));
+      return new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.length);
     },
     close: () => {
       if (!ended) socket.end();

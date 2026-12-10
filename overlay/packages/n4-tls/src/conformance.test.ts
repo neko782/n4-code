@@ -7,7 +7,7 @@ import * as NodePath from "node:path";
 import { afterEach, describe, expect, it } from "vite-plus/test";
 
 import { N4_TLS } from "./config.ts";
-import { checkNegotiated, type TlsBackend } from "./engine.ts";
+import { checkExporter, checkNegotiated, type TlsBackend } from "./engine.ts";
 import type { NativeTls } from "./native.ts";
 import { nodeTlsBackend } from "./node.ts";
 import {
@@ -16,6 +16,7 @@ import {
   backends,
   clientExchange,
   clientHandshake,
+  connectedPair,
   IDENTITY,
   opensslCli,
   PSK,
@@ -66,6 +67,34 @@ describe.each(pairs)("interop $name", ({ server, client }) => {
     await clientExchange(client, echo.port);
     echo.keys = new Map();
     await expect(clientExchange(client, echo.port)).rejects.toThrow();
+  });
+
+  it("exports the same keying material on both ends, and other material on another connection", async () => {
+    const first = await connectedPair(server, client);
+    const second = await connectedPair(server, client);
+    const exported = first.client.exportKeyingMaterial(EXPORTER_LABEL, 32);
+    expect(exported).toHaveLength(32);
+    expect(first.server.exportKeyingMaterial(EXPORTER_LABEL, 32)).toEqual(exported);
+    expect(second.client.exportKeyingMaterial(EXPORTER_LABEL, 32)).not.toEqual(exported);
+    expect(first.client.exportKeyingMaterial("EXPORTER-n4code other", 32)).not.toEqual(exported);
+    for (const end of [first, second]) {
+      end.client.close();
+      end.server.close();
+    }
+  });
+});
+
+const EXPORTER_LABEL = "EXPORTER-n4code test";
+
+describe("exporter arguments", () => {
+  it("are printable labels of 1 to 64 characters and lengths of 1 to 64 bytes", () => {
+    expect(() => checkExporter(EXPORTER_LABEL, 64)).not.toThrow();
+    expect(() => checkExporter("", 8)).toThrow(/label/);
+    expect(() => checkExporter("x".repeat(65), 8)).toThrow(/label/);
+    expect(() => checkExporter("tab\there", 8)).toThrow(/label/);
+    expect(() => checkExporter(EXPORTER_LABEL, 0)).toThrow(/length/);
+    expect(() => checkExporter(EXPORTER_LABEL, 65)).toThrow(/length/);
+    expect(() => checkExporter(EXPORTER_LABEL, 1.5)).toThrow(/length/);
   });
 });
 
@@ -130,6 +159,25 @@ describe.skipIf(!addonBuilt)("addon handles", () => {
     expect(String(busy)).toMatch(/busy|closed/);
     expect(() => binding.handshake(handle)).toThrow(/closed/);
     binding.free(handle);
+  });
+  it("refuse to export before the handshake and outside the limits", () => {
+    const binding = NodeModule.createRequire(import.meta.url)(ADDON) as NativeTls<object>;
+    const handle = binding.clientNew(
+      N4_TLS.group,
+      N4_TLS.ciphersuite,
+      new TextEncoder().encode(IDENTITY),
+      PSK,
+    );
+    try {
+      expect(() => binding.exportKeyingMaterial(handle, EXPORTER_LABEL, 32)).toThrow(
+        /export unavailable/,
+      );
+      expect(() => binding.exportKeyingMaterial(handle, EXPORTER_LABEL, 65)).toThrow(/invalid/);
+      expect(() => binding.exportKeyingMaterial(handle, "x".repeat(65), 8)).toThrow(/invalid/);
+      expect(() => binding.exportKeyingMaterial(handle, EXPORTER_LABEL, -1)).toThrow(/invalid/);
+    } finally {
+      binding.free(handle);
+    }
   });
 });
 
@@ -232,6 +280,29 @@ describe.runIf(opensslCli).each(backends())("$name client against openssl s_serv
       group: N4_TLS.group,
       cipher: N4_TLS.ciphersuite,
     });
+  });
+
+  it("exports what OpenSSL's own exporter does for the same connection", async () => {
+    const server = await serve([
+      ...psk,
+      "-nocert",
+      "-groups",
+      N4_TLS.group,
+      "-keymatexport",
+      EXPORTER_LABEL,
+      "-keymatexportlen",
+      "32",
+    ]);
+    let exported = "";
+    await clientHandshake(backend, server.port, {
+      onSecure: (connection) => {
+        exported = Buffer.from(connection.exportKeyingMaterial(EXPORTER_LABEL, 32)).toString("hex");
+      },
+    });
+    await expect.poll(() => server.output()).toMatch(/Keying material: [0-9A-F]{64}/);
+    expect(/Keying material: ([0-9A-F]{64})/.exec(server.output())?.[1]?.toLowerCase()).toBe(
+      exported,
+    );
   });
 
   it.each([
