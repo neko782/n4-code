@@ -1,26 +1,95 @@
 // @effect-diagnostics nodeBuiltinImport:off globalFetch:off - Drives a real N4 server process over real sockets.
 // N4.md: nothing leaves loopback unencrypted. A real N4 server's device traffic crosses a capturing
-// relay (the public network); every captured byte after the upgrade must decrypt as Noise with keys
-// rebuilt from the device's seeded handshake, and only the gateway may listen beyond loopback.
+// relay (the public network); every captured byte after the upgrade must be a TLS 1.3 record of
+// one PSK handshake with the N4 policy, no credential may appear in it, and only the gateway may
+// listen beyond loopback.
 import * as NodeFS from "node:fs";
 import * as NodeNet from "node:net";
 
 import { blake2b } from "@noble/hashes/blake2.js";
-import { generateKeyPair, HandshakeState, type RandomBytes } from "@t3tools/n4-noise";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 import { WebSocket } from "ws";
 
 import { startClientProxy, type RunningClientProxy } from "./node/clientProxy.ts";
-import { decodeFrame, FrameType, PROLOGUE } from "./protocol.ts";
 import { startRealServer, type RealServer } from "./realServer.testkit.ts";
 
-const EMPTY = new Uint8Array(0);
 const encoder = new TextEncoder();
+const DEVICE_ID = "6f1d2c3b-4a59-4e68-8f7a-9b0c1d2e3f40";
 
-function seededRandom(seed: string): RandomBytes {
-  let counter = 0;
-  return (length) => blake2b(encoder.encode(`${seed}/${counter++}`), { dkLen: length });
+const RecordType = { ChangeCipherSpec: 20, Alert: 21, Handshake: 22, ApplicationData: 23 } as const;
+// IANA TLS registries.
+const TLS13 = 0x0304;
+const CHACHA20_POLY1305_SHA256 = 0x1303;
+const SECP384R1_MLKEM1024 = 0x11ed;
+const Extension = {
+  SupportedGroups: 10,
+  PreSharedKey: 41,
+  EarlyData: 42,
+  SupportedVersions: 43,
+  PskKeyExchangeModes: 45,
+  KeyShare: 51,
+} as const;
+
+interface TlsRecord {
+  readonly type: number;
+  readonly body: Buffer;
 }
+
+/** Splits a byte stream into TLS records and fails on any byte that is not part of one. */
+function parseTlsRecords(stream: Buffer): TlsRecord[] {
+  const records: TlsRecord[] = [];
+  let offset = 0;
+  while (offset < stream.length) {
+    expect(stream.length - offset, "capture ends inside a record header").toBeGreaterThanOrEqual(5);
+    const type = stream[offset]!;
+    const version = stream.readUInt16BE(offset + 1);
+    const length = stream.readUInt16BE(offset + 3);
+    expect(Object.values(RecordType)).toContain(type);
+    expect([0x0301, 0x0303]).toContain(version);
+    expect(length).toBeLessThanOrEqual(16384 + 256);
+    const body = stream.subarray(offset + 5, offset + 5 + length);
+    expect(body.length, "capture ends inside a record").toBe(length);
+    records.push({ type, body });
+    offset += 5 + length;
+  }
+  return records;
+}
+
+/** A ClientHello or ServerHello's fields, read by the TLS 1.3 wire layout (RFC 8446 §4.1). */
+function parseHello(record: TlsRecord, kind: 1 | 2) {
+  expect(record.type).toBe(RecordType.Handshake);
+  const body = record.body;
+  expect(body[0], "handshake message type").toBe(kind);
+  let cursor = 4 + 2 + 32; // type, length, legacy_version, random
+  cursor += 1 + body[cursor]!; // legacy_session_id
+  let suites: number[];
+  if (kind === 1) {
+    const length = body.readUInt16BE(cursor);
+    suites = Array.from({ length: length / 2 }, (_, index) =>
+      body.readUInt16BE(cursor + 2 + index * 2),
+    );
+    cursor += 2 + length;
+    cursor += 1 + body[cursor]!; // legacy_compression_methods
+  } else {
+    suites = [body.readUInt16BE(cursor)];
+    cursor += 2 + 1;
+  }
+  const extensions = new Map<number, Buffer>();
+  const end = cursor + 2 + body.readUInt16BE(cursor);
+  cursor += 2;
+  while (cursor < end) {
+    const type = body.readUInt16BE(cursor);
+    const length = body.readUInt16BE(cursor + 2);
+    extensions.set(type, body.subarray(cursor + 4, cursor + 4 + length));
+    cursor += 4 + length;
+  }
+  return { suites, extensions };
+}
+
+const u16List = (bytes: Buffer, lengthBytes: 1 | 2) =>
+  Array.from({ length: (bytes.length - lengthBytes) / 2 }, (_, index) =>
+    bytes.readUInt16BE(lengthBytes + index * 2),
+  );
 
 interface Capture {
   readonly toGateway: Buffer[];
@@ -151,30 +220,22 @@ const isLoopback = (address: string) =>
   address.startsWith("127.") || address === "::1" || address.startsWith("::ffff:127.");
 
 describe("N4 leak test (real server)", () => {
-  const server = generateKeyPair();
-  const device = generateKeyPair();
   const psk = blake2b(encoder.encode("leak-test psk"), { dkLen: 32 });
-  const seed = "leak-test device";
   let real: RealServer | undefined;
   let relay: Awaited<ReturnType<typeof startCapturingRelay>> | undefined;
   let proxy: RunningClientProxy | undefined;
   let token = "";
 
   beforeAll(async () => {
-    real = await startRealServer({
-      identity: server,
-      devices: [{ id: "leak-test-device", publicKey: device.publicKey, psk }],
-    });
+    real = await startRealServer({ devices: [{ id: DEVICE_ID, psk }] });
     token = real.issueToken();
     expect(token.length).toBeGreaterThan(20);
 
     relay = await startCapturingRelay(real.gatewayPort);
     proxy = await startClientProxy({
       url: `ws://127.0.0.1:${relay.port}/`,
-      serverStaticKey: server.publicKey,
-      staticKeyPair: device,
+      identity: DEVICE_ID,
       psk,
-      random: seededRandom(seed),
     });
   });
 
@@ -197,7 +258,7 @@ describe("N4 leak test (real server)", () => {
     },
   );
 
-  it("carries authenticated HTTP and WebSocket traffic only as Noise messages", async () => {
+  it("carries authenticated HTTP and WebSocket traffic only as TLS records", async () => {
     if (!proxy || !relay) throw new Error("setup failed");
     const authorization = { authorization: `Bearer ${token}` };
 
@@ -242,6 +303,8 @@ describe("N4 leak test (real server)", () => {
       "wsTicket",
       "/api/auth",
       "Pong",
+      Buffer.from(psk).toString("hex"),
+      Buffer.from(psk).toString("latin1"),
     ]) {
       expect(toGateway.includes(secret), `raw capture leaks ${secret}`).toBe(false);
       expect(toDevice.includes(secret), `raw capture leaks ${secret}`).toBe(false);
@@ -268,45 +331,43 @@ describe("N4 leak test (real server)", () => {
     const outbound = parseWebSocketFrames(request.rest, true);
     const inbound = parseWebSocketFrames(response.rest, false);
     for (const frame of [...outbound, ...inbound]) expect([0x2, 0x8]).toContain(frame.opcode);
-    const outboundMessages = outbound
-      .filter((frame) => frame.opcode === 0x2)
-      .map((frame) => frame.payload);
-    const inboundMessages = inbound
-      .filter((frame) => frame.opcode === 0x2)
-      .map((frame) => frame.payload);
+    // TLS runs over the binary messages as one byte stream per direction.
+    const toGatewayRecords = parseTlsRecords(
+      Buffer.concat(outbound.filter((frame) => frame.opcode === 0x2).map((frame) => frame.payload)),
+    );
+    const toDeviceRecords = parseTlsRecords(
+      Buffer.concat(inbound.filter((frame) => frame.opcode === 0x2).map((frame) => frame.payload)),
+    );
 
-    const shadow = new HandshakeState({
-      pattern: "IKhfs+psk2",
-      initiator: true,
-      prologue: PROLOGUE,
-      staticKeyPair: device,
-      remoteStaticKey: server.publicKey,
-      psk,
-      random: seededRandom(seed),
-    });
-    const [message1, ...outboundTransport] = outboundMessages;
-    const [message2, ...inboundTransport] = inboundMessages;
-    if (!message1 || !message2) throw new Error("no handshake in capture");
-    expect(Buffer.from(shadow.writeMessage()).equals(Buffer.from(message1))).toBe(true);
-    shadow.readMessage(message2);
-    const keys = shadow.split();
+    // One plaintext hello each way; everything after is encrypted (or the compat CCS).
+    const [clientHello, ...clientRest] = toGatewayRecords;
+    const [serverHello, ...serverRest] = toDeviceRecords;
+    const client = parseHello(clientHello!, 1);
+    const server = parseHello(serverHello!, 2);
+    for (const record of [...clientRest, ...serverRest]) {
+      expect([RecordType.ApplicationData, RecordType.ChangeCipherSpec]).toContain(record.type);
+    }
+    expect(
+      clientRest.filter((record) => record.type === RecordType.ApplicationData).length,
+    ).toBeGreaterThan(3);
 
-    const plaintextToGateway: Uint8Array[] = [];
-    for (const message of outboundTransport) {
-      const frame = decodeFrame(keys.send.decryptWithAd(EMPTY, message));
-      if (frame.type === FrameType.Data) plaintextToGateway.push(frame.body);
-    }
-    const plaintextToDevice: Uint8Array[] = [];
-    for (const message of inboundTransport) {
-      const frame = decodeFrame(keys.receive.decryptWithAd(EMPTY, message));
-      if (frame.type === FrameType.Data) plaintextToDevice.push(frame.body);
-    }
-    const requests = Buffer.concat(plaintextToGateway).toString("latin1");
-    const responses = Buffer.concat(plaintextToDevice).toString("latin1");
-    expect(requests).toContain(`Bearer ${token}`);
-    expect(requests).toContain("wsTicket=");
-    // Bodies and the app's WebSocket messages are compressed inside the tunnel; status lines are not.
-    expect(responses.match(/HTTP\/1\.1 200 OK/g)).toHaveLength(2);
-    expect(responses).toContain("HTTP/1.1 101 Switching Protocols");
+    // The client offers only the N4 policy: TLS 1.3, one suite, one group, psk_dhe_ke, no 0-RTT.
+    expect(client.suites.filter((suite) => suite !== 0x00ff)).toEqual([CHACHA20_POLY1305_SHA256]);
+    expect(u16List(client.extensions.get(Extension.SupportedGroups)!, 2)).toEqual([
+      SECP384R1_MLKEM1024,
+    ]);
+    expect(u16List(client.extensions.get(Extension.SupportedVersions)!, 1)).toEqual([TLS13]);
+    expect([...client.extensions.get(Extension.PskKeyExchangeModes)!]).toEqual([1, 1]);
+    expect(client.extensions.has(Extension.EarlyData)).toBe(false);
+    // The PSK identity travels in clear, as TLS 1.3 sends it: the device id, nothing secret.
+    expect(client.extensions.get(Extension.PreSharedKey)!.includes(DEVICE_ID)).toBe(true);
+
+    // The server picked the PSK with the hybrid key exchange and ChaCha20-Poly1305.
+    expect(server.suites).toEqual([CHACHA20_POLY1305_SHA256]);
+    expect(server.extensions.get(Extension.SupportedVersions)!.readUInt16BE(0)).toBe(TLS13);
+    expect(server.extensions.get(Extension.KeyShare)!.readUInt16BE(0)).toBe(SECP384R1_MLKEM1024);
+    expect(server.extensions.get(Extension.PreSharedKey)!.readUInt16BE(0)).toBe(0);
+    // ML-KEM-1024 ciphertext (1568) plus an uncompressed P-384 point (97).
+    expect(server.extensions.get(Extension.KeyShare)!.readUInt16BE(2)).toBe(1568 + 97);
   });
 });

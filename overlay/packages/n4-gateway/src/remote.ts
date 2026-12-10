@@ -1,5 +1,5 @@
 // @effect-diagnostics extendsNativeError:off - Plain runtime shared with React Native, outside any Effect runtime.
-import { keyPairFromSecret, type KeyPair, type RandomBytes } from "@t3tools/n4-noise";
+import type { TlsBackend } from "@t3tools/n4-tls";
 
 import type { DiscoverySecret } from "./discovery.ts";
 import { HandshakeFailedError } from "./handshake.ts";
@@ -9,15 +9,16 @@ import {
   decodePairingCode,
   hexToBytes,
   N4_GATEWAY_DEFAULT_PORT,
+  parseDirectoryKeyNotice,
   type PairingResponse,
 } from "./pairing.ts";
 import type { ProxySessionOptions } from "./proxyCore.ts";
 
 /** What a client keeps about a paired server; every key is hex. */
 export interface SavedRemote {
+  /** This device's id on that server, its TLS PSK identity. */
   readonly deviceId: string;
   readonly serverName: string;
-  readonly serverPublicKey: string;
   readonly psk: string;
   readonly directoryKey: string;
   readonly gatewayUrl: string;
@@ -36,7 +37,7 @@ export class RemoteAddressError extends Error {
 
 /**
  * Accepts `host`, `host:port`, or a `ws(s)://` / `http(s)://` URL. Plain `ws://` is fine off
- * loopback because only Noise frames travel over it.
+ * loopback because only TLS records travel over it.
  */
 export function gatewayUrlFromAddress(address: string): string {
   const trimmed = address.trim();
@@ -67,10 +68,9 @@ export interface PairRemoteWithOptions {
   /** Where the server is; when omitted it is located. */
   readonly address?: string | undefined;
   readonly name: string;
-  readonly staticKeyPair: KeyPair;
+  readonly backend: TlsBackend;
   readonly createSocket: (url: string) => CarrierSocket;
   readonly locate: LocateGateway;
-  readonly random?: RandomBytes | undefined;
 }
 
 /** Finds the server a pairing code belongs to and spends the code with it. */
@@ -96,9 +96,8 @@ export async function pairRemoteWith(
         gatewayUrl,
         code: options.code,
         name: options.name,
-        staticKeyPair: options.staticKeyPair,
+        backend: options.backend,
         createSocket: options.createSocket,
-        random: options.random,
       });
       return { response, gatewayUrl };
     } catch (error) {
@@ -110,12 +109,13 @@ export async function pairRemoteWith(
 
 export interface RemoteSessionOptions {
   readonly remote: SavedRemote;
-  readonly identitySecret: Uint8Array;
+  readonly backend: TlsBackend;
   readonly createSocket: (url: string) => CarrierSocket;
   readonly locate: LocateGateway;
   /** The server was found at a new address; persist it. */
   readonly onMoved?: ((gatewayUrl: string) => void) | undefined;
-  readonly random?: RandomBytes | undefined;
+  /** The server rotated its directory key (after revoking another device); persist it. */
+  readonly onDirectoryKey?: ((directoryKey: string) => void) | undefined;
 }
 
 /**
@@ -124,12 +124,13 @@ export interface RemoteSessionOptions {
  */
 export function remoteSessionOptions(options: RemoteSessionOptions): ProxySessionOptions {
   let gatewayUrl = options.remote.gatewayUrl;
+  let directoryKey = options.remote.directoryKey;
   return {
     url: () => gatewayUrl,
     relocate: async (failedUrl) => {
       const found = await options.locate({
         kind: "directory",
-        secret: hexToBytes(options.remote.directoryKey),
+        secret: hexToBytes(directoryKey),
       });
       const moved = found.find((url) => url !== failedUrl);
       if (moved === undefined) return undefined;
@@ -138,9 +139,14 @@ export function remoteSessionOptions(options: RemoteSessionOptions): ProxySessio
       return moved;
     },
     createSocket: options.createSocket,
-    serverStaticKey: hexToBytes(options.remote.serverPublicKey),
-    staticKeyPair: keyPairFromSecret(options.identitySecret),
+    backend: options.backend,
+    identity: options.remote.deviceId,
     psk: hexToBytes(options.remote.psk),
-    random: options.random,
+    onControl: (message) => {
+      const rotated = parseDirectoryKeyNotice(message);
+      if (rotated === undefined || rotated === directoryKey) return;
+      directoryKey = rotated;
+      options.onDirectoryKey?.(rotated);
+    },
   };
 }

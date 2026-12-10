@@ -35,11 +35,10 @@
   },
   "dependencies": {
     "@noble/ciphers": "2.4.0",
-    "@noble/curves": "2.4.0",
     "@noble/hashes": "catalog:",
     "@t3tools/contracts": "workspace:*",
     "@t3tools/n4-build": "workspace:*",
-    "@t3tools/n4-noise": "workspace:*",
+    "@t3tools/n4-tls": "workspace:*",
     "effect": "catalog:",
     "ws": "catalog:"
   },

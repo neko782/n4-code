@@ -16,8 +16,19 @@ const UNPAIR_WAIT_MS = 3_000;
  * Before the desktop forgets a server, asks it to unpair this device so the server's list stays
  * honest. Best effort: an offline server keeps the entry until its owner unpairs it.
  */
-async function unpairN4Self(environmentId: EnvironmentId): Promise<void> {
-  const fingerprint = await window.desktopBridge?.n4?.identityFingerprint().catch(() => null);
+async function unpairN4Self(
+  environmentId: EnvironmentId,
+  entry: ConnectionCatalogEntry,
+): Promise<void> {
+  const bridge = window.desktopBridge?.n4;
+  if (bridge === undefined) return;
+  let fingerprint: string | null = null;
+  for (const route of connectionRoutes(entry)) {
+    const httpBaseUrl = routeHttpBaseUrl(route);
+    if (httpBaseUrl === null) continue;
+    fingerprint = await bridge.identityFingerprint(httpBaseUrl).catch(() => null);
+    if (fingerprint) break;
+  }
   if (!fingerprint) return;
   await Promise.race([
     runAtomCommand(
@@ -46,7 +57,7 @@ export async function withN4Removal<R extends { readonly _tag: string }>(
   remove: () => Promise<R>,
 ): Promise<R> {
   if (!isN4Build()) return remove();
-  await unpairN4Self(environment.environmentId);
+  await unpairN4Self(environment.environmentId, environment.entry);
   const result = await remove();
   if (result._tag === "Success") void forgetN4Servers(environment.entry);
   return result;

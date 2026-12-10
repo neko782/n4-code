@@ -5,17 +5,13 @@ import * as Schema from "effect/Schema";
 import { HttpServer } from "effect/http";
 import * as NetAddress from "effect/net/NetAddress";
 
-import { DHLEN, keyPairFromSecret } from "@t3tools/n4-noise";
-
 import { N4_DISCOVERY_PORT } from "../discovery.ts";
 import { startDiscoveryResponder } from "../node/discovery.ts";
 import { startGateway } from "../node/gateway.ts";
 import { N4_GATEWAY_DEFAULT_PORT } from "../pairing.ts";
 import { N4Control } from "./control.ts";
-import { N4Devices, N4Secrets } from "./devices.ts";
+import { N4Devices } from "./devices.ts";
 import { runTunnel } from "./tunnel.ts";
-
-const IDENTITY_SECRET = "n4-identity";
 
 const GatewayConfig = Config.all({
   host: Config.String("N4_GATEWAY_HOST").pipe(Config.withDefault("0.0.0.0")),
@@ -32,14 +28,8 @@ export class N4GatewayStartError extends Schema.TaggedError<N4GatewayStartError>
   }
 }
 
-/** The server's long-term X448 identity, created on first use. */
-export const serverIdentity = Effect.gen(function* () {
-  const secrets = yield* N4Secrets;
-  return keyPairFromSecret(yield* secrets.getOrCreateRandom(IDENTITY_SECRET, DHLEN));
-});
-
 /**
- * Runs the public Noise gateway in front of the HTTP server's loopback listener until the
+ * Runs the public TLS gateway in front of the HTTP server's loopback listener until the
  * enclosing scope closes. A gateway that cannot start leaves the server running, local only.
  */
 export const runGateway = Effect.gen(function* () {
@@ -48,7 +38,6 @@ export const runGateway = Effect.gen(function* () {
   if (!("port" in address)) return;
   const devices = yield* N4Devices;
   const control = yield* N4Control;
-  const staticKeyPair = yield* serverIdentity;
   const context = yield* Effect.context<never>();
   const run = Effect.runPromiseWith(context);
   const runSync = Effect.runSyncWith(context);
@@ -63,13 +52,15 @@ export const runGateway = Effect.gen(function* () {
             ? "127.0.0.1"
             : NetAddress.formatIp(address.address),
           upstreamPort: address.port,
-          staticKeyPair,
-          authorize: async (publicKey) =>
-            Option.match(await run(devices.authorize(publicKey)), {
+          authorize: (deviceId) =>
+            Option.match(runSync(devices.authorize(deviceId)), {
               onNone: () => undefined,
-              onSome: ({ deviceId, psk }) => ({
+              onSome: (psk) => ({
                 psk,
-                onConfirmed: () => void run(devices.markSeen(deviceId).pipe(Effect.ignore)),
+                onConfirmed: (session) => {
+                  session.sendControl(runSync(control.directoryNotice));
+                  void run(devices.markSeen(deviceId).pipe(Effect.ignore));
+                },
               }),
             }),
           pairing: (lookupId) => Option.getOrUndefined(runSync(control.pairingFor(lookupId))),

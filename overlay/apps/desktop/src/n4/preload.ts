@@ -11,6 +11,7 @@ import {
 // these handlers only in N4 builds.
 export const n4DesktopBridge: N4DesktopBridge = {
   pairServer: (input) => ipcRenderer.invoke(N4_PAIR_SERVER_CHANNEL, input),
-  identityFingerprint: () => ipcRenderer.invoke(N4_IDENTITY_FINGERPRINT_CHANNEL),
+  identityFingerprint: (httpBaseUrl) =>
+    ipcRenderer.invoke(N4_IDENTITY_FINGERPRINT_CHANNEL, { httpBaseUrl }),
   forgetServer: (httpBaseUrl) => ipcRenderer.invoke(N4_FORGET_SERVER_CHANNEL, { httpBaseUrl }),
 };

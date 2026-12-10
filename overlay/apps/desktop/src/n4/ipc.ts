@@ -45,10 +45,10 @@ export const installN4Desktop = Effect.fn("desktop.n4.install")(function* () {
   yield* ipc.handle(
     DesktopIpc.makeIpcMethod({
       channel: N4_IDENTITY_FINGERPRINT_CHANNEL,
-      payload: Schema.Void,
+      payload: N4ForgetServerInput,
       result: Schema.NullOr(Schema.String),
-      handler: Effect.fn("desktop.ipc.n4.identityFingerprint")(function* () {
-        return yield* remotes.identityFingerprint;
+      handler: Effect.fn("desktop.ipc.n4.identityFingerprint")(function* ({ httpBaseUrl }) {
+        return yield* remotes.identityFingerprint(httpBaseUrl);
       }),
     }),
   );

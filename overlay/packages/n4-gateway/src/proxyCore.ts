@@ -1,4 +1,4 @@
-import type { KeyPair, RandomBytes } from "@t3tools/n4-noise";
+import type { TlsBackend } from "@t3tools/n4-tls";
 
 import { connectClient } from "./handshake.ts";
 import type { CarrierSocket, MuxSession, MuxStream } from "./mux.ts";
@@ -42,10 +42,12 @@ export interface ProxySessionOptions {
   /** The gateway's WebSocket URL (`ws://` on a LAN, `wss://` through a tunnel), read per session. */
   readonly url: string | (() => string | Promise<string>);
   readonly createSocket: (url: string) => CarrierSocket;
-  readonly serverStaticKey: Uint8Array;
-  readonly staticKeyPair: KeyPair;
+  readonly backend: TlsBackend;
+  /** This device's id on that server, its PSK identity. */
+  readonly identity: string;
   readonly psk: Uint8Array;
-  readonly random?: RandomBytes | undefined;
+  /** A notice from the gateway, such as a rotated directory key. */
+  readonly onControl?: ((message: unknown) => void) | undefined;
   readonly onSessionClosed?: ((reason: string) => void) | undefined;
   /** After a failed connect: where the gateway is now, or undefined to give up. */
   readonly relocate?: ((failedUrl: string) => Promise<string | undefined>) | undefined;
@@ -59,7 +61,7 @@ export interface ProxySessions {
 }
 
 /**
- * One Noise session shared by every loopback connection. It opens on first use and again after
+ * One TLS session shared by every loopback connection. It opens on first use and again after
  * it drops, so the app's own reconnects drive recovery.
  */
 export function createProxySessions(options: ProxySessionOptions): ProxySessions {
@@ -70,10 +72,10 @@ export function createProxySessions(options: ProxySessionOptions): ProxySessions
     const connect = (url: string) =>
       connectClient({
         socket: options.createSocket(url),
-        serverStaticKey: options.serverStaticKey,
-        staticKeyPair: options.staticKeyPair,
+        backend: options.backend,
+        identity: options.identity,
         psk: options.psk,
-        random: options.random,
+        onControl: options.onControl,
         onClose: (reason) => {
           if (session === opened) session = undefined;
           options.onSessionClosed?.(reason);

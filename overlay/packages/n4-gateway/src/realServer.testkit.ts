@@ -5,8 +5,6 @@ import * as NodeNet from "node:net";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 
-import type { KeyPair } from "@t3tools/n4-noise";
-
 const REPO_ROOT = NodePath.resolve(import.meta.dirname, "../../..");
 const SERVER_BIN = NodePath.join(REPO_ROOT, "apps/server/src/bin.ts");
 const SHUTDOWN_GRACE_MS = 5_000;
@@ -20,8 +18,8 @@ export async function freePort(): Promise<number> {
 }
 
 export interface SeededDevice {
+  /** A UUID: the device's TLS PSK identity. */
   readonly id: string;
-  readonly publicKey: Uint8Array;
   readonly psk: Uint8Array;
 }
 
@@ -39,8 +37,9 @@ export interface RealServer {
 
 /** An N4 server in a throwaway home, started once its gateway is listening. */
 export async function startRealServer(options: {
-  readonly identity: KeyPair;
   readonly devices?: ReadonlyArray<SeededDevice>;
+  /** Written as the device list instead of `devices`, such as a file from an older build. */
+  readonly devicesFile?: unknown;
   readonly env?: (ports: { readonly gatewayPort: number }) => Record<string, string>;
 }): Promise<RealServer> {
   const home = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "n4-e2e-"));
@@ -66,22 +65,20 @@ export async function startRealServer(options: {
   };
   const secrets = NodePath.join(home, ".n4", "userdata", "secrets");
   NodeFS.mkdirSync(secrets, { recursive: true, mode: 0o700 });
-  NodeFS.writeFileSync(NodePath.join(secrets, "n4-identity.bin"), options.identity.secretKey, {
-    mode: 0o600,
-  });
   NodeFS.writeFileSync(
     NodePath.join(secrets, "n4-devices.bin"),
-    JSON.stringify({
-      version: 1,
-      remotePaused: false,
-      devices: (options.devices ?? []).map((device) => ({
-        id: device.id,
-        name: device.id,
-        publicKey: Buffer.from(device.publicKey).toString("base64url"),
-        psk: Buffer.from(device.psk).toString("base64url"),
-        pairedAt: "1970-01-01T00:00:00.000Z",
-      })),
-    }),
+    JSON.stringify(
+      options.devicesFile ?? {
+        version: 2,
+        remotePaused: false,
+        devices: (options.devices ?? []).map((device) => ({
+          id: device.id,
+          name: device.id,
+          psk: Buffer.from(device.psk).toString("base64url"),
+          pairedAt: "1970-01-01T00:00:00.000Z",
+        })),
+      },
+    ),
     { mode: 0o600 },
   );
 

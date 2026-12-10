@@ -1,11 +1,11 @@
 import {
-  bytesToHex,
   type CarrierSocket,
   createProxySessions,
   decodePairingCode,
+  deviceFingerprint,
   HandshakeFailedError,
   hexToBytes,
-  keyFingerprint,
+  isDeviceId,
   type LocateGateway,
   pairRemoteWith,
   type ProxiedSocket,
@@ -16,8 +16,8 @@ import {
 } from "@t3tools/n4-gateway";
 import { isN4Build, N4_BRAND } from "@t3tools/n4-build";
 import { meetLocator } from "@t3tools/n4-gateway/meet";
-import { generateKeyPair, keyPairFromSecret } from "@t3tools/n4-noise";
-import * as Crypto from "expo-crypto";
+import { nativeBackend, type NativeTls } from "@t3tools/n4-tls";
+import { requireNativeModule } from "expo";
 import * as Device from "expo-device";
 import * as SecureStore from "expo-secure-store";
 import { AppState, Linking } from "react-native";
@@ -28,11 +28,29 @@ import { installN4UpdateCheck } from "./updates";
 
 /** Keys stay on this device and readable only while it is unlocked once since boot. */
 const STORE_OPTIONS = { keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY };
-const IDENTITY_KEY = "n4.identity";
+// Left by the Noise gateway: an X448 identity no TLS server accepts.
+const LEGACY_IDENTITY_KEY = "n4.identity";
 const INDEX_KEY = "n4.remotes";
 const remoteKey = (deviceId: string) => `n4.remote.${deviceId}`;
 
-const random = (length: number) => Crypto.getRandomBytes(length);
+// TLS comes from OpenSSL in packages/n4-tls's native module; React Native has none of its own.
+let tlsBackend: ReturnType<typeof nativeBackend> | undefined;
+const backend = () =>
+  (tlsBackend ??= nativeBackend("openssl-mobile", requireNativeModule<NativeTls<number>>("N4Tls")));
+
+const isSavedRemote = (value: unknown): value is SavedRemote => {
+  if (typeof value !== "object" || value === null) return false;
+  const remote = value as Record<string, unknown>;
+  return (
+    isDeviceId(remote.deviceId) &&
+    typeof remote.psk === "string" &&
+    typeof remote.directoryKey === "string" &&
+    typeof remote.gatewayUrl === "string" &&
+    typeof remote.serverName === "string" &&
+    typeof remote.port === "number" &&
+    !("serverPublicKey" in remote)
+  );
+};
 
 // Each remote sits under its own key: Android's secure store rejects large single values.
 async function readRemotes(): Promise<SavedRemote[]> {
@@ -40,9 +58,21 @@ async function readRemotes(): Promise<SavedRemote[]> {
   const remotes: SavedRemote[] = [];
   for (const deviceId of Array.isArray(index) ? index : []) {
     const raw = await SecureStore.getItemAsync(remoteKey(String(deviceId)), STORE_OPTIONS);
-    if (raw) remotes.push(JSON.parse(raw) as SavedRemote);
+    const remote: unknown = raw ? JSON.parse(raw) : undefined;
+    if (isSavedRemote(remote)) remotes.push(remote);
   }
   return remotes;
+}
+
+/** Servers paired before the TLS gateway hold keys no server accepts any more; they pair again. */
+async function dropLegacyRemotes(): Promise<void> {
+  if (!(await SecureStore.getItemAsync(LEGACY_IDENTITY_KEY, STORE_OPTIONS))) return;
+  const index = JSON.parse((await SecureStore.getItemAsync(INDEX_KEY, STORE_OPTIONS)) ?? "[]");
+  for (const deviceId of Array.isArray(index) ? index : []) {
+    await SecureStore.deleteItemAsync(remoteKey(String(deviceId)), STORE_OPTIONS);
+  }
+  await SecureStore.deleteItemAsync(INDEX_KEY, STORE_OPTIONS);
+  await SecureStore.deleteItemAsync(LEGACY_IDENTITY_KEY, STORE_OPTIONS);
 }
 
 async function writeRemote(remote: SavedRemote, all: ReadonlyArray<SavedRemote>): Promise<void> {
@@ -54,25 +84,18 @@ async function writeRemote(remote: SavedRemote, all: ReadonlyArray<SavedRemote>)
   );
 }
 
-let identityPromise: Promise<Uint8Array> | undefined;
-function identitySecret(): Promise<Uint8Array> {
-  identityPromise ??= (async () => {
-    const saved = await SecureStore.getItemAsync(IDENTITY_KEY, STORE_OPTIONS);
-    if (saved) return hexToBytes(saved);
-    const secret = generateKeyPair(random).secretKey;
-    await SecureStore.setItemAsync(IDENTITY_KEY, bytesToHex(secret), STORE_OPTIONS);
-    return secret;
-  })();
-  identityPromise.catch(() => {
-    identityPromise = undefined;
-  });
-  return identityPromise;
+/** This phone's fingerprint on the server behind a loopback proxy, as that server lists it. */
+export async function n4IdentityFingerprint(httpBaseUrl: string): Promise<string | null> {
+  const port = loopbackPort(httpBaseUrl);
+  if (port === undefined) return null;
+  const remote = (await readRemotes()).find((saved) => saved.port === port);
+  return remote ? deviceFingerprint(remote.deviceId, hexToBytes(remote.psk)) : null;
 }
 
-/** This phone's device key fingerprint as servers list it, or null before it has one. */
-export async function n4IdentityFingerprint(): Promise<string | null> {
-  const saved = await SecureStore.getItemAsync(IDENTITY_KEY, STORE_OPTIONS);
-  return saved ? keyFingerprint(keyPairFromSecret(hexToBytes(saved)).publicKey) : null;
+function loopbackPort(httpBaseUrl: string): number | undefined {
+  if (!URL.canParse(httpBaseUrl)) return undefined;
+  const url = new URL(httpBaseUrl);
+  return url.hostname === "127.0.0.1" ? Number(url.port) : undefined;
 }
 
 const createSocket = (url: string) => new WebSocket(url) as unknown as CarrierSocket;
@@ -122,16 +145,18 @@ function listen(
   });
 }
 
-async function startProxy(remote: SavedRemote, secret: Uint8Array): Promise<number> {
+async function startProxy(remote: SavedRemote): Promise<number> {
   const sessions = createProxySessions(
     remoteSessionOptions({
       remote,
-      identitySecret: secret,
+      backend: backend(),
       createSocket,
       locate,
-      random,
       onMoved: (gatewayUrl) => {
-        void persistMove(remote.deviceId, gatewayUrl);
+        void persist(remote.deviceId, { gatewayUrl });
+      },
+      onDirectoryKey: (directoryKey) => {
+        void persist(remote.deviceId, { directoryKey });
       },
     }),
   );
@@ -144,14 +169,14 @@ async function startProxy(remote: SavedRemote, secret: Uint8Array): Promise<numb
   return port;
 }
 
-async function persistMove(deviceId: string, gatewayUrl: string): Promise<void> {
+async function persist(deviceId: string, change: Partial<SavedRemote>): Promise<void> {
   const remotes = await readRemotes();
   const remote = remotes.find((entry) => entry.deviceId === deviceId);
-  if (remote) await writeRemote({ ...remote, gatewayUrl }, remotes);
+  if (remote) await writeRemote({ ...remote, ...change }, remotes);
 }
 
 /**
- * iOS suspends the app's sockets in the background. On return, drop each Noise session (its
+ * iOS suspends the app's sockets in the background. On return, drop each TLS session (its
  * WebSocket is likely dead) and relisten where the OS closed the loopback listener.
  */
 function handleResume(): void {
@@ -190,11 +215,9 @@ function installN4Proxies(): () => void {
   });
   void (async () => {
     await whenProtectedDataAvailable();
-    const remotes = await readRemotes();
-    if (remotes.length === 0) return;
-    const secret = await identitySecret();
-    for (const remote of remotes) {
-      if (!proxies.has(remote.port)) await startProxy(remote, secret).catch(() => undefined);
+    await dropLegacyRemotes();
+    for (const remote of await readRemotes()) {
+      if (!proxies.has(remote.port)) await startProxy(remote).catch(() => undefined);
     }
   })();
   return () => {
@@ -238,32 +261,31 @@ export async function pairN4Server(input: {
   if (decodePairingCode(input.code) === undefined)
     return { type: "failed", reason: "invalid-code" };
   try {
-    const secret = await identitySecret();
+    await dropLegacyRemotes();
     const { response, gatewayUrl } = await pairRemoteWith({
       code: input.code,
       address: input.address,
       name: Device.deviceName?.trim() || Device.modelName?.trim() || "Phone",
-      staticKeyPair: keyPairFromSecret(secret),
+      backend: backend(),
       createSocket,
       locate,
-      random,
     });
+    // A server hands every device the same directory key, so it names the server re-paired.
     const remotes = (await readRemotes()).filter(
-      (remote) => remote.serverPublicKey !== response.serverPublicKey,
+      (remote) => remote.directoryKey !== response.directoryKey,
     );
     for (const [port, running] of proxies) {
-      if (running.remote.serverPublicKey === response.serverPublicKey) await closeProxy(port);
+      if (running.remote.directoryKey === response.directoryKey) await closeProxy(port);
     }
     const draft: SavedRemote = {
       deviceId: response.deviceId,
       serverName: response.serverName,
-      serverPublicKey: response.serverPublicKey,
       psk: response.psk,
       directoryKey: response.directoryKey,
       gatewayUrl,
       port: 0,
     };
-    const port = await startProxy(draft, secret);
+    const port = await startProxy(draft);
     const saved = { ...draft, port };
     await writeRemote(saved, [...remotes, saved]);
     return {
@@ -286,14 +308,8 @@ async function closeProxy(port: number): Promise<void> {
 
 /** Stops the proxy behind a removed environment and drops that server's keys. */
 export async function forgetN4Server(httpBaseUrl: string): Promise<void> {
-  let port: number;
-  try {
-    const url = new URL(httpBaseUrl);
-    if (url.hostname !== "127.0.0.1") return;
-    port = Number(url.port);
-  } catch {
-    return;
-  }
+  const port = loopbackPort(httpBaseUrl);
+  if (port === undefined) return;
   await closeProxy(port);
   const remotes = await readRemotes();
   const gone = remotes.find((remote) => remote.port === port);

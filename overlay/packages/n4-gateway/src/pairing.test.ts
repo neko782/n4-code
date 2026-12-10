@@ -1,5 +1,4 @@
 // @effect-diagnostics globalFetch:off nodeBuiltinImport:off - Drives a real N4 server process over real sockets, beside a stand-in n4-meet directory.
-import { generateKeyPair, type KeyPair } from "@t3tools/n4-noise";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 import * as NodeHttp from "node:http";
 
@@ -18,13 +17,14 @@ import { discoverOnLan } from "./node/discovery.ts";
 import { pairRemote, startRemoteProxy } from "./node/remote.ts";
 import { gatewayUrlFromAddress } from "./remote.ts";
 import { pairDevice } from "./pairDevice.ts";
+import { nodeTlsBackend } from "@t3tools/n4-tls/node";
 import {
   decodeBase32,
   decodePairingCode,
   encodeBase32,
   encodePairingCode,
+  deviceFingerprint,
   hexToBytes,
-  keyFingerprint,
 } from "./pairing.ts";
 import { freePort, startRealServer, type RealServer } from "./realServer.testkit.ts";
 
@@ -103,7 +103,6 @@ async function startMeetStub() {
 }
 
 describe("N4 pairing and device control (real server)", () => {
-  const identity = generateKeyPair();
   let real: RealServer | undefined;
   let meet: Awaited<ReturnType<typeof startMeetStub>> | undefined;
   let owner = "";
@@ -120,19 +119,18 @@ describe("N4 pairing and device control (real server)", () => {
     return { status: response.status, body: (await response.json()) as any };
   };
 
-  const pair = (code: string, device: KeyPair, name = "Test phone") =>
+  const pair = (code: string, name = "Test phone") =>
     pairDevice({
       gatewayUrl: `ws://127.0.0.1:${real!.gatewayPort}`,
       code,
       name,
-      staticKeyPair: device,
+      backend: nodeTlsBackend,
       createSocket,
     });
 
   beforeAll(async () => {
     meet = await startMeetStub();
     real = await startRealServer({
-      identity,
       env: ({ gatewayPort }) => ({
         N4_MEET_URL: meet!.url,
         N4_PUBLIC_URL: `ws://127.0.0.1:${gatewayPort}`,
@@ -164,26 +162,22 @@ describe("N4 pairing and device control (real server)", () => {
     );
     expect(found).toEqual({ host: "127.0.0.1", port: real!.gatewayPort });
 
-    const device = generateKeyPair();
     const { response: paired, gatewayUrl } = await pairRemote({
       code: issued.code,
       address: `127.0.0.1:${real!.gatewayPort}`,
       name: "Test phone",
-      staticKeyPair: device,
     });
-    expect(hexToBytes(paired.serverPublicKey)).toEqual(identity.publicKey);
+    expect(paired.deviceId).toMatch(/^[0-9a-f-]{36}$/);
+    expect(paired.psk).toMatch(/^[0-9a-f]{64}$/);
     expect(paired.directoryKey).toMatch(/^[0-9a-f]{64}$/);
     const again = await discoverOnLan(
       { kind: "directory", secret: hexToBytes(paired.directoryKey) },
       { targets: ["127.0.0.1"], port: real!.discoveryPort },
     );
     expect(again?.port).toBe(real!.gatewayPort);
-    await expect(pair(issued.code, generateKeyPair())).rejects.toThrow();
+    await expect(pair(issued.code)).rejects.toThrow();
 
-    const proxy = await startRemoteProxy({
-      remote: { ...paired, gatewayUrl, port: 0 },
-      identitySecret: device.secretKey,
-    });
+    const proxy = await startRemoteProxy({ remote: { ...paired, gatewayUrl, port: 0 } });
     try {
       const exchange = await fetch(`${proxy.origin}/oauth/token`, {
         method: "POST",
@@ -203,7 +197,7 @@ describe("N4 pairing and device control (real server)", () => {
         expect.objectContaining({
           id: paired.deviceId,
           name: "Test phone",
-          fingerprint: keyFingerprint(device.publicKey),
+          fingerprint: deviceFingerprint(paired.deviceId, hexToBytes(paired.psk)),
           online: true,
         }),
       ]);
@@ -225,6 +219,77 @@ describe("N4 pairing and device control (real server)", () => {
     }
   });
 
+  it("rotates the directory key on revoke and locks the revoked device out", async () => {
+    const pairOne = async (name: string) => {
+      const { body: issued } = await api("/api/n4/pairing", {});
+      return pairRemote({ code: issued.code, address: `127.0.0.1:${real!.gatewayPort}`, name });
+    };
+    const kept = await pairOne("Kept phone");
+    const gone = await pairOne("Gone phone");
+    const oldKey = kept.response.directoryKey;
+    expect(gone.response.directoryKey).toBe(oldKey);
+    const oldId = meetId({ kind: "directory", secret: hexToBytes(oldKey) });
+    await meet!.until(oldId);
+
+    const rotated: string[] = [];
+    const keptProxy = await startRemoteProxy({
+      remote: { ...kept.response, gatewayUrl: kept.gatewayUrl, port: 0 },
+      onDirectoryKey: (key) => rotated.push(key),
+    });
+    const goneProxy = await startRemoteProxy({
+      remote: { ...gone.response, gatewayUrl: gone.gatewayUrl, port: 0 },
+    });
+    try {
+      expect((await fetch(`${keptProxy.origin}/api/auth/session`)).status).toBe(200);
+      expect((await fetch(`${goneProxy.origin}/api/auth/session`)).status).toBe(200);
+
+      await api("/api/n4/devices/revoke", { id: gone.response.deviceId });
+      // A new connection presents the deleted PSK and fails; there is no ticket to resume.
+      await expect(fetch(`${goneProxy.origin}/api/auth/session`)).rejects.toThrow();
+
+      // The notice went out on the kept session before this response did.
+      expect((await fetch(`${keptProxy.origin}/api/auth/session`)).status).toBe(200);
+      expect(rotated).toHaveLength(1);
+      const newKey = rotated[0]!;
+      expect(newKey).not.toBe(oldKey);
+      await meet!.until(meetId({ kind: "directory", secret: hexToBytes(newKey) }));
+      await meet!.until(oldId, false);
+
+      // A device that missed the notice still finds the server on the LAN with the old key.
+      const stale = await discoverOnLan(
+        { kind: "directory", secret: hexToBytes(oldKey) },
+        { targets: ["127.0.0.1"], port: real!.discoveryPort },
+      );
+      expect(stale?.port).toBe(real!.gatewayPort);
+    } finally {
+      await keptProxy.close();
+      await goneProxy.close();
+      await api("/api/n4/devices/revoke", { id: kept.response.deviceId });
+    }
+  });
+
+  it("drops devices paired by the old Noise gateway instead of failing to start", async () => {
+    const legacy = await startRealServer({
+      devicesFile: {
+        version: 1,
+        remotePaused: false,
+        devices: [{ id: "old", name: "Old phone", publicKey: "AAAA", psk: "AAAA", pairedAt: "x" }],
+      },
+    });
+    try {
+      const token = legacy.issueToken();
+      const listed = await api(
+        "/api/n4/devices",
+        undefined,
+        token,
+        `http://127.0.0.1:${legacy.serverPort}`,
+      );
+      expect(listed.body.devices).toEqual([]);
+    } finally {
+      await legacy.close();
+    }
+  });
+
   it("pairs and reconnects through the n4-meet directory when the LAN finds nothing", async () => {
     const publicUrl = `ws://127.0.0.1:${real!.gatewayPort}`;
     const lookup = meetLocator(meet!.url)!;
@@ -232,11 +297,9 @@ describe("N4 pairing and device control (real server)", () => {
     const { body: issued } = await api("/api/n4/pairing", {});
     await meet!.until(meetId({ kind: "pairing", secret: decodePairingCode(issued.code)! }));
 
-    const device = generateKeyPair();
     const { response: paired, gatewayUrl } = await pairRemote({
       code: issued.code,
       name: "Meet phone",
-      staticKeyPair: device,
       discoveryPort: silentLan,
       lookup,
     });
@@ -247,7 +310,6 @@ describe("N4 pairing and device control (real server)", () => {
     const moved: string[] = [];
     const proxy = await startRemoteProxy({
       remote: { ...paired, gatewayUrl: "ws://127.0.0.1:1", port: 0 },
-      identitySecret: device.secretKey,
       discoveryPort: silentLan,
       lookup,
       onMoved: (url) => moved.push(url),
@@ -268,12 +330,12 @@ describe("N4 pairing and device control (real server)", () => {
 
   it("refuses unknown codes and pairing while remote access is paused", async () => {
     const unknown = encodePairingCode(new Uint8Array(32));
-    await expect(pair(unknown, generateKeyPair())).rejects.toThrow();
+    await expect(pair(unknown)).rejects.toThrow();
 
     const { body: issued } = await api("/api/n4/pairing", {});
     const paused = await api("/api/n4/remote", { paused: true });
     expect(paused.body.remotePaused).toBe(true);
-    await expect(pair(issued.code, generateKeyPair())).rejects.toThrow();
+    await expect(pair(issued.code)).rejects.toThrow();
     expect((await api("/api/n4/pairing", {})).status).toBe(400);
 
     expect(real!.cli(["n4", "remote", "resume"])).toContain("Remote access: on");

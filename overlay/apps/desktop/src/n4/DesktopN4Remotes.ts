@@ -3,18 +3,16 @@ import * as NodeOS from "node:os";
 
 import type { N4PairServerInput, N4PairServerResult } from "@t3tools/n4-gateway/desktop";
 import {
-  bytesToHex,
   decodePairingCode,
+  deviceFingerprint,
   HandshakeFailedError,
   hexToBytes,
-  keyFingerprint,
   RemoteAddressError,
   type SavedRemote,
 } from "@t3tools/n4-gateway";
 import { meetLocator } from "@t3tools/n4-gateway/meet";
 import { pairRemote, startRemoteProxy } from "@t3tools/n4-gateway/node";
 import { N4_BRAND } from "@t3tools/n4-build";
-import { generateKeyPair, keyPairFromSecret } from "@t3tools/n4-noise";
 import * as Config from "effect/Config";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -31,7 +29,6 @@ import * as DesktopN4Updates from "./updates.ts";
 const SavedRemoteSchema = Schema.Struct({
   deviceId: Schema.String,
   serverName: Schema.String,
-  serverPublicKey: Schema.String,
   psk: Schema.String,
   directoryKey: Schema.String,
   gatewayUrl: Schema.String,
@@ -39,13 +36,18 @@ const SavedRemoteSchema = Schema.Struct({
 });
 
 const RemotesDocument = Schema.Struct({
-  identitySecret: Schema.String,
+  version: Schema.Literal(2),
   remotes: Schema.Array(SavedRemoteSchema),
 });
 type RemotesDocument = typeof RemotesDocument.Type;
+const EMPTY: RemotesDocument = { version: 2, remotes: [] };
 const RemotesDocumentJson = Schema.fromJsonString(RemotesDocument);
 const decodeDocument = Schema.decodeUnknownEffect(RemotesDocumentJson);
 const encodeDocument = Schema.encodeEffect(RemotesDocumentJson);
+// Saved by the Noise gateway, whose keys no TLS server accepts.
+const isLegacyDocument = Schema.is(
+  Schema.fromJsonString(Schema.Struct({ identitySecret: Schema.String })),
+);
 
 export class DesktopN4RemotesError extends Schema.TaggedError<DesktopN4RemotesError>()(
   "DesktopN4RemotesError",
@@ -81,7 +83,8 @@ export class DesktopN4Remotes extends Context.Service<
     readonly startSaved: Effect.Effect<void>;
     readonly pair: (input: N4PairServerInput) => Effect.Effect<N4PairServerResult>;
     readonly forget: (httpBaseUrl: string) => Effect.Effect<void, DesktopN4RemotesError>;
-    readonly identityFingerprint: Effect.Effect<string | null>;
+    /** This desktop's fingerprint on the server behind a saved proxy, as that server lists it. */
+    readonly identityFingerprint: (httpBaseUrl: string) => Effect.Effect<string | null>;
   }
 >()("@t3tools/desktop/n4/DesktopN4Remotes") {}
 
@@ -99,16 +102,16 @@ const make = Effect.gen(function* () {
   const proxies = new Map<number, { readonly close: () => Promise<void> }>();
 
   const read: Effect.Effect<RemotesDocument, DesktopN4RemotesError> = Effect.gen(function* () {
-    if (!(yield* fileSystem.exists(documentPath))) {
-      return {
-        identitySecret: bytesToHex(generateKeyPair().secretKey),
-        remotes: [],
-      } satisfies RemotesDocument;
-    }
+    if (!(yield* fileSystem.exists(documentPath))) return EMPTY;
     const sealed = yield* Effect.fromResult(
       Base64.decode((yield* fileSystem.readFileString(documentPath)).trim()),
     );
-    return yield* decodeDocument(yield* safeStorage.decryptString(sealed));
+    const json = yield* safeStorage.decryptString(sealed);
+    if (isLegacyDocument(json)) {
+      yield* Effect.logWarning("N4 servers paired before the TLS gateway must be paired again");
+      return EMPTY;
+    }
+    return yield* decodeDocument(json);
   }).pipe(Effect.mapError((cause) => new DesktopN4RemotesError({ operation: "read", cause })));
 
   const write = Effect.fn("DesktopN4Remotes.write")(
@@ -125,26 +128,23 @@ const make = Effect.gen(function* () {
   const update = (change: (document: RemotesDocument) => RemotesDocument) =>
     lock.withPermits(1)(read.pipe(Effect.map(change), Effect.tap(write)));
 
-  const rememberAddress = (deviceId: string, gatewayUrl: string) =>
+  const remember = (deviceId: string, change: Partial<SavedRemote>) =>
     runFork(
       update((document) => ({
         ...document,
         remotes: document.remotes.map((remote) =>
-          remote.deviceId === deviceId ? { ...remote, gatewayUrl } : remote,
+          remote.deviceId === deviceId ? { ...remote, ...change } : remote,
         ),
       })).pipe(Effect.ignore({ log: true })),
     );
 
-  const startProxy = Effect.fn("DesktopN4Remotes.startProxy")(function* (
-    document: RemotesDocument,
-    remote: SavedRemote,
-  ) {
+  const startProxy = Effect.fn("DesktopN4Remotes.startProxy")(function* (remote: SavedRemote) {
     const running = yield* Effect.tryPromise({
       try: () =>
         startRemoteProxy({
           remote,
-          identitySecret: hexToBytes(document.identitySecret),
-          onMoved: (gatewayUrl) => rememberAddress(remote.deviceId, gatewayUrl),
+          onMoved: (gatewayUrl) => remember(remote.deviceId, { gatewayUrl }),
+          onDirectoryKey: (directoryKey) => remember(remote.deviceId, { directoryKey }),
           lookup,
         }),
       catch: (cause) => new DesktopN4RemotesError({ operation: "start-proxy", cause }),
@@ -169,7 +169,7 @@ const make = Effect.gen(function* () {
     const document = yield* read;
     yield* Effect.forEach(
       document.remotes.filter((remote) => !proxies.has(remote.port)),
-      (remote) => startProxy(document, remote).pipe(Effect.ignore({ log: true })),
+      (remote) => startProxy(remote).pipe(Effect.ignore({ log: true })),
       { discard: true },
     );
   }).pipe(Effect.ignore({ log: true }), Effect.withSpan("DesktopN4Remotes.startSaved"));
@@ -182,14 +182,12 @@ const make = Effect.gen(function* () {
       if (!(yield* safeStorage.isEncryptionAvailable.pipe(Effect.orElseSucceed(() => false)))) {
         return { type: "failed", reason: "no-secure-storage" } as const;
       }
-      const document = yield* read;
       const paired = yield* Effect.tryPromise({
         try: () =>
           pairRemote({
             code: input.code,
             address: input.address,
             name: NodeOS.hostname(),
-            staticKeyPair: keyPairFromSecret(hexToBytes(document.identitySecret)),
             lookup,
           }),
         catch: (cause) => new DesktopN4PairingError({ reason: failureReason(cause), cause }),
@@ -202,18 +200,17 @@ const make = Effect.gen(function* () {
       const draft: SavedRemote = {
         deviceId: response.deviceId,
         serverName: response.serverName,
-        serverPublicKey: response.serverPublicKey,
         psk: response.psk,
         directoryKey: response.directoryKey,
         gatewayUrl,
         port: 0,
       };
-      const running = yield* startProxy(document, draft);
+      const running = yield* startProxy(draft);
+      // A server hands every device the same directory key, so it names the server re-paired.
       yield* update((current) => ({
         ...current,
-        identitySecret: document.identitySecret,
         remotes: [
-          ...current.remotes.filter((remote) => remote.serverPublicKey !== draft.serverPublicKey),
+          ...current.remotes.filter((remote) => remote.directoryKey !== draft.directoryKey),
           { ...draft, port: running.port },
         ],
       })).pipe(Effect.tapError(() => closeProxy(running.port)));
@@ -241,11 +238,15 @@ const make = Effect.gen(function* () {
     }));
   });
 
-  const identityFingerprint = Effect.gen(function* () {
-    if (!(yield* fileSystem.exists(documentPath))) return null;
-    const document = yield* read;
-    return keyFingerprint(keyPairFromSecret(hexToBytes(document.identitySecret)).publicKey);
-  }).pipe(Effect.orElseSucceed(() => null));
+  const identityFingerprint = Effect.fn("DesktopN4Remotes.identityFingerprint")(
+    function* (httpBaseUrl: string) {
+      if (!URL.canParse(httpBaseUrl)) return null;
+      const port = Number(new URL(httpBaseUrl).port);
+      const remote = (yield* read).remotes.find((saved) => saved.port === port);
+      return remote ? deviceFingerprint(remote.deviceId, hexToBytes(remote.psk)) : null;
+    },
+    Effect.orElseSucceed(() => null),
+  );
 
   return DesktopN4Remotes.of({ startSaved, pair, forget, identityFingerprint });
 });

@@ -31,13 +31,14 @@ export const N4PairServerResult = Schema.Union([
 ]);
 export type N4PairServerResult = typeof N4PairServerResult.Type;
 
+/** Names a saved server by its loopback proxy address. */
 export const N4ForgetServerInput = Schema.Struct({ httpBaseUrl: Schema.String });
 
 export interface N4DesktopBridge {
   /** Pairs with a server and starts its loopback proxy. */
   readonly pairServer: (input: N4PairServerInput) => Promise<N4PairServerResult>;
-  /** This desktop's device key fingerprint, as servers list it; null before the first pairing. */
-  readonly identityFingerprint: () => Promise<string | null>;
+  /** This desktop's device fingerprint on the server behind a saved proxy, as that server lists it. */
+  readonly identityFingerprint: (httpBaseUrl: string) => Promise<string | null>;
   /** Stops the proxy behind a saved environment and drops its keys. */
   readonly forgetServer: (httpBaseUrl: string) => Promise<void>;
 }

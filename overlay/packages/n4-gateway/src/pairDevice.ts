@@ -1,13 +1,13 @@
-import type { KeyPair, RandomBytes } from "@t3tools/n4-noise";
+import type { TlsBackend } from "@t3tools/n4-tls";
 
 import { HandshakeFailedError, pairClient } from "./handshake.ts";
 import type { CarrierSocket } from "./mux.ts";
 import {
-  bytesToHex,
   decodeJson,
   decodePairingCode,
   encodeJson,
   PAIRING_PATH_PREFIX,
+  pairingIdentity,
   pairingLookupId,
   pairingPsk,
   parsePairingResponse,
@@ -19,9 +19,8 @@ export interface PairDeviceOptions {
   readonly gatewayUrl: string;
   readonly code: string;
   readonly name: string;
-  readonly staticKeyPair: KeyPair;
+  readonly backend: TlsBackend;
   readonly createSocket: (url: string) => CarrierSocket;
-  readonly random?: RandomBytes | undefined;
   readonly timeoutMs?: number | undefined;
 }
 
@@ -32,12 +31,10 @@ export async function pairDevice(options: PairDeviceOptions): Promise<PairingRes
   const url = new URL(PAIRING_PATH_PREFIX + pairingLookupId(secret), options.gatewayUrl);
   const reply = await pairClient({
     socket: options.createSocket(url.toString()),
+    backend: options.backend,
+    identity: pairingIdentity(secret),
     psk: pairingPsk(secret),
-    request: encodeJson({
-      name: options.name,
-      publicKey: bytesToHex(options.staticKeyPair.publicKey),
-    }),
-    random: options.random,
+    request: encodeJson({ name: options.name }),
     timeoutMs: options.timeoutMs,
   });
   const response = parsePairingResponse(decodeJson(reply));

@@ -1,5 +1,5 @@
 diff --git a/apps/desktop/package.json b/apps/desktop/package.json
-index 1d86ba198b5b1b2ee07a0ac254261fae0323b1c8..bdc7388fad4cfbbdf80dd677cd508f47796126ff 100644
+index 1d86ba198b5b1b2ee07a0ac254261fae0323b1c8..f0402dffd8edf3d64d91db8c24ec3897db5ca267 100644
 --- a/apps/desktop/package.json
 +++ b/apps/desktop/package.json
 @@ -18,6 +18,9 @@
@@ -8,7 +8,7 @@ index 1d86ba198b5b1b2ee07a0ac254261fae0323b1c8..bdc7388fad4cfbbdf80dd677cd508f47
      "@t3tools/contracts": "workspace:*",
 +    "@t3tools/n4-build": "workspace:*",
 +    "@t3tools/n4-gateway": "workspace:*",
-+    "@t3tools/n4-noise": "workspace:*",
++    "@t3tools/n4-tls": "workspace:*",
      "@t3tools/shared": "workspace:*",
      "@t3tools/ssh": "workspace:*",
      "@t3tools/tailscale": "workspace:*",

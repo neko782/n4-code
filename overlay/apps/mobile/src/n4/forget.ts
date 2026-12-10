@@ -23,7 +23,14 @@ export async function withN4Removal(
     return;
   }
   const entry = appAtomRegistry.get(environmentCatalog.catalogValueAtom).entries.get(environmentId);
-  const fingerprint = await n4IdentityFingerprint().catch(() => null);
+  const httpBaseUrls = (entry ? connectionRoutes(entry) : []).flatMap((route) => {
+    const httpBaseUrl = routeHttpBaseUrl(route);
+    return httpBaseUrl === null ? [] : [httpBaseUrl];
+  });
+  let fingerprint: string | null = null;
+  for (const httpBaseUrl of httpBaseUrls) {
+    fingerprint ??= await n4IdentityFingerprint(httpBaseUrl).catch(() => null);
+  }
   if (fingerprint) {
     await Promise.race([
       runAtomCommand(
@@ -36,8 +43,7 @@ export async function withN4Removal(
     ]);
   }
   await remove();
-  for (const route of entry ? connectionRoutes(entry) : []) {
-    const httpBaseUrl = routeHttpBaseUrl(route);
-    if (httpBaseUrl !== null) await forgetN4Server(httpBaseUrl).catch(() => undefined);
+  for (const httpBaseUrl of httpBaseUrls) {
+    await forgetN4Server(httpBaseUrl).catch(() => undefined);
   }
 }

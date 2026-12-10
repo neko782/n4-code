@@ -1,23 +1,14 @@
-// @effect-diagnostics globalTimers:off extendsNativeError:off - Plain runtime shared with the React Native proxy, outside any Effect runtime.
-import {
-  HandshakeState,
-  N4_PAIRING_PATTERN,
-  N4_SESSION_PATTERN,
-  NoiseTransport,
-  type KeyPair,
-  type RandomBytes,
-} from "@t3tools/n4-noise";
+// @effect-diagnostics extendsNativeError:off - Plain runtime shared with the React Native proxy, outside any Effect runtime.
+import { acceptTls, connectTls, type TlsBackend, type TlsConnection } from "@t3tools/n4-tls";
 
 import { carrierBytes, MuxSession, type CarrierSocket, type MuxStream } from "./mux.ts";
-import { PROLOGUE } from "./protocol.ts";
-
-const HANDSHAKE_TIMEOUT_MS = 15_000;
+import { CARRIER_CHUNK_LEN, encodeMessage, MessageReader } from "./protocol.ts";
 
 interface Terminable {
   terminate?: () => void;
 }
 
-// A rejected or failed handshake gets no WebSocket close frame, just a dropped connection.
+/** Drops the WebSocket without a close frame. */
 function drop(socket: CarrierSocket): void {
   const terminate = (socket as CarrierSocket & Terminable).terminate;
   if (typeof terminate === "function") terminate.call(socket);
@@ -28,293 +19,241 @@ export class HandshakeFailedError extends Error {
   override readonly name = "HandshakeFailedError";
 }
 
+const reasonOf = (error: unknown) => (error instanceof Error ? error.message : "handshake failed");
+
+/** Runs TLS over a WebSocket: one binary message per chunk of ciphertext, in either direction. */
+function overWebSocket(
+  socket: CarrierSocket,
+  open: (carrier: { send: (bytes: Uint8Array) => void; close: () => void }) => TlsConnection,
+): TlsConnection {
+  socket.binaryType = "arraybuffer";
+  const connection = open({
+    // TLS may flush many records at once; carrier messages stay well under peers' maxPayload.
+    send: (bytes) => {
+      for (let offset = 0; offset < bytes.length; offset += CARRIER_CHUNK_LEN) {
+        if (socket.readyState !== 1) return;
+        socket.send(bytes.subarray(offset, offset + CARRIER_CHUNK_LEN));
+      }
+    },
+    close: () => socket.close(1000),
+  });
+  socket.addEventListener("message", (event) => {
+    try {
+      connection.receive(carrierBytes(event.data));
+    } catch {
+      drop(socket);
+      connection.carrierClosed();
+    }
+  });
+  socket.addEventListener("close", () => connection.carrierClosed());
+  socket.addEventListener("error", () => {
+    drop(socket);
+    connection.carrierClosed();
+  });
+  return connection;
+}
+
+/** Waits for a client WebSocket to open, then starts TLS on it. */
+function whenOpen(socket: CarrierSocket, start: () => void): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (socket.readyState === 1) {
+      start();
+      resolve();
+      return;
+    }
+    socket.addEventListener("open", () => {
+      start();
+      resolve();
+    });
+    socket.addEventListener("close", () => reject(new HandshakeFailedError("connection closed")));
+    socket.addEventListener("error", () => reject(new HandshakeFailedError("connection error")));
+  });
+}
+
 export interface ConnectClientOptions {
   /** A freshly created WebSocket to the gateway; it may still be connecting. */
   readonly socket: CarrierSocket;
-  readonly serverStaticKey: Uint8Array;
-  readonly staticKeyPair: KeyPair;
+  readonly backend: TlsBackend;
+  /** The device id, which is its PSK identity. */
+  readonly identity: string;
   readonly psk: Uint8Array;
-  readonly random?: RandomBytes | undefined;
   readonly timeoutMs?: number | undefined;
+  readonly onControl?: ((message: unknown) => void) | undefined;
   readonly onClose?: ((reason: string) => void) | undefined;
 }
 
-export function connectClient(options: ConnectClientOptions): Promise<MuxSession> {
-  const { socket } = options;
-  socket.binaryType = "arraybuffer";
-  const handshake = new HandshakeState({
-    pattern: N4_SESSION_PATTERN,
-    initiator: true,
-    prologue: PROLOGUE,
-    staticKeyPair: options.staticKeyPair,
-    remoteStaticKey: options.serverStaticKey,
-    psk: options.psk,
-    random: options.random,
-  });
-  return new Promise((resolve, reject) => {
-    let session: MuxSession | undefined;
-    const fail = (reason: string) => {
-      if (session) return;
-      clearTimeout(timer);
-      drop(socket);
-      reject(new HandshakeFailedError(reason));
-    };
-    const timer = setTimeout(
-      () => fail("handshake timed out"),
-      options.timeoutMs ?? HANDSHAKE_TIMEOUT_MS,
+export async function connectClient(options: ConnectClientOptions): Promise<MuxSession> {
+  let connection: TlsConnection | undefined;
+  await whenOpen(options.socket, () => {
+    connection = overWebSocket(options.socket, (carrier) =>
+      connectTls({
+        backend: options.backend,
+        carrier,
+        identity: options.identity,
+        psk: options.psk,
+        timeoutMs: options.timeoutMs,
+      }),
     );
-    socket.addEventListener("open", () => {
-      try {
-        socket.send(handshake.writeMessage());
-      } catch (error) {
-        fail(error instanceof Error ? error.message : "handshake failed");
-      }
-    });
-    socket.addEventListener("message", (event) => {
-      if (session) {
-        session.receive(carrierBytes(event.data));
-        return;
-      }
-      try {
-        handshake.readMessage(carrierBytes(event.data));
-        clearTimeout(timer);
-        session = new MuxSession({
-          role: "client",
-          socket,
-          transport: new NoiseTransport(handshake.split()),
-          onClose: options.onClose,
-        });
-        resolve(session);
-      } catch (error) {
-        fail(error instanceof Error ? error.message : "handshake failed");
-      }
-    });
-    socket.addEventListener("close", () => {
-      if (session) session.close("carrier closed");
-      else fail("connection closed during handshake");
-    });
-    socket.addEventListener("error", () => fail("connection error"));
+  });
+  const live = connection!;
+  await live.secure.catch((error: unknown) => {
+    throw new HandshakeFailedError(reasonOf(error));
+  });
+  return new MuxSession({
+    role: "client",
+    connection: live,
+    onControl: options.onControl,
+    onClose: options.onClose,
   });
 }
 
 export interface AuthorizedPeer {
   readonly psk: Uint8Array;
-  readonly onConfirmed?: (() => void) | undefined;
+  /** The handshake finished, which proves the device holds this PSK. */
+  readonly onConfirmed?: ((session: MuxSession) => void) | undefined;
   readonly onClose?: ((reason: string) => void) | undefined;
 }
 
 export interface AcceptClientOptions {
   /** An open server-side WebSocket. */
   readonly socket: CarrierSocket;
-  readonly staticKeyPair: KeyPair;
-  /** Returns the device's PSK, or undefined to drop the connection without a reply. */
-  readonly authorize: (
-    remoteStaticKey: Uint8Array,
-  ) => AuthorizedPeer | undefined | Promise<AuthorizedPeer | undefined>;
+  readonly backend: TlsBackend;
+  /** The peer for a PSK identity, or undefined to refuse it. Must answer synchronously. */
+  readonly authorize: (identity: string) => AuthorizedPeer | undefined;
   readonly onStream: (stream: MuxStream) => void;
-  readonly random?: RandomBytes | undefined;
   readonly timeoutMs?: number | undefined;
 }
 
-/** Resolves with the session, or undefined when the client was dropped. */
-export function acceptClient(options: AcceptClientOptions): Promise<MuxSession | undefined> {
-  const { socket } = options;
-  socket.binaryType = "arraybuffer";
-  const handshake = new HandshakeState({
-    pattern: N4_SESSION_PATTERN,
-    initiator: false,
-    prologue: PROLOGUE,
-    staticKeyPair: options.staticKeyPair,
-    random: options.random,
+/** Resolves with the session, or undefined when the client was refused. */
+export async function acceptClient(options: AcceptClientOptions): Promise<MuxSession | undefined> {
+  let peer: AuthorizedPeer | undefined;
+  const connection = overWebSocket(options.socket, (carrier) =>
+    acceptTls({
+      backend: options.backend,
+      carrier,
+      timeoutMs: options.timeoutMs,
+      lookup: (identity) => {
+        peer = options.authorize(identity);
+        return peer?.psk;
+      },
+    }),
+  );
+  const info = await connection.secure.catch(() => undefined);
+  if (!info || !peer) {
+    drop(options.socket);
+    return undefined;
+  }
+  const authorized = peer;
+  const session = new MuxSession({
+    role: "gateway",
+    connection,
+    identity: info.identity,
+    onStream: options.onStream,
+    onClose: authorized.onClose,
   });
-  return new Promise((resolve) => {
-    let state: "awaiting" | "authorizing" | "done" = "awaiting";
-    let session: MuxSession | undefined;
-    const dropClient = () => {
-      if (state === "done") return;
-      state = "done";
-      clearTimeout(timer);
-      drop(socket);
-      resolve(undefined);
-    };
-    const timer = setTimeout(dropClient, options.timeoutMs ?? HANDSHAKE_TIMEOUT_MS);
-
-    const authorize = async (message: Uint8Array) => {
-      state = "authorizing";
-      handshake.readMessage(message);
-      const remoteStaticKey = handshake.remoteStaticKey;
-      const peer = remoteStaticKey ? await options.authorize(remoteStaticKey) : undefined;
-      if (!peer || state !== "authorizing") return dropClient();
-      handshake.setPsk(peer.psk);
-      const reply = handshake.writeMessage();
-      session = new MuxSession({
-        role: "gateway",
-        socket,
-        transport: new NoiseTransport(handshake.split()),
-        onStream: options.onStream,
-        onConfirmed: peer.onConfirmed,
-        onClose: peer.onClose,
-      });
-      state = "done";
-      clearTimeout(timer);
-      socket.send(reply);
-      resolve(session);
-    };
-
-    socket.addEventListener("message", (event) => {
-      if (session) {
-        session.receive(carrierBytes(event.data));
-        return;
-      }
-      // Anything but exactly one handshake message before our reply is a protocol violation.
-      if (state !== "awaiting") return dropClient();
-      let message: Uint8Array;
-      try {
-        message = carrierBytes(event.data);
-      } catch {
-        return dropClient();
-      }
-      authorize(message).catch(dropClient);
-    });
-    socket.addEventListener("close", () => {
-      if (session) session.close("carrier closed");
-      else dropClient();
-    });
-    socket.addEventListener("error", () => {
-      if (session) session.close("carrier error");
-      else dropClient();
-    });
-  });
+  authorized.onConfirmed?.(session);
+  return session;
 }
 
-const errorReason = (error: unknown) => (error instanceof Error ? error.message : "pairing failed");
+/** One request and one reply over a finished TLS connection. */
+function exchangeOnce(connection: TlsConnection, onMessage: (message: Uint8Array) => void): void {
+  const reader = new MessageReader();
+  connection.onData = (plaintext) => {
+    try {
+      const [message] = reader.push(plaintext);
+      if (message) onMessage(message);
+    } catch {
+      connection.close();
+    }
+  };
+}
 
 export interface PairClientOptions {
   /** A freshly created WebSocket to the gateway's pairing path; it may still be connecting. */
   readonly socket: CarrierSocket;
+  readonly backend: TlsBackend;
+  readonly identity: string;
   readonly psk: Uint8Array;
   readonly request: Uint8Array;
-  readonly random?: RandomBytes | undefined;
   readonly timeoutMs?: number | undefined;
 }
 
-/** Runs the pairing handshake, sends one request and resolves with the server's one reply. */
-export function pairClient(options: PairClientOptions): Promise<Uint8Array> {
-  const { socket } = options;
-  socket.binaryType = "arraybuffer";
-  const handshake = new HandshakeState({
-    pattern: N4_PAIRING_PATTERN,
-    initiator: true,
-    prologue: PROLOGUE,
-    psk: options.psk,
-    random: options.random,
+/** Proves the pairing code over TLS, sends one request and resolves with the server's reply. */
+export async function pairClient(options: PairClientOptions): Promise<Uint8Array> {
+  let connection: TlsConnection | undefined;
+  await whenOpen(options.socket, () => {
+    connection = overWebSocket(options.socket, (carrier) =>
+      connectTls({
+        backend: options.backend,
+        carrier,
+        identity: options.identity,
+        psk: options.psk,
+        timeoutMs: options.timeoutMs,
+      }),
+    );
+  });
+  const live = connection!;
+  await live.secure.catch((error: unknown) => {
+    throw new HandshakeFailedError(reasonOf(error));
   });
   return new Promise((resolve, reject) => {
-    let transport: NoiseTransport | undefined;
-    let settled = false;
-    const finish = (error: string | undefined, reply?: Uint8Array) => {
-      if (settled) return;
-      settled = true;
-      clearTimeout(timer);
-      transport?.close();
-      if (error === undefined && reply) {
-        socket.close();
-        resolve(reply);
-      } else {
-        drop(socket);
-        reject(new HandshakeFailedError(error ?? "pairing failed"));
-      }
-    };
-    const timer = setTimeout(
-      () => finish("pairing timed out"),
-      options.timeoutMs ?? HANDSHAKE_TIMEOUT_MS,
-    );
-    socket.addEventListener("open", () => {
-      try {
-        socket.send(handshake.writeMessage());
-      } catch (error) {
-        finish(errorReason(error));
-      }
+    exchangeOnce(live, (reply) => {
+      live.onClose = undefined;
+      live.close();
+      resolve(reply);
     });
-    socket.addEventListener("message", (event) => {
-      try {
-        const message = carrierBytes(event.data);
-        if (!transport) {
-          handshake.readMessage(message);
-          transport = new NoiseTransport(handshake.split());
-          socket.send(transport.encrypt(options.request));
-          return;
-        }
-        finish(undefined, transport.decrypt(message));
-      } catch (error) {
-        finish(errorReason(error));
-      }
-    });
-    socket.addEventListener("close", () => finish("the server closed the pairing connection"));
-    socket.addEventListener("error", () => finish("connection error"));
+    live.onClose = () =>
+      reject(new HandshakeFailedError("the server closed the pairing connection"));
+    live.write(encodeMessage(options.request));
   });
 }
 
 export interface AcceptPairingOptions {
   /** An open server-side WebSocket on the pairing path. */
   readonly socket: CarrierSocket;
+  readonly backend: TlsBackend;
+  readonly identity: string;
   readonly psk: Uint8Array;
   /** Called once the device proved it holds the code; undefined drops it without a reply. */
   readonly handle: (request: Uint8Array) => Promise<Uint8Array | undefined>;
-  readonly random?: RandomBytes | undefined;
   readonly timeoutMs?: number | undefined;
 }
 
 /** Resolves true when the device was answered, false when it was dropped. */
-export function acceptPairing(options: AcceptPairingOptions): Promise<boolean> {
-  const { socket } = options;
-  socket.binaryType = "arraybuffer";
-  const handshake = new HandshakeState({
-    pattern: N4_PAIRING_PATTERN,
-    initiator: false,
-    prologue: PROLOGUE,
-    psk: options.psk,
-    random: options.random,
-  });
+export async function acceptPairing(options: AcceptPairingOptions): Promise<boolean> {
+  const connection = overWebSocket(options.socket, (carrier) =>
+    acceptTls({
+      backend: options.backend,
+      carrier,
+      timeoutMs: options.timeoutMs,
+      lookup: (identity) => (identity === options.identity ? options.psk : undefined),
+    }),
+  );
+  if (!(await connection.secure.then(() => true).catch(() => false))) {
+    drop(options.socket);
+    return false;
+  }
   return new Promise((resolve) => {
-    let state: "handshake" | "request" | "handling" | "done" = "handshake";
-    let transport: NoiseTransport | undefined;
-    const finish = (answered: boolean) => {
-      if (state === "done") return;
-      state = "done";
-      clearTimeout(timer);
-      transport?.close();
-      if (!answered) drop(socket);
-      resolve(answered);
+    let handled = false;
+    connection.onClose = () => {
+      if (!handled) resolve(false);
     };
-    const timer = setTimeout(() => finish(false), options.timeoutMs ?? HANDSHAKE_TIMEOUT_MS);
-
-    const handle = async (request: Uint8Array) => {
-      const reply = await options.handle(request);
-      if (!reply || state !== "handling" || !transport) return finish(false);
-      socket.send(transport.encrypt(reply));
-      finish(true);
-    };
-
-    socket.addEventListener("message", (event) => {
-      try {
-        const message = carrierBytes(event.data);
-        if (state === "handshake") {
-          handshake.readMessage(message);
-          const reply = handshake.writeMessage();
-          transport = new NoiseTransport(handshake.split());
-          state = "request";
-          socket.send(reply);
-          return;
-        }
-        if (state !== "request" || !transport) return finish(false);
-        state = "handling";
-        handle(transport.decrypt(message)).catch(() => finish(false));
-      } catch {
-        finish(false);
-      }
+    exchangeOnce(connection, (request) => {
+      if (handled) return;
+      handled = true;
+      options
+        .handle(request)
+        .then((reply) => {
+          if (!reply) throw new Error("refused");
+          connection.write(encodeMessage(reply));
+          connection.close();
+          resolve(true);
+        })
+        .catch(() => {
+          drop(options.socket);
+          connection.close();
+          resolve(false);
+        });
     });
-    socket.addEventListener("close", () => finish(false));
-    socket.addEventListener("error", () => finish(false));
   });
 }

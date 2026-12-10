@@ -8,28 +8,34 @@ devices to that loopback listener.
 ## Shape
 
 ```
-app ──TCP──▶ client proxy 127.0.0.1:<port> ══ WebSocket carrying Noise ══▶ gateway ──TCP──▶ server 127.0.0.1
+app ──TCP──▶ client proxy 127.0.0.1:<port> ══ WebSocket carrying TLS 1.3 ══▶ gateway ──TCP──▶ server 127.0.0.1
 ```
 
 - **Byte streams, not HTTP.** Every TCP connection the app opens to the client proxy becomes one
   stream, piped unchanged to the server's loopback port. HTTP keep-alive, WebSocket upgrades, and
   SSE all work, and the `Host` header the server sees is the client proxy's, so URLs the server
   builds (DPoP `htu`, OAuth, pairing links) point back at the proxy.
-- **Upstream auth is untouched.** A Noise session proves the device is paired; every request
-  inside it still authenticates with the normal session, ticket, or DPoP credentials. Loopback
-  peers get no extra trust in the server.
-- **One carrier message, one Noise message.** The first client message is Noise message 1, the
-  first gateway message is message 2, and everything after is a transport message. See
-  `@t3tools/n4-noise` for the protocol.
+- **Upstream auth is untouched.** A TLS session proves the device is paired; every request inside
+  it still authenticates with the normal session, ticket, or DPoP credentials. Loopback peers get
+  no extra trust in the server.
+- **TLS over a WebSocket.** Binary WebSocket messages carry raw TLS records in either direction,
+  in pieces of at most 64 KiB that need not align with records; the WebSocket adds nothing but
+  framing. The channel is
+  `@t3tools/n4-tls`: TLS 1.3, external PSK with `psk_dhe_ke` over `SecP384r1MLKEM1024`,
+  `TLS_CHACHA20_POLY1305_SHA256`, no certificates, tickets or early data. Its README explains each
+  choice. Inside TLS every message is `length (u32 BE) ‖ payload`.
 
 ## Gateway rules
 
-- Plain HTTP to the public port gets no response. A WebSocket upgrade gets `101` and nothing else
-  until the device's static key is on the allowlist (`N4Devices.authorize`); an unknown key,
-  paused remote access, or any malformed handshake is dropped without a close frame.
-- The session counts as established (and the device as seen) only after the first transport frame
-  decrypts, because a replayed message 1 still produces a message 2.
-- Revoking a device must also call `closeSessions` so live sessions end immediately.
+- Plain HTTP to the public port gets no response. A WebSocket upgrade gets `101` and then only the
+  TLS handshake. The PSK identity is the device id; an unknown or revoked id, a wrong PSK, paused
+  remote access, or any other handshake failure drops the socket without a close frame.
+- The handshake itself proves the device holds its PSK (the client's Finished is checked before
+  the server has a session), so the device counts as seen once it completes.
+- Revoking a device deletes its PSK and calls `closeSessions`, so live sessions end immediately and
+  the next handshake fails. Tickets are off, so no earlier session can resume without the PSK.
+- The PSK identity travels in the clear: an observer on the path learns which paired device is
+  connecting (a random UUID), never its key or traffic.
 
 ## Pairing
 
@@ -41,33 +47,48 @@ while remote access is not paused. Everything the device learns comes from the s
    only a server holding the code answers, with the gateway port sealed by ChaCha20-Poly1305. A
    paired device asks the same way with the directory key it got at pairing. Otherwise it uses
    n4-meet or an address the user typed.
-2. **Prove the code.** A WebSocket to `/pair/<lookup id>` runs `NNhfs+psk0` with a PSK derived from
-   the secret. The first device that completes the handshake spends the code, whether or not the
-   rest succeeds.
-3. **Exchange identities.** Inside the channel the device sends `{name, publicKey}`; the server
-   adds it to the allowlist with a fresh PSK and replies with its static key, that PSK, the
-   n4-meet directory key, and a one-time upstream pairing credential. The device redeems the
-   credential through its first `IKhfs+psk2` session like any other paired client.
+2. **Prove the code.** A WebSocket to `/pair/<lookup id>` runs one TLS handshake whose PSK is
+   `HKDF-BLAKE2b(secret, "n4code pairing psk")` and whose identity is the lookup id. The first
+   device that completes it spends the code, whether or not the rest succeeds.
+3. **Get credentials.** Inside that connection the device sends `{name}`; the server creates a
+   random device id and a fresh 32-byte PSK and replies with them, the n4-meet directory key, and
+   a one-time upstream pairing credential. The device redeems the credential through its first
+   session like any other paired client.
+
+Both ends show a device by its fingerprint, the first 8 bytes of BLAKE2b keyed with the PSK over
+`"n4code device fingerprint " ‖ device id`. It needs no key pair, both ends can compute it, it
+changes when a device pairs again, and it reveals nothing about the PSK.
+
+Devices and PSKs live in the server's secret store (`n4-devices`); clients keep theirs in Electron
+`safeStorage` (desktop) or the OS keystore (mobile). Stores from the Noise gateway are dropped with
+a warning: those devices pair again.
 
 ## Off the LAN: tunnel and n4-meet
 
 The server makes the gateway public with a Cloudflare quick tunnel by default (`N4_TUNNEL=off`
 turns it off), or the user's named tunnel with `N4_TUNNEL_TOKEN` and `N4_TUNNEL_HOSTNAME`, plus any
 address in `N4_PUBLIC_URL` (comma-separated). cloudflared is upstream's pinned, checksum-verified
-release, installed on first use. The tunnel carries only Noise frames.
+release, installed on first use. The tunnel carries only TLS records.
 
 Quick-tunnel hostnames change on every restart, so the server publishes its public URLs to the
 n4-meet directory (`N4_MEET_URL`, default `N4_BRAND.meetUrl`; empty turns it off). Each record
-sits under a self-certifying id, the BLAKE2b hash of an Ed448 key derived from the secret, so the
-directory can check writes without accounts. The URLs inside are sealed with a key derived from
-the same secret. The server writes the directory-key record when its URLs change, when remote
+sits under an id that is the BLAKE2b hash of a write token derived from the secret, so the
+directory can check writes without accounts. The URLs inside are sealed with a separate key
+derived from the same secret (`src/meet.ts`). The server writes the directory-key record when its URLs change, when remote
 access is paused (a withdrawal) or resumed, and weekly; and a pairing-code record while a code is
 pending. Devices look up only after the LAN finds nothing, and a saved server's proxy looks it up
 again when a connect fails, then retries at the new address.
 
 The directory sees which ids are written and read and from where, never the hostname. A paired
-device holds the directory key, so it could overwrite the record; the Noise handshake still
-authenticates the server, so the worst it can do is make lookups fail.
+device holds the directory key, so it could overwrite the record; the TLS handshake still
+authenticates the server through the PSK, so the worst it can do is make lookups fail.
+
+Revoking a device also rotates the directory key: the server withdraws the old record, announces
+under the new key, and sends the new key to every connected device as a control message. A device
+that was offline still holds the old key; it reaches the server on the LAN (the server keeps
+answering LAN discovery for its last few keys) or at its saved or a typed address, and gets the new
+key when its session opens. Until then n4-meet can't find the server for it. A revoked device keeps
+an old key that no longer names a live record.
 
 Upstream sessions created this way keep the normal paired-client subject so they renew; their
 client label ends in `· N4 <fingerprint>`, which is how revoking the device finds and revokes them.
@@ -77,26 +98,29 @@ listing needs `access:read`; pairing, renaming, revoking and pausing need `acces
 
 ## Stream protocol
 
-Each transport plaintext is `type (u8) ‖ stream id (u32 BE) ‖ body`.
+Each message inside TLS is `type (u8) ‖ stream id (u32 BE) ‖ body`.
 
 | Type | Name      | Body            | Notes                                                    |
 | ---- | --------- | --------------- | -------------------------------------------------------- |
 | 1    | Open      | —               | Client only; odd ids, strictly increasing. Max 128 open. |
-| 2    | Data      | bytes (≤ 65514) | Counts against the receiver's window.                    |
+| 2    | Data      | bytes (≤ 65531) | Counts against the receiver's window.                    |
 | 3    | Credit    | u32             | Returns window once data reached the socket.             |
 | 4    | End       | —               | Half-close; a stream ends when both sides sent End.      |
 | 5    | Reset     | —               | Abort; also the answer to an Open over the limit.        |
 | 6/7  | Ping/Pong | opaque          | Client pings every 20 s; idle sessions close.            |
+| 8    | Control   | JSON            | Gateway only, stream 0: a rotated directory key.         |
 
 Each stream starts with a 256 KiB window per direction. A sender that runs out of credit pauses
-its socket; a receiver that gets more than it granted, an Open for a reused id, or any frame that
-fails to decrypt tears the whole session down.
+its socket; a receiver that gets more than it granted, an Open for a reused id, or any malformed
+frame tears the whole session down. A TLS alert or a failed record does the same.
 
 ## Leak test
 
 `src/leak.test.ts` starts a real N4 server, sends a paired device's authenticated HTTP and
-WebSocket traffic through a capturing relay, and rebuilds the device's handshake from its seeded
-randomness to decrypt every captured message. It fails if any byte after the upgrade is not part
-of a Noise message, if a credential appears in the raw capture, or if the server listens beyond
-loopback anywhere but the gateway over TCP. `src/pairing.test.ts` pairs, discovers, revokes and
-pauses against a real server, and pairs and reconnects through a stand-in n4-meet directory.
+WebSocket traffic through a capturing relay, and parses every captured byte as TLS records. It
+fails if anything after the upgrade is not a TLS record, if the ClientHello offers anything but TLS
+1.3, `SecP384r1MLKEM1024`, ChaCha20-Poly1305 and `psk_dhe_ke`, or offers early data, if the server
+does not pick the PSK and the hybrid key share, if a credential or the PSK appears in the capture,
+or if the server listens beyond loopback anywhere but the gateway over TCP. `src/pairing.test.ts`
+pairs, discovers, revokes (including key rotation and lockout) and pauses against a real server,
+and pairs and reconnects through a stand-in n4-meet directory.

@@ -2,15 +2,19 @@
 import * as NodeHttp from "node:http";
 import * as NodeNet from "node:net";
 
-import { MAX_MESSAGE_LEN, type KeyPair, type RandomBytes } from "@t3tools/n4-noise";
+import type { TlsBackend } from "@t3tools/n4-tls";
+import { defaultNodeBackend } from "@t3tools/n4-tls/node";
 import { WebSocketServer } from "ws";
 
 import { acceptClient, acceptPairing, type AuthorizedPeer } from "../handshake.ts";
 import type { CarrierSocket, MuxSession } from "../mux.ts";
 import { PAIRING_PATH_PREFIX } from "../pairing.ts";
+import { MAX_CARRIER_MESSAGE } from "../protocol.ts";
 import { bridgeSocket } from "../proxyCore.ts";
 
 const MAX_PENDING_HANDSHAKES = 64;
+// One WebSocket message carries whatever ciphertext one TLS write produced: at most a 64 KiB
+// frame plus record overhead. Anything far larger is not ours.
 
 export interface GatewayOptions {
   readonly host: string;
@@ -18,27 +22,28 @@ export interface GatewayOptions {
   /** The unchanged server's loopback listener. */
   readonly upstreamPort: number;
   readonly upstreamHost?: string | undefined;
-  readonly staticKeyPair: KeyPair;
-  readonly authorize: (
-    remoteStaticKey: Uint8Array,
-  ) => AuthorizedPeer | undefined | Promise<AuthorizedPeer | undefined>;
+  /** Defaults to node:tls, or the addon inside Electron. */
+  readonly backend?: TlsBackend | undefined;
+  /** The paired device a PSK identity names; undefined refuses it. Must answer synchronously. */
+  readonly authorize: (identity: string) => AuthorizedPeer | undefined;
   /** The pending pairing a lookup id names; undefined drops the connection. */
   readonly pairing?: ((lookupId: string) => PendingPairing | undefined) | undefined;
-  readonly random?: RandomBytes | undefined;
 }
 
 export interface PendingPairing {
+  readonly identity: string;
   readonly psk: Uint8Array;
   readonly handle: (request: Uint8Array) => Promise<Uint8Array | undefined>;
 }
 
 export interface RunningGateway {
   readonly port: number;
-  readonly publicKey: Uint8Array;
-  /** Closes every live session whose device key matches. */
-  readonly closeSessions: (match: (remoteStaticKey: Uint8Array) => boolean) => number;
-  /** Device keys with a live session. */
-  readonly connectedKeys: () => ReadonlyArray<Uint8Array>;
+  /** Closes every live session whose device id matches. */
+  readonly closeSessions: (match: (deviceId: string) => boolean) => number;
+  /** Sends a notice to every live session. */
+  readonly broadcast: (message: unknown) => void;
+  /** Device ids with a live session. */
+  readonly connectedDevices: () => ReadonlyArray<string>;
   readonly close: () => Promise<void>;
 }
 
@@ -46,13 +51,14 @@ export async function startGateway(options: GatewayOptions): Promise<RunningGate
   const sessions = new Set<MuxSession>();
   let pending = 0;
   const upstreamHost = options.upstreamHost ?? "127.0.0.1";
+  const backend = options.backend ?? defaultNodeBackend();
 
   // Plain HTTP gets no reply at all; only a WebSocket upgrade reaches the handshake.
   const server = NodeHttp.createServer((request) => request.socket.destroy());
   const wss = new WebSocketServer({
     noServer: true,
     perMessageDeflate: false,
-    maxPayload: MAX_MESSAGE_LEN,
+    maxPayload: MAX_CARRIER_MESSAGE,
   });
 
   server.on("upgrade", (request, socket, head) => {
@@ -73,9 +79,10 @@ export async function startGateway(options: GatewayOptions): Promise<RunningGate
       if (pairing) {
         void acceptPairing({
           socket: ws as unknown as CarrierSocket,
+          backend,
+          identity: pairing.identity,
           psk: pairing.psk,
           handle: pairing.handle,
-          random: options.random,
         }).finally(() => {
           pending--;
         });
@@ -83,9 +90,8 @@ export async function startGateway(options: GatewayOptions): Promise<RunningGate
       }
       acceptClient({
         socket: ws as unknown as CarrierSocket,
-        staticKeyPair: options.staticKeyPair,
+        backend,
         authorize: options.authorize,
-        random: options.random,
         onStream: (stream) => {
           const upstream = NodeNet.connect({
             host: upstreamHost,
@@ -120,21 +126,21 @@ export async function startGateway(options: GatewayOptions): Promise<RunningGate
 
   return {
     port,
-    publicKey: options.staticKeyPair.publicKey,
     closeSessions: (match) => {
       let closed = 0;
       for (const session of sessions) {
-        if (session.remoteStaticKey && match(session.remoteStaticKey)) {
+        if (session.identity !== undefined && match(session.identity)) {
           session.close("revoked");
           closed++;
         }
       }
       return closed;
     },
-    connectedKeys: () =>
-      [...sessions].flatMap((session) =>
-        session.remoteStaticKey ? [session.remoteStaticKey] : [],
-      ),
+    broadcast: (message) => {
+      for (const session of sessions) session.sendControl(message);
+    },
+    connectedDevices: () =>
+      [...sessions].flatMap((session) => (session.identity ? [session.identity] : [])),
     close: () =>
       new Promise((resolve) => {
         for (const session of sessions) session.close("gateway stopped");

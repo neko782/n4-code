@@ -65,15 +65,28 @@ const derive = (secret: Uint8Array, info: string, length: number) =>
 export const pairingLookupId = (secret: Uint8Array): string =>
   bytesToHex(derive(secret, "n4code pairing lookup", 16));
 
-/** The NNhfs+psk0 PSK; only a holder of the code completes the handshake. */
+/** The pairing connection's TLS PSK identity is the lookup id, so it reveals nothing more. */
+export const pairingIdentity = pairingLookupId;
+
+/** The pairing connection's TLS PSK; only a holder of the code completes the handshake. */
 export const pairingPsk = (secret: Uint8Array): Uint8Array =>
   derive(secret, "n4code pairing psk", 32);
 
-/** Short, stable label for a device key, shown next to its name. */
-export function keyFingerprint(publicKey: Uint8Array): string {
-  const hex = bytesToHex(blake2b(publicKey, { dkLen: 8 }));
+/**
+ * Short label for a paired device, shown next to its name: keyed BLAKE2b of its id under its
+ * PSK. Both ends can compute it, it changes when the device is paired again, and it can't be
+ * computed or reversed without the PSK.
+ */
+export function deviceFingerprint(deviceId: string, psk: Uint8Array): string {
+  const hex = bytesToHex(
+    blake2b(encoder.encode(`n4code device fingerprint ${deviceId}`), { key: psk, dkLen: 8 }),
+  );
   return hex.match(/.{4}/g)!.join(" ");
 }
+
+/** A device id doubles as its TLS PSK identity. */
+export const isDeviceId = (value: unknown): value is string =>
+  typeof value === "string" && /^[0-9a-f-]{36}$/.test(value);
 
 const SESSION_LABEL_MARKER = " · N4 ";
 
@@ -94,14 +107,13 @@ export function parseN4SessionLabel(
 
 export interface PairingRequest {
   readonly name: string;
-  /** X448 static key, hex. */
-  readonly publicKey: string;
 }
 
 export interface PairingResponse {
+  /** The device's TLS PSK identity from now on. */
   readonly deviceId: string;
   readonly serverName: string;
-  readonly serverPublicKey: string;
+  /** The device's long-term TLS PSK, hex. */
   readonly psk: string;
   readonly directoryKey: string;
   /** One-time upstream pairing credential, redeemed through the tunnel for a session. */
@@ -120,20 +132,17 @@ const isHex = (value: unknown, bytes: number): value is string =>
   typeof value === "string" && value.length === bytes * 2 && /^[0-9a-f]+$/.test(value);
 
 export function parsePairingRequest(value: unknown): PairingRequest | undefined {
-  if (!isRecord(value) || typeof value.name !== "string" || !isHex(value.publicKey, 56)) {
-    return undefined;
-  }
+  if (!isRecord(value) || typeof value.name !== "string") return undefined;
   const name = value.name.trim().slice(0, 64);
-  return name ? { name, publicKey: value.publicKey } : undefined;
+  return name ? { name } : undefined;
 }
 
 export function parsePairingResponse(value: unknown): PairingResponse | undefined {
   if (
     !isRecord(value) ||
-    typeof value.deviceId !== "string" ||
+    !isDeviceId(value.deviceId) ||
     typeof value.serverName !== "string" ||
     typeof value.credential !== "string" ||
-    !isHex(value.serverPublicKey, 56) ||
     !isHex(value.psk, 32) ||
     !isHex(value.directoryKey, 32)
   ) {
@@ -142,11 +151,15 @@ export function parsePairingResponse(value: unknown): PairingResponse | undefine
   return {
     deviceId: value.deviceId,
     serverName: value.serverName,
-    serverPublicKey: value.serverPublicKey,
     psk: value.psk,
     directoryKey: value.directoryKey,
     credential: value.credential,
   };
+}
+
+/** A gateway notice carrying the directory key after it rotated. */
+export function parseDirectoryKeyNotice(value: unknown): string | undefined {
+  return isRecord(value) && isHex(value.directoryKey, 32) ? value.directoryKey : undefined;
 }
 
 export { bytesToHex, hexToBytes };

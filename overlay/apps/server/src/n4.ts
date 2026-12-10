@@ -106,7 +106,7 @@ const layerControl = N4Gateway.layerControl.pipe(
   Layer.provide(ServerSecretStore.layer),
 );
 
-/** The public Noise gateway, parked until the server activates. Empty outside N4 builds. */
+/** The public TLS gateway, parked until the server activates. Empty outside N4 builds. */
 export const layerGateway = isN4Build()
   ? Layer.effectDiscard(ServerActivation.forkParked(N4Gateway.runGateway)).pipe(
       Layer.provide(layerControl),

@@ -48,11 +48,10 @@ export const fromSecretStore = <E>(store: SecretStoreLike<E>): N4Secrets["Servic
 const DEVICES_SECRET = "n4-devices";
 
 export const N4Device = Schema.Struct({
+  /** Random UUID, also the device's TLS PSK identity. */
   id: Schema.String,
   name: Schema.String,
-  /** X448 static key, base64url. */
-  publicKey: Schema.String,
-  /** Per-device Noise PSK, base64url. Never leaves the server after pairing. */
+  /** Per-device TLS PSK, base64url. Sent to the device once, inside the pairing connection. */
   psk: Schema.String,
   pairedAt: Schema.String,
   lastSeenAt: Schema.optional(Schema.String),
@@ -60,7 +59,7 @@ export const N4Device = Schema.Struct({
 export type N4Device = typeof N4Device.Type;
 
 const DeviceFile = Schema.Struct({
-  version: Schema.Literal(1),
+  version: Schema.Literal(2),
   remotePaused: Schema.Boolean,
   devices: Schema.Array(N4Device),
 });
@@ -69,7 +68,18 @@ type DeviceFile = typeof DeviceFile.Type;
 const DeviceFileJson = Schema.fromJsonString(DeviceFile);
 const decodeDeviceFile = Schema.decodeUnknownEffect(DeviceFileJson);
 const encodeDeviceFile = Schema.encodeEffect(DeviceFileJson);
-const EMPTY: DeviceFile = { version: 1, remotePaused: false, devices: [] };
+const EMPTY: DeviceFile = { version: 2, remotePaused: false, devices: [] };
+// Version 1 paired devices by X448 key for the old Noise gateway; they must pair again.
+const isLegacyFile = (json: string) => {
+  try {
+    const parsed: unknown = JSON.parse(json);
+    return (
+      typeof parsed === "object" && parsed !== null && "version" in parsed && parsed.version === 1
+    );
+  } catch {
+    return false;
+  }
+};
 
 export class N4DeviceStoreError extends Schema.TaggedError<N4DeviceStoreError>()(
   "N4DeviceStoreError",
@@ -87,10 +97,8 @@ export const decodeKey = (text: string): Uint8Array =>
 export class N4Devices extends Context.Service<
   N4Devices,
   {
-    /** The PSK for an allowed device, or none when unknown or remote access is paused. */
-    readonly authorize: (
-      publicKey: Uint8Array,
-    ) => Effect.Effect<Option.Option<{ readonly deviceId: string; readonly psk: Uint8Array }>>;
+    /** The PSK for an allowed device id, or none when unknown or remote access is paused. */
+    readonly authorize: (deviceId: string) => Effect.Effect<Option.Option<Uint8Array>>;
     readonly markSeen: (deviceId: string) => Effect.Effect<void, N4DeviceStoreError>;
     readonly add: (device: N4Device) => Effect.Effect<void, N4DeviceStoreError>;
     /** False when no device has that id. */
@@ -113,7 +121,13 @@ export const layerDevices = Layer.effect(
       Effect.flatMap(
         Option.match({
           onNone: () => Effect.succeed(EMPTY),
-          onSome: (bytes) => decodeDeviceFile(new TextDecoder().decode(bytes)),
+          onSome: (bytes) => {
+            const json = new TextDecoder().decode(bytes);
+            if (!isLegacyFile(json)) return decodeDeviceFile(json);
+            return Effect.logWarning(
+              "N4 devices paired before the TLS gateway must pair again",
+            ).pipe(Effect.as(EMPTY));
+          },
         }),
       ),
       Effect.mapError((cause) => new N4DeviceStoreError({ operation: "read", cause })),
@@ -133,14 +147,11 @@ export const layerDevices = Layer.effect(
         }),
       );
 
-    const authorize = Effect.fn("N4Devices.authorize")(function* (publicKey: Uint8Array) {
+    const authorize = Effect.fn("N4Devices.authorize")(function* (deviceId: string) {
       const file = yield* Ref.get(state);
       if (file.remotePaused) return Option.none();
-      const key = encodeKey(publicKey);
-      const device = file.devices.find((candidate) => candidate.publicKey === key);
-      return device
-        ? Option.some({ deviceId: device.id, psk: decodeKey(device.psk) })
-        : Option.none();
+      const device = file.devices.find((candidate) => candidate.id === deviceId);
+      return device ? Option.some(decodeKey(device.psk)) : Option.none();
     });
 
     const markSeen = Effect.fn("N4Devices.markSeen")(function* (deviceId: string) {
@@ -156,10 +167,7 @@ export const layerDevices = Layer.effect(
     const add = Effect.fn("N4Devices.add")(function* (device: N4Device) {
       yield* update((file) => ({
         ...file,
-        devices: [
-          ...file.devices.filter((existing) => existing.publicKey !== device.publicKey),
-          device,
-        ],
+        devices: [...file.devices.filter((existing) => existing.id !== device.id), device],
       }));
     });
 

@@ -2,7 +2,7 @@
 import * as NodeHttp from "node:http";
 import * as NodeNet from "node:net";
 
-import { generateKeyPair } from "@t3tools/n4-noise";
+import { backends } from "@t3tools/n4-tls/testkit";
 import { afterEach, describe, expect, it } from "vite-plus/test";
 import { WebSocket, WebSocketServer } from "ws";
 
@@ -41,104 +41,134 @@ async function startUpstream() {
   return address.port;
 }
 
-async function setup(options: { readonly allow?: boolean } = {}) {
-  const upstreamPort = await startUpstream();
-  const server = generateKeyPair();
-  const device = generateKeyPair();
-  const psk = new Uint8Array(32).fill(3);
-  const confirmed: string[] = [];
-  const gateway: RunningGateway = await startGateway({
-    host: "127.0.0.1",
-    port: 0,
-    upstreamPort,
-    staticKeyPair: server,
-    authorize: (key) =>
-      options.allow !== false && Buffer.from(key).equals(Buffer.from(device.publicKey))
-        ? { psk, onConfirmed: () => confirmed.push("device") }
-        : undefined,
-  });
-  cleanups.push(gateway.close);
-  const proxy: RunningClientProxy = await startClientProxy({
-    url: `ws://127.0.0.1:${gateway.port}/`,
-    serverStaticKey: server.publicKey,
-    staticKeyPair: device,
-    psk,
-  });
-  cleanups.push(proxy.close);
-  return { gateway, proxy, device, confirmed };
-}
+const DEVICE_ID = "0b6f3c9e-5a7d-4e21-9c3b-2f8a1d4e6b70";
+type Backend = ReturnType<typeof backends>[number];
+// With the addon built, each side runs it against node:tls on the other.
+const pairs: ReadonlyArray<readonly [server: Backend, client: Backend]> =
+  backends().length > 1
+    ? [
+        [backends()[1]!, backends()[0]!],
+        [backends()[0]!, backends()[1]!],
+      ]
+    : [[backends()[0]!, backends()[0]!]];
 
-function openWebSocket(url: string): Promise<WebSocket> {
-  return new Promise((resolve, reject) => {
-    const socket = new WebSocket(url);
-    socket.once("open", () => resolve(socket));
-    socket.once("error", reject);
-  });
-}
-
-describe("gateway and client proxy", () => {
-  it("forwards HTTP with the app's Host header untouched", async () => {
-    const { proxy, confirmed } = await setup();
-    const response = await fetch(`${proxy.origin}/hello?x=1`);
-    expect(await response.json()).toEqual({ host: `127.0.0.1:${proxy.port}`, url: "/hello?x=1" });
-    expect(confirmed).toEqual(["device"]);
-  });
-
-  it("streams large bodies both ways under flow control", async () => {
-    const { proxy } = await setup();
-    const body = new Uint8Array(5 * 1024 * 1024).map((_, index) => index % 251);
-    const response = await fetch(`${proxy.origin}/echo`, { method: "POST", body });
-    expect(Buffer.from(await response.arrayBuffer()).equals(Buffer.from(body))).toBe(true);
-  });
-
-  it("carries concurrent requests in one session", async () => {
-    const { proxy } = await setup();
-    const results = await Promise.all(
-      Array.from({ length: 24 }, (_, index) =>
-        fetch(`${proxy.origin}/n/${index}`).then((response) => response.json()),
-      ),
-    );
-    expect(results.map((result) => result.url)).toEqual(
-      Array.from({ length: 24 }, (_, index) => `/n/${index}`),
-    );
-  });
-
-  it("upgrades WebSockets through the tunnel", async () => {
-    const { proxy } = await setup();
-    const socket = await openWebSocket(`ws://127.0.0.1:${proxy.port}/ws`);
-    const reply = new Promise<string>((resolve) =>
-      socket.once("message", (data) => resolve(String(data))),
-    );
-    socket.send("through noise");
-    expect(await reply).toBe("through noise");
-    socket.close();
-  });
-
-  it("drops a device that is not on the allowlist", async () => {
-    const { proxy } = await setup({ allow: false });
-    await expect(fetch(`${proxy.origin}/`)).rejects.toThrow();
-  });
-
-  it("closes live sessions on revocation", async () => {
-    const { gateway, proxy, device } = await setup();
-    const socket = await openWebSocket(`ws://127.0.0.1:${proxy.port}/ws`);
-    const closed = new Promise((resolve) => socket.once("close", resolve));
-    expect(
-      gateway.closeSessions((key) => Buffer.from(key).equals(Buffer.from(device.publicKey))),
-    ).toBe(1);
-    await closed;
-  });
-
-  it("answers plain HTTP to the public port with nothing", async () => {
-    const { gateway } = await setup();
-    const received = await new Promise<string>((resolve) => {
-      const socket = NodeNet.connect(gateway.port, "127.0.0.1", () =>
-        socket.write("GET / HTTP/1.1\r\nHost: x\r\n\r\n"),
-      );
-      let data = "";
-      socket.on("data", (chunk) => (data += String(chunk)));
-      socket.on("close", () => resolve(data));
+describe.each(
+  pairs.map(([server, client]) => ({
+    serverBackend: server,
+    clientBackend: client,
+    names: `${server.name} ← ${client.name}`,
+  })),
+)("gateway ← client proxy: $names", ({ serverBackend, clientBackend }) => {
+  async function setup(options: { readonly allow?: boolean } = {}) {
+    const upstreamPort = await startUpstream();
+    const psk = new Uint8Array(32).fill(3);
+    const confirmed: string[] = [];
+    const notices: unknown[] = [];
+    const gateway: RunningGateway = await startGateway({
+      host: "127.0.0.1",
+      port: 0,
+      upstreamPort,
+      backend: serverBackend,
+      authorize: (identity) =>
+        options.allow !== false && identity === DEVICE_ID
+          ? { psk, onConfirmed: () => confirmed.push(identity) }
+          : undefined,
     });
-    expect(received).toBe("");
+    cleanups.push(gateway.close);
+    const proxy: RunningClientProxy = await startClientProxy({
+      url: `ws://127.0.0.1:${gateway.port}/`,
+      backend: clientBackend,
+      identity: DEVICE_ID,
+      psk,
+      onControl: (message) => notices.push(message),
+    });
+    cleanups.push(proxy.close);
+    return { gateway, proxy, confirmed, notices };
+  }
+
+  function openWebSocket(url: string): Promise<WebSocket> {
+    return new Promise((resolve, reject) => {
+      const socket = new WebSocket(url);
+      socket.once("open", () => resolve(socket));
+      socket.once("error", reject);
+    });
+  }
+
+  describe("forwarding", () => {
+    it("forwards HTTP with the app's Host header untouched", async () => {
+      const { gateway, proxy, confirmed } = await setup();
+      const response = await fetch(`${proxy.origin}/hello?x=1`);
+      expect(await response.json()).toEqual({ host: `127.0.0.1:${proxy.port}`, url: "/hello?x=1" });
+      expect(confirmed).toEqual([DEVICE_ID]);
+      expect(gateway.connectedDevices()).toEqual([DEVICE_ID]);
+    });
+
+    it("streams large bodies both ways under flow control", async () => {
+      const { proxy } = await setup();
+      const body = new Uint8Array(5 * 1024 * 1024).map((_, index) => index % 251);
+      const response = await fetch(`${proxy.origin}/echo`, { method: "POST", body });
+      expect(Buffer.from(await response.arrayBuffer()).equals(Buffer.from(body))).toBe(true);
+    });
+
+    it("carries concurrent requests in one session", async () => {
+      const { proxy } = await setup();
+      const results = await Promise.all(
+        Array.from({ length: 24 }, (_, index) =>
+          fetch(`${proxy.origin}/n/${index}`).then((response) => response.json()),
+        ),
+      );
+      expect(results.map((result) => result.url)).toEqual(
+        Array.from({ length: 24 }, (_, index) => `/n/${index}`),
+      );
+    });
+
+    it("upgrades WebSockets through the tunnel", async () => {
+      const { proxy } = await setup();
+      const socket = await openWebSocket(`ws://127.0.0.1:${proxy.port}/ws`);
+      const reply = new Promise<string>((resolve) =>
+        socket.once("message", (data) => resolve(String(data))),
+      );
+      socket.send("through tls");
+      expect(await reply).toBe("through tls");
+      socket.close();
+    });
+
+    it("drops a device that is not on the allowlist", async () => {
+      const { proxy } = await setup({ allow: false });
+      await expect(fetch(`${proxy.origin}/`)).rejects.toThrow();
+    });
+
+    it("closes live sessions on revocation", async () => {
+      const { gateway, proxy } = await setup();
+      const socket = await openWebSocket(`ws://127.0.0.1:${proxy.port}/ws`);
+      const closed = new Promise((resolve) => socket.once("close", resolve));
+      expect(gateway.closeSessions((id) => id === DEVICE_ID)).toBe(1);
+      await closed;
+    });
+
+    it("delivers gateway notices to the client", async () => {
+      const { gateway, proxy, notices } = await setup();
+      const socket = await openWebSocket(`ws://127.0.0.1:${proxy.port}/ws`);
+      const echoed = new Promise((resolve) => socket.once("message", resolve));
+      gateway.broadcast({ directoryKey: "ab".repeat(32) });
+      // The notice goes out before the echo on the same TLS stream, so it has arrived by then.
+      socket.send("after the notice");
+      await echoed;
+      expect(notices).toEqual([{ directoryKey: "ab".repeat(32) }]);
+      socket.close();
+    });
+
+    it("answers plain HTTP to the public port with nothing", async () => {
+      const { gateway } = await setup();
+      const received = await new Promise<string>((resolve) => {
+        const socket = NodeNet.connect(gateway.port, "127.0.0.1", () =>
+          socket.write("GET / HTTP/1.1\r\nHost: x\r\n\r\n"),
+        );
+        let data = "";
+        socket.on("data", (chunk) => (data += String(chunk)));
+        socket.on("close", () => resolve(data));
+      });
+      expect(received).toBe("");
+    });
   });
 });

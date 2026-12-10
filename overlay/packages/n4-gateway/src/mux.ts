@@ -1,5 +1,5 @@
 // @effect-diagnostics globalDate:off globalTimers:off - Plain runtime shared with the React Native proxy, outside any Effect runtime.
-import type { NoiseTransport } from "@t3tools/n4-noise";
+import type { TlsConnection } from "@t3tools/n4-tls";
 
 import {
   decodeFrame,
@@ -8,6 +8,7 @@ import {
   encodeUint32,
   FrameType,
   MAX_DATA_LEN,
+  MessageReader,
   MAX_STREAMS,
   ProtocolError,
   STREAM_WINDOW,
@@ -24,7 +25,6 @@ export interface CarrierSocket {
   addEventListener(type: "close" | "error" | "open", listener: () => void): void;
 }
 
-const OPEN = 1;
 const PING_INTERVAL_MS = 20_000;
 const CLIENT_IDLE_TIMEOUT_MS = 50_000;
 const GATEWAY_IDLE_TIMEOUT_MS = 70_000;
@@ -149,33 +149,37 @@ export class MuxStream {
 
 export interface MuxSessionOptions {
   readonly role: "client" | "gateway";
-  readonly socket: CarrierSocket;
-  readonly transport: NoiseTransport;
+  /** The finished TLS connection; the session takes over its `onData` and `onClose`. */
+  readonly connection: TlsConnection;
+  /** Gateway side: the PSK identity the device presented. */
+  readonly identity?: string | undefined;
   /** Gateway side: a client opened a stream. */
   readonly onStream?: ((stream: MuxStream) => void) | undefined;
-  /** Gateway side: the first transport frame decrypted, which confirms the client holds its keys. */
-  readonly onConfirmed?: (() => void) | undefined;
+  /** Client side: a notice from the gateway. */
+  readonly onControl?: ((message: unknown) => void) | undefined;
   readonly onClose?: ((reason: string) => void) | undefined;
 }
 
 /**
- * Multiplexed byte streams inside one Noise transport. Only the client opens streams; every
- * protocol or decryption error tears the whole session down.
+ * Multiplexed byte streams inside one TLS connection. Only the client opens streams; every
+ * protocol or TLS error tears the whole session down.
  */
 export class MuxSession {
-  readonly remoteStaticKey: Uint8Array | null;
+  readonly identity: string | undefined;
   readonly #options: MuxSessionOptions;
   readonly #streams = new Map<number, MuxStream>();
+  readonly #reader = new MessageReader();
   #nextStreamId = 1;
   #lastRemoteStreamId = 0;
-  #confirmed = false;
   #closed = false;
   #lastReceivedAt = Date.now();
   readonly #timer: ReturnType<typeof setInterval>;
 
   constructor(options: MuxSessionOptions) {
     this.#options = options;
-    this.remoteStaticKey = options.transport.remoteStaticKey;
+    this.identity = options.identity;
+    options.connection.onData = (plaintext) => this.receive(plaintext);
+    options.connection.onClose = (reason) => this.close(reason);
     const idleTimeout =
       options.role === "client" ? CLIENT_IDLE_TIMEOUT_MS : GATEWAY_IDLE_TIMEOUT_MS;
     this.#timer = setInterval(() => {
@@ -202,17 +206,15 @@ export class MuxSession {
     return stream;
   }
 
-  /** Feed one carrier message. */
-  receive(ciphertext: Uint8Array): void {
+  /** Feed TLS plaintext. */
+  receive(plaintext: Uint8Array): void {
     if (this.#closed) return;
     try {
-      const frame = decodeFrame(this.#options.transport.decrypt(ciphertext));
       this.#lastReceivedAt = Date.now();
-      if (!this.#confirmed) {
-        this.#confirmed = true;
-        this.#options.onConfirmed?.();
+      for (const message of this.#reader.push(plaintext)) {
+        if (this.#closed) return;
+        this.#dispatch(decodeFrame(message));
       }
-      this.#dispatch(frame);
     } catch (error) {
       this.close(error instanceof Error ? error.message : "receive failed");
     }
@@ -220,11 +222,17 @@ export class MuxSession {
 
   send(type: FrameType, streamId: number, body?: Uint8Array): void {
     if (this.#closed) return;
-    if (this.#options.socket.readyState !== OPEN) {
-      this.close("carrier closed");
-      return;
+    try {
+      this.#options.connection.write(encodeFrame(type, streamId, body));
+    } catch {
+      this.close("connection closed");
     }
-    this.#options.socket.send(this.#options.transport.encrypt(encodeFrame(type, streamId, body)));
+  }
+
+  /** Gateway side: sends a JSON notice to the client. */
+  sendControl(message: unknown): void {
+    if (this.#options.role !== "gateway") throw new ProtocolError("only the gateway sends notices");
+    this.send(FrameType.Control, 0, new TextEncoder().encode(JSON.stringify(message)));
   }
 
   forget(streamId: number): void {
@@ -235,9 +243,8 @@ export class MuxSession {
     if (this.#closed) return;
     this.#closed = true;
     clearInterval(this.#timer);
-    this.#options.transport.close();
     for (const stream of this.#streams.values()) stream.close(reason);
-    this.#options.socket.close(1000);
+    this.#options.connection.close();
     this.#options.onClose?.(reason);
   }
 
@@ -251,6 +258,17 @@ export class MuxSession {
       case FrameType.Open:
         this.#acceptStream(frame.streamId);
         return;
+      case FrameType.Control: {
+        if (this.#options.role !== "client") throw new ProtocolError("clients send no notices");
+        let message: unknown;
+        try {
+          message = JSON.parse(new TextDecoder().decode(frame.body));
+        } catch {
+          throw new ProtocolError("bad notice");
+        }
+        this.#options.onControl?.(message);
+        return;
+      }
       default: {
         // Frames for a stream this side already closed may still be in flight.
         this.#streams.get(frame.streamId)?.receive(frame);

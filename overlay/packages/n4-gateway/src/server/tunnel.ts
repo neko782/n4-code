@@ -49,7 +49,7 @@ export const gatewayUrlForHost = (value: string): string => {
 /**
  * Keeps the gateway reachable outside the LAN: a Cloudflare quick tunnel by default, the user's
  * named tunnel when given its token and hostname, plus any address set in `N4_PUBLIC_URL`. The
- * tunnel only carries Noise frames, so Cloudflare sees ciphertext.
+ * tunnel only carries TLS records, so Cloudflare sees ciphertext.
  */
 export const runTunnel = Effect.fn("N4Tunnel.run")(function* (gatewayPort: number) {
   const config = yield* TunnelConfig;

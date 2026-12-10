@@ -19,11 +19,11 @@ import {
   bytesToHex,
   decodeJson,
   encodeJson,
+  deviceFingerprint,
   encodePairingCode,
-  hexToBytes,
-  keyFingerprint,
   n4SessionLabel,
   PAIRING_SECRET_LEN,
+  pairingIdentity,
   pairingLookupId,
   pairingPsk,
   parsePairingRequest,
@@ -42,6 +42,11 @@ import { N4Meet } from "./meet.ts";
 const PAIRING_TTL = Duration.minutes(10);
 const MAX_PENDING_CODES = 8;
 const DIRECTORY_KEY_SECRET = "n4-directory";
+// Keys rotated away from, newest first. Kept only so devices that were offline during a
+// revocation still find the server on the LAN, connect, and receive the current key.
+const PREVIOUS_DIRECTORY_KEYS_SECRET = "n4-directory-previous";
+const MAX_PREVIOUS_DIRECTORY_KEYS = 8;
+const DIRECTORY_KEY_LEN = 32;
 const DEVICE_PSK_LEN = 32;
 // No heartbeats: a record outlives a week of silence, and a running server rewrites it weekly.
 const DIRECTORY_TTL = Duration.days(30);
@@ -57,7 +62,7 @@ export class N4UpstreamAuth extends Context.Service<
       readonly label: string;
       readonly scopes: ReadonlyArray<AuthEnvironmentScope>;
     }) => Effect.Effect<string, N4UpstreamAuthError>;
-    /** Revokes the upstream sessions whose client label names this device key. */
+    /** Revokes the upstream sessions whose client label names this device fingerprint. */
     readonly revokeSessions: (fingerprint: string) => Effect.Effect<number, N4UpstreamAuthError>;
   }
 >()("@t3tools/n4-gateway/server/control/N4UpstreamAuth") {}
@@ -112,7 +117,10 @@ export class N4Control extends Context.Service<
       deviceId: string,
       name: string,
     ) => Effect.Effect<N4DevicesSnapshot, N4ControlError>;
-    /** Forgets the device, drops its live sessions and revokes its upstream sessions. */
+    /**
+     * Forgets the device and its PSK, drops its live sessions, revokes its upstream sessions,
+     * and rotates the directory key so it can no longer find the server through n4-meet.
+     */
     readonly revokeDevice: (deviceId: string) => Effect.Effect<N4DevicesSnapshot, N4ControlError>;
     /** Pausing closes every live session; paired devices stay paired. */
     readonly setRemotePaused: (paused: boolean) => Effect.Effect<N4DevicesSnapshot, N4ControlError>;
@@ -127,6 +135,8 @@ export class N4Control extends Context.Service<
       lookupId: string,
     ) => Effect.Effect<Option.Option<DiscoverySecret>>;
     readonly attachGateway: (gateway: Option.Option<RunningGateway>) => Effect.Effect<void>;
+    /** The notice every new session gets, so devices offline during a rotation catch up. */
+    readonly directoryNotice: Effect.Effect<{ readonly directoryKey: string }>;
     /** Where devices outside the LAN reach the gateway now, as the tunnel or config says. */
     readonly setPublicUrls: (urls: ReadonlyArray<string>) => Effect.Effect<void>;
   }
@@ -137,7 +147,18 @@ export const layerControl = Layer.effect(
   Effect.gen(function* () {
     const devices = yield* N4Devices;
     const secrets = yield* N4Secrets;
-    const directoryKey = yield* secrets.getOrCreateRandom(DIRECTORY_KEY_SECRET, 32);
+    const directoryKey = yield* Ref.make(
+      yield* secrets.getOrCreateRandom(DIRECTORY_KEY_SECRET, DIRECTORY_KEY_LEN),
+    );
+    const previousDirectoryKeys = yield* Ref.make(
+      Option.match(yield* secrets.get(PREVIOUS_DIRECTORY_KEYS_SECRET), {
+        onNone: () => [] as Uint8Array[],
+        onSome: (bytes) =>
+          Array.from({ length: Math.floor(bytes.length / DIRECTORY_KEY_LEN) }, (_, index) =>
+            bytes.slice(index * DIRECTORY_KEY_LEN, (index + 1) * DIRECTORY_KEY_LEN),
+          ),
+      }),
+    );
     const upstream = yield* N4UpstreamAuth;
     const gateway = yield* Ref.make(Option.none<RunningGateway>());
     const pending = yield* Ref.make(new Map<string, PendingCode>());
@@ -145,12 +166,15 @@ export const layerControl = Layer.effect(
     const publicUrls = yield* Ref.make<ReadonlyArray<string>>([]);
     const scope = yield* Effect.scope;
     const run = Effect.runPromiseWith(yield* Effect.context<never>());
-    const directorySubject: DiscoverySecret = { kind: "directory", secret: directoryKey };
+    const directorySubject = Effect.map(Ref.get(directoryKey), (secret): DiscoverySecret => ({
+      kind: "directory",
+      secret,
+    }));
 
     // Paused or unreachable servers withdraw their record, so lookups stop pointing anywhere.
     const announceDirectory = Effect.gen(function* () {
       const urls = (yield* devices.remotePaused) ? [] : yield* Ref.get(publicUrls);
-      yield* meet.announce(directorySubject, urls, DIRECTORY_TTL);
+      yield* meet.announce(yield* directorySubject, urls, DIRECTORY_TTL);
     });
     if (meet.enabled) {
       yield* Effect.gen(function* () {
@@ -165,10 +189,7 @@ export const layerControl = Layer.effect(
     const snapshot = Effect.gen(function* () {
       const running = yield* Ref.get(gateway);
       const online = new Set(
-        Option.match(running, {
-          onNone: () => [],
-          onSome: (live) => live.connectedKeys().map(encodeKey),
-        }),
+        Option.match(running, { onNone: () => [], onSome: (live) => live.connectedDevices() }),
       );
       return {
         remotePaused: yield* devices.remotePaused,
@@ -177,18 +198,46 @@ export const layerControl = Layer.effect(
         devices: (yield* devices.list).map((device) => ({
           id: device.id,
           name: device.name,
-          fingerprint: keyFingerprint(decodeKey(device.publicKey)),
+          fingerprint: deviceFingerprint(device.id, decodeKey(device.psk)),
           pairedAt: device.pairedAt,
           lastSeenAt: device.lastSeenAt ?? null,
-          online: online.has(device.publicKey),
+          online: online.has(device.id),
         })),
       } satisfies N4DevicesSnapshot;
     });
 
-    const closeSessions = (match: (key: Uint8Array) => boolean) =>
+    const closeSessions = (match: (deviceId: string) => boolean) =>
       Ref.get(gateway).pipe(
         Effect.map(Option.match({ onNone: () => 0, onSome: (live) => live.closeSessions(match) })),
       );
+
+    // The revoked device still holds the old key: withdraw its record and move to a new one.
+    // Online devices get the new key now; the rest get it on their next session.
+    const rotateDirectoryKey = Effect.gen(function* () {
+      const old = yield* Ref.get(directoryKey);
+      const next = randomBytes(DIRECTORY_KEY_LEN);
+      const previous = [old, ...(yield* Ref.get(previousDirectoryKeys))].slice(
+        0,
+        MAX_PREVIOUS_DIRECTORY_KEYS,
+      );
+      yield* secrets.set(
+        PREVIOUS_DIRECTORY_KEYS_SECRET,
+        new Uint8Array(previous.flatMap((key) => [...key])),
+      );
+      yield* secrets.set(DIRECTORY_KEY_SECRET, next);
+      yield* Ref.set(previousDirectoryKeys, previous);
+      yield* Ref.set(directoryKey, next);
+      const live = yield* Ref.get(gateway);
+      if (Option.isSome(live)) live.value.broadcast({ directoryKey: bytesToHex(next) });
+      if (meet.enabled) {
+        yield* Effect.forkIn(
+          meet
+            .announce({ kind: "directory", secret: old }, [], DIRECTORY_TTL)
+            .pipe(Effect.andThen(announceDirectory)),
+          scope,
+        );
+      }
+    });
 
     const renameDevice = Effect.fn("N4Control.renameDevice")(function* (
       deviceId: string,
@@ -203,9 +252,9 @@ export const layerControl = Layer.effect(
     const revokeDevice = Effect.fn("N4Control.revokeDevice")(function* (deviceId: string) {
       const removed = yield* devices.remove(deviceId);
       if (Option.isNone(removed)) return yield* new N4DeviceNotFoundError({ deviceId });
-      const publicKey = removed.value.publicKey;
-      yield* closeSessions((key) => encodeKey(key) === publicKey);
-      yield* upstream.revokeSessions(keyFingerprint(decodeKey(publicKey)));
+      yield* closeSessions((id) => id === deviceId);
+      yield* upstream.revokeSessions(deviceFingerprint(deviceId, decodeKey(removed.value.psk)));
+      yield* rotateDirectoryKey;
       yield* Effect.logInfo("N4 device revoked", { deviceId });
       return yield* snapshot;
     });
@@ -259,10 +308,9 @@ export const layerControl = Layer.effect(
         catch: () => undefined,
       }).pipe(Effect.orElseSucceed(() => undefined));
       if (!request) return Option.none<Uint8Array>();
-      const publicKey = hexToBytes(request.publicKey);
-      const fingerprint = keyFingerprint(publicKey);
       const deviceId = SecureRandom.uuidV4Unsafe();
       const psk = randomBytes(DEVICE_PSK_LEN);
+      const fingerprint = deviceFingerprint(deviceId, psk);
       const credential = yield* upstream.issueCredential({
         label: n4SessionLabel(request.name, fingerprint),
         scopes: code.scopes,
@@ -270,19 +318,14 @@ export const layerControl = Layer.effect(
       yield* devices.add({
         id: deviceId,
         name: request.name,
-        publicKey: encodeKey(publicKey),
         psk: encodeKey(psk),
         pairedAt: DateTime.formatIso(yield* DateTime.now),
       });
-      const live = yield* Ref.get(gateway);
       const response: PairingResponse = {
         deviceId,
         serverName: yield* upstream.serverName,
-        serverPublicKey: bytesToHex(
-          Option.match(live, { onNone: () => new Uint8Array(), onSome: (g) => g.publicKey }),
-        ),
         psk: bytesToHex(psk),
-        directoryKey: bytesToHex(directoryKey),
+        directoryKey: bytesToHex(yield* Ref.get(directoryKey)),
         credential,
       };
       yield* Effect.logInfo("N4 device paired", { deviceId, fingerprint });
@@ -294,6 +337,7 @@ export const layerControl = Layer.effect(
       const code = (yield* livePending).get(lookupId);
       if (!code) return Option.none<PendingPairing>();
       return Option.some<PendingPairing>({
+        identity: pairingIdentity(code.secret),
         psk: pairingPsk(code.secret),
         handle: async (request) => {
           // Single use: the first device that proves the code spends it, success or not.
@@ -315,14 +359,14 @@ export const layerControl = Layer.effect(
       });
     });
 
-    const directoryLookup = discoveryLookupId({ kind: "directory", secret: directoryKey });
-
     const discoverySecretFor = Effect.fn("N4Control.discoverySecretFor")(function* (
       lookupId: string,
     ) {
       if (yield* devices.remotePaused) return Option.none<DiscoverySecret>();
-      if (lookupId === directoryLookup) {
-        return Option.some<DiscoverySecret>({ kind: "directory", secret: directoryKey });
+      const keys = [yield* Ref.get(directoryKey), ...(yield* Ref.get(previousDirectoryKeys))];
+      for (const secret of keys) {
+        const subject: DiscoverySecret = { kind: "directory", secret };
+        if (discoveryLookupId(subject) === lookupId) return Option.some(subject);
       }
       for (const code of (yield* livePending).values()) {
         const subject: DiscoverySecret = { kind: "pairing", secret: code.secret };
@@ -339,6 +383,9 @@ export const layerControl = Layer.effect(
       setRemotePaused,
       createPairingCode,
       pairingFor,
+      directoryNotice: Effect.map(Ref.get(directoryKey), (key) => ({
+        directoryKey: bytesToHex(key),
+      })),
       attachGateway: Effect.fn("N4Control.attachGateway")(function* (
         running: Option.Option<RunningGateway>,
       ) {

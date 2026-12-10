@@ -1,4 +1,4 @@
-import type { KeyPair } from "@t3tools/n4-noise";
+import { defaultNodeBackend } from "@t3tools/n4-tls/node";
 import { WebSocket } from "ws";
 
 import type { DiscoverySecret } from "../discovery.ts";
@@ -32,7 +32,6 @@ export interface PairRemoteOptions {
   /** Where the server is; when omitted it is looked up on the LAN, then through `lookup`. */
   readonly address?: string | undefined;
   readonly name: string;
-  readonly staticKeyPair: KeyPair;
   readonly discoveryPort?: number | undefined;
   readonly lookup?: ((subject: DiscoverySecret) => Promise<ReadonlyArray<string>>) | undefined;
 }
@@ -40,6 +39,7 @@ export interface PairRemoteOptions {
 export function pairRemote(options: PairRemoteOptions) {
   return pairRemoteWith({
     ...options,
+    backend: defaultNodeBackend(),
     createSocket,
     locate: locateWith(options.discoveryPort, options.lookup),
   });
@@ -47,8 +47,8 @@ export function pairRemote(options: PairRemoteOptions) {
 
 export interface RemoteProxyOptions {
   readonly remote: SavedRemote;
-  readonly identitySecret: Uint8Array;
   readonly onMoved?: ((gatewayUrl: string) => void) | undefined;
+  readonly onDirectoryKey?: ((directoryKey: string) => void) | undefined;
   readonly discoveryPort?: number | undefined;
   readonly lookup?: ((subject: DiscoverySecret) => Promise<ReadonlyArray<string>>) | undefined;
 }
@@ -58,10 +58,11 @@ export function startRemoteProxy(options: RemoteProxyOptions): Promise<RunningCl
   return startClientProxy({
     ...remoteSessionOptions({
       remote: options.remote,
-      identitySecret: options.identitySecret,
+      backend: defaultNodeBackend(),
       createSocket,
       locate: locateWith(options.discoveryPort, options.lookup),
       onMoved: options.onMoved,
+      onDirectoryKey: options.onDirectoryKey,
     }),
     port: options.remote.port,
   });

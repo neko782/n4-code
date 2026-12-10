@@ -1,13 +1,17 @@
 // @effect-diagnostics nodeBuiltinImport:off - Node adapter: the loopback listener the app talks to.
 import * as NodeNet from "node:net";
 
-import { MAX_MESSAGE_LEN } from "@t3tools/n4-noise";
 import { WebSocket } from "ws";
 
 import type { CarrierSocket } from "../mux.ts";
+import { defaultNodeBackend } from "@t3tools/n4-tls/node";
+
+import { MAX_CARRIER_MESSAGE } from "../protocol.ts";
 import { createProxySessions, type ProxySessionOptions } from "../proxyCore.ts";
 
-export interface ClientProxyOptions extends Omit<ProxySessionOptions, "createSocket"> {
+export interface ClientProxyOptions extends Omit<ProxySessionOptions, "createSocket" | "backend"> {
+  /** Defaults to node:tls, or the addon inside Electron. */
+  readonly backend?: ProxySessionOptions["backend"] | undefined;
   /** Loopback port to listen on; 0 picks one. */
   readonly port?: number | undefined;
 }
@@ -19,16 +23,17 @@ export interface RunningClientProxy {
   readonly close: () => Promise<void>;
 }
 
-/** A loopback listener whose every TCP connection becomes one stream in a shared Noise session. */
+/** A loopback listener whose every TCP connection becomes one stream in a shared TLS session. */
 export async function startClientProxy(options: ClientProxyOptions): Promise<RunningClientProxy> {
   let closed = false;
   const sockets = new Set<NodeNet.Socket>();
   const sessions = createProxySessions({
     ...options,
+    backend: options.backend ?? defaultNodeBackend(),
     createSocket: (url) =>
       new WebSocket(url, {
         perMessageDeflate: false,
-        maxPayload: MAX_MESSAGE_LEN,
+        maxPayload: MAX_CARRIER_MESSAGE,
       }) as unknown as CarrierSocket,
   });
 

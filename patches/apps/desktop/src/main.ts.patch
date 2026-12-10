@@ -1,23 +1,19 @@
 diff --git a/apps/desktop/src/main.ts b/apps/desktop/src/main.ts
-index 740dd3c0822ee5a4f81ab8eac022bd92b1efb21e..2b2798826fc8c6532ceaac03c1bf37434782f5c3 100644
+index 740dd3c0822ee5a4f81ab8eac022bd92b1efb21e..f04d237b6319e851109a664c1b87231d06bdcec4 100644
 --- a/apps/desktop/src/main.ts
 +++ b/apps/desktop/src/main.ts
-@@ -4,6 +4,7 @@ import { handleStdioError } from "./app/stdioErrors.ts";
+@@ -1,9 +1,11 @@
++import { prepareN4Desktop } from "./n4/prelude.ts";
+ import * as MacPermissions from "./permissions/MacPermissions.ts";
+ import { handleStdioError } from "./app/stdioErrors.ts";
+ 
  for (const stream of [process.stdout, process.stderr]) {
    stream.on("error", handleStdioError);
  }
-+applyN4Home(NodeOS.homedir());
++prepareN4Desktop();
  
  import * as NodeHttpClient from "@effect/platform-node/NodeHttpClient";
  import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
-@@ -12,6 +13,7 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
- // @effect-diagnostics-next-line nodeBuiltinImport:off - Version output must flush before Electron exits, without acquiring the runtime.
- import * as NodeFS from "node:fs";
- import * as NodeOS from "node:os";
-+import { applyN4Home } from "@t3tools/n4-build/node";
- import * as SecureRandom from "effect/crypto/SecureRandom";
- import * as Effect from "effect/Effect";
- import * as FileSystem from "effect/FileSystem";
 @@ -63,6 +65,7 @@ import * as DesktopPreReadyFileSystem from "./app/DesktopPreReadyFileSystem.ts";
  import * as DesktopPreReadyPlatform from "./app/DesktopPreReadyPlatform.ts";
  import * as DesktopShellEnvironment from "./shell/DesktopShellEnvironment.ts";

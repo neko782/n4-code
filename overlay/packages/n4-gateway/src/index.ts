@@ -11,7 +11,7 @@ export {
   type PairClientOptions,
 } from "./handshake.ts";
 export { MuxSession, MuxStream, type CarrierSocket } from "./mux.ts";
-export { PROLOGUE } from "./protocol.ts";
+export { FrameType, MAX_MESSAGE_LEN } from "./protocol.ts";
 export * from "./pairing.ts";
 export { pairDevice, type PairDeviceOptions } from "./pairDevice.ts";
 export * from "./discovery.ts";
