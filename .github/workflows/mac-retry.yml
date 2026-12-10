@@ -1,0 +1,48 @@
+name: N4 Mac retry
+
+# GitHub gives up on a job when no hosted Mac is free for too long, and marks it cancelled. Every
+# half hour, rerun such jobs in the newest nightly and stable release runs; their release jobs then
+# add the files. Anything else that failed or was cancelled by hand is left alone.
+on:
+  schedule:
+    - cron: "11,41 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: n4-mac-retry
+  cancel-in-progress: false
+
+jobs:
+  retry:
+    name: Rerun jobs that never got a machine
+    if: ${{ !github.event.repository.private }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: write
+      checks: read
+    steps:
+      - name: Rerun
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          for workflow in nightly.yml stable-release.yml; do
+            run="$(gh run list --workflow "$workflow" --limit 1 --json databaseId,status,conclusion,attempt \
+              --jq '.[] | select(.status == "completed" and .conclusion != "success" and .attempt < 30) | .databaseId')"
+            [ -n "$run" ] || { echo "$workflow: nothing to do"; continue; }
+            jobs="$(gh api "repos/$GH_REPO/actions/runs/$run/jobs?filter=latest&per_page=100" --jq '.jobs[] | select(.conclusion == "cancelled") | .id')"
+            unassigned=""
+            for job in $jobs; do
+              if gh api "repos/$GH_REPO/check-runs/$job/annotations" --jq '.[].message' | grep -q "was not acquired by Runner"; then
+                unassigned="$job"
+              fi
+            done
+            [ -n "$unassigned" ] || { echo "$workflow: run $run has no job that missed a machine"; continue; }
+            echo "$workflow: rerunning run $run"
+            gh run rerun "$run" --failed
+          done

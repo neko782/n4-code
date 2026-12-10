@@ -34,7 +34,7 @@ that way. They use the workflow's own `GITHUB_TOKEN`.
   `tools/bump.ts` and pushes it, or files "N4 nightly: …" and builds the last good pin. It also
   checks the patches at the stable pin and keeps one issue open while they don't apply. Then it
   builds desktop (Linux AppImage, Windows NSIS, macOS dmg), the CLI archives (Linux x64 and arm64,
-  macOS arm64), Android and iOS, and publishes a prerelease.
+  macOS arm64), Android and iOS, and publishes a prerelease in parts (below).
 - **N4 stable** (`stable.yml`, daily): when upstream's latest release is newer than
   `upstream-stable.lock`, runs `tools/bump.ts --channel stable`. On success it commits the lock and
   starts **N4 stable release**; on failure it keeps one issue open and the previous stable stays
@@ -43,9 +43,23 @@ that way. They use the workflow's own `GITHUB_TOKEN`.
   `patches-stable/` overrides and publishes `X.Y.Z-n4.K` as the latest release. Run it by hand to
   ship an N4 fix on the same upstream release (it picks the next `K`).
 
-A failed build or publish files "N4 nightly/stable: build or release fails" and publishes nothing.
-Releases are created as drafts and published once every asset is up, so updaters never see half a
-release. Rerunning a failed run reuses the same version and replaces assets.
+- **N4 Mac retry** (`mac-retry.yml`, every half hour): GitHub cancels a job when no hosted Mac is
+  free for too long. This reruns such jobs in the newest nightly and stable release runs.
+
+### Releases come in parts
+
+Windows, Linux and Android publish as soon as they are built. macOS (app and CLI) and iOS each join
+the same release when their own builds finish, so a shortage of Macs never holds the others back.
+`release`, `release-mac` and `release-ios` all run the `publish-release` action and take turns,
+because each rewrites `SHA256SUMS`. Until a release has its macOS or iOS files:
+
+- the macOS and iOS apps don't offer it (`offeredUpdate` looks for a `.dmg` or `.ipa`),
+- the SideStore sources keep offering the previous IPA,
+- SSH to a Mac fails from a desktop app of that version, because the Mac CLI archive isn't there.
+
+The first part is created as a draft and published once its files are up, so updaters never see half
+of it. A failure files "N4 nightly/stable: build or release fails", and the issue closes once all
+parts are up. Rerunning a failed run reuses the same version and replaces assets.
 
 ## Release assets and URLs
 

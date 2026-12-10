@@ -1,11 +1,17 @@
 name: Publish N4 release
 description: >-
-  Publishes the build's workflow artifacts as a GitHub Release of this repository: every artifact
-  plus SHA256SUMS and the channel's SideStore source, with generated notes. A nightly is a
-  prerelease that also refreshes the update-feed release (desktop nightly.json pointer and the
-  nightly SideStore source) and prunes nightlies beyond the newest ten. A stable release is marked
-  latest. Run it from an n4-code checkout with full history, at the commit that was built.
+  Publishes one part of a build as a GitHub Release of this repository. `main` (Windows, Linux,
+  Android) creates the release with generated notes; `mac` and `ios` add their files to it whenever
+  their builds finish, so a shortage of Mac runners never holds a release back. Each part updates
+  SHA256SUMS; `ios` also writes the channel's SideStore source. A nightly is a prerelease that also
+  refreshes the update-feed release (desktop nightly.json pointer from `main`, nightly SideStore
+  source from `ios`) and prunes nightlies beyond the newest ten. A stable release is marked latest.
+  Run it from an n4-code checkout with full history, at the commit that was built, and never two
+  parts of one channel at once.
 inputs:
+  part:
+    description: main, mac or ios
+    required: true
   channel:
     description: stable or nightly
     required: true
@@ -32,22 +38,21 @@ runs:
     - name: Download artifacts
       uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
       with:
-        pattern: n4-*
+        pattern: ${{ inputs.part == 'mac' && 'n4-*-mac-*' || inputs.part == 'ios' && 'n4-ios-*' || 'n4-{android,cli-linux,desktop-linux,desktop-win}-*' }}
         merge-multiple: true
         path: release-assets
 
-    - name: Write notes, SideStore source and checksums
+    - name: Write the notes
+      if: inputs.part == 'main'
       shell: bash
       env:
         GH_TOKEN: ${{ inputs.github-token }}
         REPO: ${{ github.repository }}
         CHANNEL: ${{ inputs.channel }}
         VERSION: ${{ inputs.version }}
-        BUILD_NUMBER: ${{ inputs.build-number }}
         REF: ${{ inputs.ref }}
       run: |
         set -euo pipefail
-        tag="v$VERSION"
         lock=upstream.lock
         if [ "$CHANNEL" = stable ]; then lock=upstream-stable.lock; fi
         pin="$(git show "$REF:$lock" | cut -d' ' -f1)"
@@ -64,6 +69,8 @@ runs:
           fi
           echo
           echo "How to install: https://github.com/$REPO#install. Check downloads against \`SHA256SUMS\`."
+          echo
+          echo "The macOS and iOS files are built last and can appear here later than the others."
           if [ -n "$prev" ]; then
             echo
             echo "## N4 changes since $prev"
@@ -77,7 +84,26 @@ runs:
           fi
         } > "$RUNNER_TEMP/notes.md"
         cat "$RUNNER_TEMP/notes.md" >> "$GITHUB_STEP_SUMMARY"
+        # The stable SideStore URL reads the latest release, so it offers the previous IPA until
+        # this release has its own.
+        if [ "$CHANNEL" = stable ] && [ -n "$prev" ]; then
+          gh release download "$prev" --repo "$REPO" --pattern sidestore-stable.json --dir release-assets \
+            || echo "::warning::$prev has no SideStore source to carry over"
+        fi
 
+    - name: Write the SideStore source
+      if: inputs.part == 'ios'
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.github-token }}
+        REPO: ${{ github.repository }}
+        CHANNEL: ${{ inputs.channel }}
+        VERSION: ${{ inputs.version }}
+        BUILD_NUMBER: ${{ inputs.build-number }}
+      run: |
+        set -euo pipefail
+        tag="v$VERSION"
+        gh release view "$tag" --repo "$REPO" --json body --jq .body > "$RUNNER_TEMP/notes.md"
         base="https://github.com/$REPO/releases/download/$tag"
         node tools/release.ts sidestore --channel "$CHANNEL" --version "$VERSION" \
           --build-number "$BUILD_NUMBER" --ipa "release-assets/N4-Code-$VERSION.ipa" \
@@ -85,41 +111,54 @@ runs:
           --notes-file "$RUNNER_TEMP/notes.md" --repository "$REPO" \
           --out "release-assets/sidestore-$CHANNEL.json"
 
-        (cd release-assets && rm -f SHA256SUMS && sha256sum -- * > "$RUNNER_TEMP/SHA256SUMS" && mv "$RUNNER_TEMP/SHA256SUMS" SHA256SUMS)
-        ls -la release-assets
-        cat release-assets/SHA256SUMS
-
-    - name: Publish the release
+    - name: Publish
       shell: bash
       env:
         GH_TOKEN: ${{ inputs.github-token }}
         REPO: ${{ github.repository }}
+        PART: ${{ inputs.part }}
         CHANNEL: ${{ inputs.channel }}
         VERSION: ${{ inputs.version }}
         REF: ${{ inputs.ref }}
       run: |
         set -euo pipefail
         tag="v$VERSION"
-        if gh release view "$tag" --repo "$REPO" > /dev/null 2>&1; then
-          # A rerun of the same build: replace its assets.
-          gh release upload "$tag" release-assets/* --repo "$REPO" --clobber
-          exit 0
+        draft="$(gh release view "$tag" --repo "$REPO" --json isDraft --jq .isDraft 2>/dev/null || true)"
+        if [ -z "$draft" ]; then
+          if [ "$PART" != main ]; then echo "::error::$tag is not published"; exit 1; fi
+          # A draft first, so nobody (and no updater) sees a release with half its assets.
+          gh release create "$tag" --repo "$REPO" --draft --target "$REF" \
+            --title "N4 Code $VERSION" --notes-file "$RUNNER_TEMP/notes.md"
+          draft=true
         fi
-        # A draft first, so nobody (and no updater) sees a release with half its assets.
-        gh release create "$tag" release-assets/* --repo "$REPO" --draft --target "$REF" \
-          --title "N4 Code $VERSION" --notes-file "$RUNNER_TEMP/notes.md"
-        if [ "$CHANNEL" = nightly ]; then
-          gh release edit "$tag" --repo "$REPO" --draft=false --prerelease --latest=false
+        gh release view "$tag" --repo "$REPO" --json assets --jq '.assets[].name' > "$RUNNER_TEMP/published"
+        if grep -qx SHA256SUMS "$RUNNER_TEMP/published"; then
+          gh release download "$tag" --repo "$REPO" --pattern SHA256SUMS --output "$RUNNER_TEMP/old-sums"
         else
-          gh release edit "$tag" --repo "$REPO" --draft=false --latest
+          : > "$RUNNER_TEMP/old-sums"
+        fi
+        (cd release-assets && sha256sum -- *) > "$RUNNER_TEMP/new-sums"
+        # New lines win over the release's older ones for the same file.
+        awk '!seen[$2]++' "$RUNNER_TEMP/new-sums" "$RUNNER_TEMP/old-sums" | sort -k2 > "$RUNNER_TEMP/SHA256SUMS"
+        ls -la release-assets
+        cat "$RUNNER_TEMP/SHA256SUMS"
+        gh release upload "$tag" release-assets/* --repo "$REPO" --clobber
+        gh release upload "$tag" "$RUNNER_TEMP/SHA256SUMS" --repo "$REPO" --clobber
+        if [ "$draft" = true ]; then
+          if [ "$CHANNEL" = nightly ]; then
+            gh release edit "$tag" --repo "$REPO" --draft=false --prerelease --latest=false
+          else
+            gh release edit "$tag" --repo "$REPO" --draft=false --latest
+          fi
         fi
 
     - name: Refresh the nightly update feed
-      if: inputs.channel == 'nightly'
+      if: inputs.channel == 'nightly' && inputs.part != 'mac'
       shell: bash
       env:
         GH_TOKEN: ${{ inputs.github-token }}
         REPO: ${{ github.repository }}
+        PART: ${{ inputs.part }}
         VERSION: ${{ inputs.version }}
         REF: ${{ inputs.ref }}
       run: |
@@ -131,14 +170,15 @@ runs:
             --title "Update feed" \
             --notes "Fixed download URLs for the newest nightly (desktop updater pointer and SideStore source). Do not delete. See docs/RELEASING.md."
         fi
-        mkdir -p "$RUNNER_TEMP/feed"
-        gh api "repos/$REPO/releases/tags/v$VERSION" --jq '{tag_name, name, body}' > "$RUNNER_TEMP/feed/nightly.json"
-        cp release-assets/sidestore-nightly.json "$RUNNER_TEMP/feed/"
-        gh release upload update-feed "$RUNNER_TEMP/feed/nightly.json" "$RUNNER_TEMP/feed/sidestore-nightly.json" \
-          --repo "$REPO" --clobber
+        feed=release-assets/sidestore-nightly.json
+        if [ "$PART" = main ]; then
+          feed="$RUNNER_TEMP/nightly.json"
+          gh api "repos/$REPO/releases/tags/v$VERSION" --jq '{tag_name, name, body}' > "$feed"
+        fi
+        gh release upload update-feed "$feed" --repo "$REPO" --clobber
 
     - name: Prune old nightlies
-      if: inputs.channel == 'nightly'
+      if: inputs.channel == 'nightly' && inputs.part == 'main'
       shell: bash
       env:
         GH_TOKEN: ${{ inputs.github-token }}

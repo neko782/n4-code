@@ -3,7 +3,8 @@ name: N4 nightly
 # Bump the nightly pin (tools/bump.ts) to upstream main and commit it when every patch applies and
 # the checks pass; otherwise file one issue and keep the last good pin. Also check that the shared
 # patches still apply at the stable pin. Then materialize the pin, build every client and publish a
-# nightly prerelease of this repository. See docs/RELEASING.md.
+# nightly prerelease of this repository; macOS and iOS join it when their builds finish. See
+# docs/RELEASING.md.
 # Every job is skipped while the repository is private, so a private repo spends no runner minutes.
 on:
   schedule:
@@ -174,7 +175,6 @@ jobs:
         include:
           - { label: Linux AppImage, os: ubuntu-24.04, platform: linux, target: AppImage, arch: x64, rust: x86_64-unknown-linux-gnu }
           - { label: Windows NSIS, os: windows-2025, platform: win, target: nsis, arch: x64, rust: x86_64-pc-windows-msvc }
-          - { label: macOS dmg, os: macos-26, platform: mac, target: dmg, arch: arm64, rust: aarch64-apple-darwin }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 90
     defaults:
@@ -200,7 +200,7 @@ jobs:
         uses: ./.github/actions/report-failure
         with:
           title: "N4 nightly: build or release fails"
-          body: "A nightly build or release step failed. The previous nightly release stays the newest one."
+          body: "A nightly build or release step failed. Files that were already published stay up; the missing ones come with a rerun or the next nightly."
           github-token: ${{ github.token }}
 
   cli:
@@ -216,7 +216,6 @@ jobs:
         include:
           - { label: Linux x64, os: ubuntu-24.04, platform: linux, arch: x64 }
           - { label: Linux arm64, os: ubuntu-24.04-arm, platform: linux, arch: arm64 }
-          - { label: macOS arm64, os: macos-26, platform: mac, arch: arm64 }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 90
     defaults:
@@ -240,7 +239,54 @@ jobs:
         uses: ./.github/actions/report-failure
         with:
           title: "N4 nightly: build or release fails"
-          body: "A nightly build or release step failed. The previous nightly release stays the newest one."
+          body: "A nightly build or release step failed. Files that were already published stay up; the missing ones come with a rerun or the next nightly."
+          github-token: ${{ github.token }}
+
+  mac:
+    name: macOS ${{ matrix.part }}
+    needs: bump
+    if: ${{ !github.event.repository.private }}
+    permissions:
+      contents: read
+      issues: write
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [app, CLI]
+    runs-on: macos-26
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          ref: ${{ needs.bump.outputs.ref }}
+      - name: Materialize
+        uses: ./.github/actions/materialize
+      - name: Build the app
+        if: matrix.part == 'app'
+        uses: ./.github/actions/build-desktop
+        with:
+          version: ${{ needs.bump.outputs.version }}
+          platform: mac
+          target: dmg
+          arch: arm64
+          rust: aarch64-apple-darwin
+      - name: Build the CLI
+        if: matrix.part == 'CLI'
+        uses: ./.github/actions/build-cli
+        with:
+          version: ${{ needs.bump.outputs.version }}
+          platform: mac
+          arch: arm64
+      - name: Report the failure
+        if: failure()
+        uses: ./.github/actions/report-failure
+        with:
+          title: "N4 nightly: build or release fails"
+          body: "A nightly build or release step failed. Files that were already published stay up; the missing ones come with a rerun or the next nightly."
           github-token: ${{ github.token }}
 
   android:
@@ -273,7 +319,7 @@ jobs:
         uses: ./.github/actions/report-failure
         with:
           title: "N4 nightly: build or release fails"
-          body: "A nightly build or release step failed. The previous nightly release stays the newest one."
+          body: "A nightly build or release step failed. Files that were already published stay up; the missing ones come with a rerun or the next nightly."
           github-token: ${{ github.token }}
 
   ios:
@@ -303,15 +349,16 @@ jobs:
         uses: ./.github/actions/report-failure
         with:
           title: "N4 nightly: build or release fails"
-          body: "A nightly build or release step failed. The previous nightly release stays the newest one."
+          body: "A nightly build or release step failed. Files that were already published stay up; the missing ones come with a rerun or the next nightly."
           github-token: ${{ github.token }}
 
   release:
     name: Publish nightly prerelease
-    needs: [bump, desktop, cli, android, ios]
+    needs: [bump, desktop, cli, android]
     if: ${{ !github.event.repository.private }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    concurrency: n4-publish-nightly
     permissions:
       contents: write
       issues: write
@@ -324,6 +371,7 @@ jobs:
       - name: Publish
         uses: ./.github/actions/publish-release
         with:
+          part: main
           channel: nightly
           version: ${{ needs.bump.outputs.version }}
           build-number: ${{ needs.bump.outputs.build-number }}
@@ -334,8 +382,89 @@ jobs:
         uses: ./.github/actions/report-failure
         with:
           title: "N4 nightly: build or release fails"
-          body: "A nightly build or release step failed. The previous nightly release stays the newest one."
+          body: "A nightly build or release step failed. Files that were already published stay up; the missing ones come with a rerun or the next nightly."
           github-token: ${{ github.token }}
+
+  release-mac:
+    name: Add macOS to the release
+    needs: [bump, release, mac]
+    if: ${{ !github.event.repository.private }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    concurrency: n4-publish-nightly
+    permissions:
+      contents: write
+      issues: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          ref: ${{ needs.bump.outputs.ref }}
+          fetch-depth: 0
+      - name: Publish
+        uses: ./.github/actions/publish-release
+        with:
+          part: mac
+          channel: nightly
+          version: ${{ needs.bump.outputs.version }}
+          build-number: ${{ needs.bump.outputs.build-number }}
+          ref: ${{ needs.bump.outputs.ref }}
+          github-token: ${{ github.token }}
+      - name: Report the failure
+        if: failure()
+        uses: ./.github/actions/report-failure
+        with:
+          title: "N4 nightly: build or release fails"
+          body: "A nightly build or release step failed. Files that were already published stay up; the missing ones come with a rerun or the next nightly."
+          github-token: ${{ github.token }}
+
+  release-ios:
+    name: Add iOS to the release
+    needs: [bump, release, ios]
+    if: ${{ !github.event.repository.private }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    concurrency: n4-publish-nightly
+    permissions:
+      contents: write
+      issues: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          ref: ${{ needs.bump.outputs.ref }}
+          fetch-depth: 0
+      - name: Publish
+        uses: ./.github/actions/publish-release
+        with:
+          part: ios
+          channel: nightly
+          version: ${{ needs.bump.outputs.version }}
+          build-number: ${{ needs.bump.outputs.build-number }}
+          ref: ${{ needs.bump.outputs.ref }}
+          github-token: ${{ github.token }}
+      - name: Report the failure
+        if: failure()
+        uses: ./.github/actions/report-failure
+        with:
+          title: "N4 nightly: build or release fails"
+          body: "A nightly build or release step failed. Files that were already published stay up; the missing ones come with a rerun or the next nightly."
+          github-token: ${{ github.token }}
+
+  done:
+    name: Close the failure issue
+    needs: [bump, release-mac, release-ios]
+    if: ${{ !github.event.repository.private }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          ref: ${{ needs.bump.outputs.ref }}
       - name: Close the build issue
         uses: ./.github/actions/close-issue
         with:

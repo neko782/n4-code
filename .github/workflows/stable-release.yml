@@ -3,8 +3,8 @@ name: N4 stable release
 # Builds main's stable pin (upstream-stable.lock: upstream's latest stable release plus the shared
 # patches and patches-stable/ overrides) and publishes it as the latest release of this repository.
 # N4 stable starts it after a stable bump; run it by hand to ship a second N4 release on the same
-# upstream release (0.1.15-n4.1, then 0.1.15-n4.2). A failure files one issue and publishes nothing,
-# so the last good stable stays the latest. See docs/RELEASING.md.
+# upstream release (0.1.15-n4.1, then 0.1.15-n4.2). Windows, Linux and Android publish first;
+# macOS and iOS join the release when their builds finish. See docs/RELEASING.md.
 # Every job is skipped while the repository is private, so a private repo spends no runner minutes.
 on:
   workflow_dispatch:
@@ -61,7 +61,7 @@ jobs:
         uses: ./.github/actions/report-failure
         with:
           title: "N4 stable: build or release fails"
-          body: "A stable build or release step failed. Nothing was published; the last good stable release stays the latest."
+          body: "A stable build or release step failed. Files that were already published stay up; the missing ones come with a rerun."
           github-token: ${{ github.token }}
 
   desktop:
@@ -78,7 +78,6 @@ jobs:
         include:
           - { label: Linux AppImage, os: ubuntu-24.04, platform: linux, target: AppImage, arch: x64, rust: x86_64-unknown-linux-gnu }
           - { label: Windows NSIS, os: windows-2025, platform: win, target: nsis, arch: x64, rust: x86_64-pc-windows-msvc }
-          - { label: macOS dmg, os: macos-26, platform: mac, target: dmg, arch: arm64, rust: aarch64-apple-darwin }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 90
     defaults:
@@ -106,7 +105,7 @@ jobs:
         uses: ./.github/actions/report-failure
         with:
           title: "N4 stable: build or release fails"
-          body: "A stable build or release step failed. Nothing was published; the last good stable release stays the latest."
+          body: "A stable build or release step failed. Files that were already published stay up; the missing ones come with a rerun."
           github-token: ${{ github.token }}
 
   cli:
@@ -122,7 +121,6 @@ jobs:
         include:
           - { label: Linux x64, os: ubuntu-24.04, platform: linux, arch: x64 }
           - { label: Linux arm64, os: ubuntu-24.04-arm, platform: linux, arch: arm64 }
-          - { label: macOS arm64, os: macos-26, platform: mac, arch: arm64 }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 90
     defaults:
@@ -148,7 +146,56 @@ jobs:
         uses: ./.github/actions/report-failure
         with:
           title: "N4 stable: build or release fails"
-          body: "A stable build or release step failed. Nothing was published; the last good stable release stays the latest."
+          body: "A stable build or release step failed. Files that were already published stay up; the missing ones come with a rerun."
+          github-token: ${{ github.token }}
+
+  mac:
+    name: macOS ${{ matrix.part }}
+    needs: prepare
+    if: ${{ !github.event.repository.private }}
+    permissions:
+      contents: read
+      issues: write
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [app, CLI]
+    runs-on: macos-26
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          ref: ${{ needs.prepare.outputs.ref }}
+      - name: Materialize the stable pin
+        uses: ./.github/actions/materialize
+        with:
+          channel: stable
+      - name: Build the app
+        if: matrix.part == 'app'
+        uses: ./.github/actions/build-desktop
+        with:
+          version: ${{ needs.prepare.outputs.version }}
+          platform: mac
+          target: dmg
+          arch: arm64
+          rust: aarch64-apple-darwin
+      - name: Build the CLI
+        if: matrix.part == 'CLI'
+        uses: ./.github/actions/build-cli
+        with:
+          version: ${{ needs.prepare.outputs.version }}
+          platform: mac
+          arch: arm64
+      - name: Report the failure
+        if: failure()
+        uses: ./.github/actions/report-failure
+        with:
+          title: "N4 stable: build or release fails"
+          body: "A stable build or release step failed. Files that were already published stay up; the missing ones come with a rerun."
           github-token: ${{ github.token }}
 
   android:
@@ -183,7 +230,7 @@ jobs:
         uses: ./.github/actions/report-failure
         with:
           title: "N4 stable: build or release fails"
-          body: "A stable build or release step failed. Nothing was published; the last good stable release stays the latest."
+          body: "A stable build or release step failed. Files that were already published stay up; the missing ones come with a rerun."
           github-token: ${{ github.token }}
 
   ios:
@@ -215,15 +262,16 @@ jobs:
         uses: ./.github/actions/report-failure
         with:
           title: "N4 stable: build or release fails"
-          body: "A stable build or release step failed. Nothing was published; the last good stable release stays the latest."
+          body: "A stable build or release step failed. Files that were already published stay up; the missing ones come with a rerun."
           github-token: ${{ github.token }}
 
   release:
     name: Publish stable release
-    needs: [prepare, desktop, cli, android, ios]
+    needs: [prepare, desktop, cli, android]
     if: ${{ !github.event.repository.private }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    concurrency: n4-publish-stable
     permissions:
       contents: write
       issues: write
@@ -236,6 +284,7 @@ jobs:
       - name: Publish
         uses: ./.github/actions/publish-release
         with:
+          part: main
           channel: stable
           version: ${{ needs.prepare.outputs.version }}
           build-number: ${{ needs.prepare.outputs.build-number }}
@@ -246,8 +295,89 @@ jobs:
         uses: ./.github/actions/report-failure
         with:
           title: "N4 stable: build or release fails"
-          body: "A stable build or release step failed. Nothing was published; the last good stable release stays the latest."
+          body: "A stable build or release step failed. Files that were already published stay up; the missing ones come with a rerun."
           github-token: ${{ github.token }}
+
+  release-mac:
+    name: Add macOS to the release
+    needs: [prepare, release, mac]
+    if: ${{ !github.event.repository.private }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    concurrency: n4-publish-stable
+    permissions:
+      contents: write
+      issues: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          ref: ${{ needs.prepare.outputs.ref }}
+          fetch-depth: 0
+      - name: Publish
+        uses: ./.github/actions/publish-release
+        with:
+          part: mac
+          channel: stable
+          version: ${{ needs.prepare.outputs.version }}
+          build-number: ${{ needs.prepare.outputs.build-number }}
+          ref: ${{ needs.prepare.outputs.ref }}
+          github-token: ${{ github.token }}
+      - name: Report the failure
+        if: failure()
+        uses: ./.github/actions/report-failure
+        with:
+          title: "N4 stable: build or release fails"
+          body: "A stable build or release step failed. Files that were already published stay up; the missing ones come with a rerun."
+          github-token: ${{ github.token }}
+
+  release-ios:
+    name: Add iOS to the release
+    needs: [prepare, release, ios]
+    if: ${{ !github.event.repository.private }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    concurrency: n4-publish-stable
+    permissions:
+      contents: write
+      issues: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          ref: ${{ needs.prepare.outputs.ref }}
+          fetch-depth: 0
+      - name: Publish
+        uses: ./.github/actions/publish-release
+        with:
+          part: ios
+          channel: stable
+          version: ${{ needs.prepare.outputs.version }}
+          build-number: ${{ needs.prepare.outputs.build-number }}
+          ref: ${{ needs.prepare.outputs.ref }}
+          github-token: ${{ github.token }}
+      - name: Report the failure
+        if: failure()
+        uses: ./.github/actions/report-failure
+        with:
+          title: "N4 stable: build or release fails"
+          body: "A stable build or release step failed. Files that were already published stay up; the missing ones come with a rerun."
+          github-token: ${{ github.token }}
+
+  done:
+    name: Close the failure issue
+    needs: [prepare, release-mac, release-ios]
+    if: ${{ !github.event.repository.private }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          ref: ${{ needs.prepare.outputs.ref }}
       - name: Close the build issue
         uses: ./.github/actions/close-issue
         with:
