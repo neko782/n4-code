@@ -17,6 +17,8 @@ interface ExpoConfigLike {
 
 const pluginName = (plugin: Plugin) => (Array.isArray(plugin) ? plugin[0] : plugin);
 
+export const N4_INERT_EAS_PROJECT_ID = "00000000-0000-0000-0000-000000000000";
+
 // Plugins that only exist to reach T3 services (Clerk sign-in).
 const CLOUD_PLUGINS = new Set(["@clerk/expo"]);
 
@@ -77,6 +79,12 @@ export function withN4MobileConfig<C extends ExpoConfigLike>(config: C, env: Env
       ...Object.fromEntries(
         Object.entries(extra).filter(([key]) => !key.startsWith("EXPO_PUBLIC_CLERK_")),
       ),
+      // expo-observe's native module refuses to start without a project id. This one is not an
+      // EAS project, and its endpoint never resolves (RFC 6761), so nothing is ever sent.
+      eas: {
+        projectId: N4_INERT_EAS_PROJECT_ID,
+        observe: { endpointUrl: "https://observe.invalid" },
+      },
       n4Build: true,
       ...(n4Version ? { n4Version } : {}),
     },

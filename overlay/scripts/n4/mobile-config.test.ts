@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { withN4MobileConfig } from "./mobile-config.ts";
+import { N4_INERT_EAS_PROJECT_ID, withN4MobileConfig } from "./mobile-config.ts";
 
 const upstream = {
   owner: "pingdotgg",
@@ -34,7 +34,14 @@ describe("withN4MobileConfig", () => {
       expect(text).not.toContain(needle);
     }
     expect(config.updates).toEqual({ enabled: false });
-    expect(config.extra).toEqual({ appVariant: "production", n4Build: true });
+    expect(config.extra).toEqual({
+      appVariant: "production",
+      eas: {
+        projectId: N4_INERT_EAS_PROJECT_ID,
+        observe: { endpointUrl: "https://observe.invalid" },
+      },
+      n4Build: true,
+    });
     expect(config.plugins).toContainEqual(["expo-widgets", { enablePushNotifications: false }]);
     // Registered first so its entitlement mod runs after every other plugin's.
     expect(config.plugins?.[0]).toBe("./plugins/n4WithoutIosPushEntitlements.cjs");
