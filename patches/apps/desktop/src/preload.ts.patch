@@ -1,5 +1,5 @@
 diff --git a/apps/desktop/src/preload.ts b/apps/desktop/src/preload.ts
-index f78886fb3931367c3a6327fb217ecad6466b374a..3189a4155cf6ca4ecdce65c478e6defd4596216d 100644
+index f1c8b844dd29c48851d089e2ac8a9ce8417d95c0..9a27698e59fc1a1de117180f3ca2d953308c65cf 100644
 --- a/apps/desktop/src/preload.ts
 +++ b/apps/desktop/src/preload.ts
 @@ -1,3 +1,4 @@
@@ -7,7 +7,7 @@ index f78886fb3931367c3a6327fb217ecad6466b374a..3189a4155cf6ca4ecdce65c478e6defd
  import type {
    DesktopBridge,
    DesktopPreviewAnnotationVoiceEvent,
-@@ -596,4 +597,5 @@ contextBridge.exposeInMainWorld("desktopBridge", {
+@@ -597,4 +598,5 @@ contextBridge.exposeInMainWorld("desktopBridge", {
          ipcRenderer.removeListener(IpcChannels.PREVIEW_FIND_RESULT_CHANNEL, wrappedListener);
      },
    },
