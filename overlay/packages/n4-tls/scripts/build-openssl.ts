@@ -269,7 +269,9 @@ export async function buildIosXcframework(): Promise<string> {
       "-o",
       linked,
     ]);
-    const library = NodePath.join(work, `${target}-libn4tls.a`);
+    // CocoaPods wants the same file name in every slice.
+    const library = NodePath.join(work, target, "libn4tls.a");
+    NodeFS.mkdirSync(NodePath.dirname(library));
     run("libtool", ["-static", "-o", library, linked]);
     return library;
   };
