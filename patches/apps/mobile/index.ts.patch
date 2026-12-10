@@ -1,5 +1,5 @@
 diff --git a/apps/mobile/index.ts b/apps/mobile/index.ts
-index 02ad9f496aa1f41c670b9fc7db6e6255a7e562da..ca240711295e39941dafd12f0d365d421721a4d5 100644
+index e71cabaf70b988bb921bfce2da843dafab64ba0a..1ed0be4ac80982d4c652a49987031c0bf5142cf2 100644
 --- a/apps/mobile/index.ts
 +++ b/apps/mobile/index.ts
 @@ -4,6 +4,7 @@ import "./src/features/development/behavior-probe-entry";
@@ -9,4 +9,4 @@ index 02ad9f496aa1f41c670b9fc7db6e6255a7e562da..ca240711295e39941dafd12f0d365d42
 +import "./src/n4/start";
  // Record errors thrown while the rest of the app loads.
  import "./src/features/observability/observe";
- import { registerRootComponent } from "expo";
+ // Pin the splash screen and start storage/connection startup before evaluating App's UI graph.

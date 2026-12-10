@@ -1,5 +1,5 @@
 diff --git a/apps/desktop/src/updates/DesktopUpdates.ts b/apps/desktop/src/updates/DesktopUpdates.ts
-index 5482c2bbaccc6000ce88f0a4b8462911ae14917b..2a651b8c7e86b5fc27dd379735396ef8c693329b 100644
+index d7202a50c9df38722a365cf200071abcded51bd5..8e7e45e73e7d54c54dbd907a3cf85aa47ccff108 100644
 --- a/apps/desktop/src/updates/DesktopUpdates.ts
 +++ b/apps/desktop/src/updates/DesktopUpdates.ts
 @@ -1,3 +1,4 @@
@@ -7,7 +7,7 @@ index 5482c2bbaccc6000ce88f0a4b8462911ae14917b..2a651b8c7e86b5fc27dd379735396ef8
  import {
    DESKTOP_UPDATE_RESTART_MARKER_FILE,
    DESKTOP_UPDATE_IN_PROGRESS_MARKER_FILE,
-@@ -358,6 +359,7 @@ function getAutoUpdateDisabledReason(args: {
+@@ -365,6 +366,7 @@ function getAutoUpdateDisabledReason(args: {
    disabledByEnv: boolean;
    hasUpdateFeedConfig: boolean;
  }): string | null {
