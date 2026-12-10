@@ -16,13 +16,7 @@ import type { CarrierSocket } from "./mux.ts";
 import { encodeMeetRecord, meetId, meetLocator, verifyMeetAnnounce } from "./meet.ts";
 import { discoverOnLan } from "./node/discovery.ts";
 import { pairRemote, startRemoteProxy } from "./node/remote.ts";
-import {
-  gatewayUrlFromAddress,
-  PAIR_LOCATE_INTERVAL_MS,
-  PAIR_LOCATE_WINDOW_MS,
-  pairRemoteWith,
-  RemoteAddressError,
-} from "./remote.ts";
+import { gatewayUrlFromAddress } from "./remote.ts";
 import { pairDevice } from "./pairDevice.ts";
 import { nodeTlsBackend } from "@t3tools/n4-tls/node";
 import {
@@ -57,49 +51,6 @@ describe("pairing codes", () => {
       "wss://a.trycloudflare.com/",
     );
     expect(() => gatewayUrlFromAddress("ftp://box")).toThrow();
-  });
-});
-
-describe("locating a server to pair with", () => {
-  const pairWith = (answers: ReadonlyArray<ReadonlyArray<string> | Error>) => {
-    let clock = 0;
-    const lookups: number[] = [];
-    const dialed: string[] = [];
-    const result = pairRemoteWith({
-      code: encodePairingCode(new Uint8Array(32).fill(3)),
-      name: "Phone",
-      backend: nodeTlsBackend,
-      createSocket: (url) => {
-        dialed.push(url);
-        throw new Error("dialed");
-      },
-      locate: async () => {
-        const answer = answers[Math.min(lookups.push(clock) - 1, answers.length - 1)]!;
-        if (answer instanceof Error) throw answer;
-        return answer;
-      },
-      now: () => clock,
-      sleep: async (ms) => {
-        clock += ms;
-      },
-    });
-    return { result, lookups, dialed };
-  };
-
-  it("keeps asking until a server that just came online announces the code", async () => {
-    const { result, lookups, dialed } = pairWith([[], new Error("offline"), ["wss://x.test/"]]);
-    await expect(result).rejects.toThrow("dialed");
-    expect(lookups).toEqual([0, PAIR_LOCATE_INTERVAL_MS, 2 * PAIR_LOCATE_INTERVAL_MS]);
-    expect(dialed).toHaveLength(1);
-    expect(dialed[0]).toMatch(/^wss:\/\/x\.test\//);
-  });
-
-  it("asks for an address once the search window has passed", async () => {
-    const { result, lookups, dialed } = pairWith([[]]);
-    await expect(result).rejects.toBeInstanceOf(RemoteAddressError);
-    expect(lookups.at(-1)).toBeLessThanOrEqual(PAIR_LOCATE_WINDOW_MS);
-    expect(lookups.at(-1)! + PAIR_LOCATE_INTERVAL_MS).toBeGreaterThan(PAIR_LOCATE_WINDOW_MS);
-    expect(dialed).toEqual([]);
   });
 });
 
@@ -350,8 +301,9 @@ describe("N4 pairing and device control (real server)", () => {
     const publicUrl = `ws://127.0.0.1:${real!.gatewayPort}`;
     const lookup = meetLocator(meet!.url)!;
     const silentLan = await freePort();
+    // The server hands out the code only once n4-meet holds its record.
     const { body: issued } = await api("/api/n4/pairing", {});
-    await meet!.until(meetId({ kind: "pairing", secret: decodePairingCode(issued.code)! }));
+    expect(issued.nearbyOnly).toBe(false);
 
     const { response: paired, gatewayUrl } = await pairRemote({
       code: issued.code,
@@ -395,8 +347,12 @@ describe("N4 pairing and device control (real server)", () => {
     expect((await api("/api/n4/pairing", {})).status).toBe(400);
 
     expect(real!.cli(["n4", "remote", "resume"])).toContain("Remote access: on");
-    const fromCli = JSON.parse(real!.cli(["n4", "pair", "--json"])) as { code: string };
+    const fromCli = JSON.parse(await real!.cliAsync(["n4", "pair", "--json"])) as {
+      code: string;
+      nearbyOnly: boolean;
+    };
     expect(decodePairingCode(fromCli.code)).toBeDefined();
+    expect(fromCli.nearbyOnly).toBe(false);
   });
 });
 

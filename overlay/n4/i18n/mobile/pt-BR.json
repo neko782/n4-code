@@ -29,7 +29,6 @@
   "54012076139dd46f": "Falha ao adicionar o backend.",
   "855574f363bac0fa": "Escaneie o código em Configurações → Compartilhamento e acesso ou do comando t3 n4 pair",
   "e2308f51e089a1a7": "Opcional",
-  "7272ddd9c2b1b7e7": "Procurando o servidor. Um servidor que acabou de ativar o acesso remoto pode levar até um minuto para aparecer.",
   "02e7ab2a48381c25": "A conexão tem criptografia de ponta a ponta. Informe o endereço do servidor, como o endereço na LAN ou a URL do túnel, só quando ele não for encontrado sozinho.",
   "29a07c4351753f34": "Esse não é um código de pareamento do N4. Ele começa com n4pair:.",
   "a8aa0743a9571e3a": "Não foi possível encontrar o servidor deste código. Informe o endereço.",
@@ -57,5 +56,6 @@
     "O acesso remoto não está disponível: o gateway não conseguiu escutar na porta ",
     ["port"],
     ". O log do servidor mostra o motivo."
-  ]
+  ],
+  "98a2882869845e16": "Este servidor ainda não pode ser acessado de outras redes, então só um dispositivo na rede dele o encontra. De outro lugar, digite o endereço do servidor no dispositivo."
 }

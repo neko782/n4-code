@@ -248,6 +248,11 @@ function PairingCodeCard({
           <Text className="text-center text-sm text-foreground-muted">
             {gt`Scan or paste it in N4 Code on the new device. It works once and expires at ${{ time: expires ?? "" }}.`}
           </Text>
+          {issued.nearbyOnly ? (
+            <Text className="text-center text-sm text-foreground-muted">
+              {gt`This server isn't reachable from other networks yet, so only a device on its network finds it. Elsewhere, enter the server's address on the device.`}
+            </Text>
+          ) : null}
         </>
       ) : null}
       <View className="w-full flex-row justify-center gap-2 pt-1">

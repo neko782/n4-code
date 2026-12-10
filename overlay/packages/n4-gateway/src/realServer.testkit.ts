@@ -32,6 +32,11 @@ export interface RealServer {
   readonly issueToken: () => string;
   /** Runs the server CLI against this server's home and returns its output. */
   readonly cli: (args: ReadonlyArray<string>) => string;
+  /**
+   * The same without blocking this process, for commands that wait on a stand-in this process
+   * serves (such as n4-meet). `input` is written to the CLI's stdin.
+   */
+  readonly cliAsync: (args: ReadonlyArray<string>, input?: string) => Promise<string>;
   readonly close: () => Promise<void>;
 }
 
@@ -107,6 +112,17 @@ export async function startRealServer(options: {
       encoding: "utf8",
     });
 
+  const cliAsync = (args: ReadonlyArray<string>, input?: string) =>
+    new Promise<string>((resolve, reject) => {
+      const run = NodeChildProcess.execFile(
+        process.execPath,
+        [SERVER_BIN, ...args],
+        { cwd: home, env, encoding: "utf8" },
+        (error, stdout) => (error ? reject(error) : resolve(stdout)),
+      );
+      run.stdin?.end(input ?? "");
+    });
+
   return {
     pid: child.pid!,
     serverPort,
@@ -114,6 +130,7 @@ export async function startRealServer(options: {
     discoveryPort,
     issueToken: () => cli(["auth", "session", "issue", "--token-only", "--ttl", "10m"]).trim(),
     cli,
+    cliAsync,
     close: async () => {
       if (child.exitCode === null && child.signalCode === null) {
         const exited = new Promise((resolve) => child.once("exit", resolve));

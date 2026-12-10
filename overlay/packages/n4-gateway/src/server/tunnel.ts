@@ -59,22 +59,28 @@ export const runTunnel = Effect.fn("N4Tunnel.run")(function* (gatewayPort: numbe
     .map((url) => url.trim())
     .filter((url) => url.length > 0)
     .map(gatewayUrlForHost);
+  const named = Option.isSome(config.token);
+  const enabled = named ? Option.isSome(config.hostname) : config.mode !== "off";
   const tunnelUrl = yield* Ref.make<string | null>(null);
-  const publish = Ref.get(tunnelUrl).pipe(
-    Effect.flatMap((url) => control.setPublicUrls(url === null ? fixed : [url, ...fixed])),
-  );
+  // Until the tunnel reports its URL, new pairing codes wait for it.
+  const starting = yield* Ref.make(enabled);
+  const publish = Effect.gen(function* () {
+    const url = yield* Ref.get(tunnelUrl);
+    yield* control.setPublicUrls(url === null ? fixed : [url, ...fixed], yield* Ref.get(starting));
+  });
   yield* publish;
 
-  const named = Option.isSome(config.token);
   if (named && Option.isNone(config.hostname)) {
     yield* Effect.logWarning("N4_TUNNEL_TOKEN needs N4_TUNNEL_HOSTNAME; the tunnel is off");
     return;
   }
-  if (!named && config.mode === "off") return;
+  if (!enabled) return;
 
   const cloudflared = yield* N4Cloudflared;
   const executable = yield* cloudflared.executable;
   if (Option.isNone(executable)) {
+    yield* Ref.set(starting, false);
+    yield* publish;
     yield* Effect.logWarning(
       "cloudflared is unavailable; the N4 gateway is reachable on the LAN only",
     );
@@ -111,10 +117,16 @@ export const runTunnel = Effect.fn("N4Tunnel.run")(function* (gatewayPort: numbe
         Stream.runForEach((line) => {
           const quick = named ? undefined : QUICK_TUNNEL_URL.exec(line)?.[0];
           if (quick !== undefined) {
-            return Ref.set(tunnelUrl, gatewayUrlForHost(quick)).pipe(Effect.andThen(publish));
+            return Ref.set(tunnelUrl, gatewayUrlForHost(quick)).pipe(
+              Effect.andThen(Ref.set(starting, false)),
+              Effect.andThen(publish),
+            );
           }
           if (named && REGISTERED.test(line)) {
-            return Ref.set(tunnelUrl, Option.getOrNull(namedUrl)).pipe(Effect.andThen(publish));
+            return Ref.set(tunnelUrl, Option.getOrNull(namedUrl)).pipe(
+              Effect.andThen(Ref.set(starting, false)),
+              Effect.andThen(publish),
+            );
           }
           return Effect.void;
         }),
@@ -129,6 +141,7 @@ export const runTunnel = Effect.fn("N4Tunnel.run")(function* (gatewayPort: numbe
       const started = yield* Clock.currentTimeMillis;
       const exit = yield* Effect.result(runOnce);
       yield* Ref.set(tunnelUrl, null);
+      yield* Ref.set(starting, true);
       yield* publish;
       const uptimeMillis = (yield* Clock.currentTimeMillis) - started;
       const delay = yield* Ref.updateAndGet(restartDelay, (current) =>

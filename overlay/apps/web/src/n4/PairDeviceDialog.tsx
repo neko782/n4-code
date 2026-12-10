@@ -106,8 +106,9 @@ function PairingCodePanel({
   }
   if (code === null) {
     return (
-      <div className="flex h-56 items-center justify-center">
+      <div className="flex h-56 flex-col items-center justify-center gap-3 text-sm text-muted-foreground">
         <Spinner />
+        <T>Getting ready…</T>
       </div>
     );
   }
@@ -141,6 +142,14 @@ function PairingCodePanel({
         <span className="min-w-0">{code.code}</span>
         <CopyIcon aria-hidden className="size-3 shrink-0" />
       </button>
+      {code.nearbyOnly ? (
+        <p className="text-center text-xs text-warning-foreground">
+          <T>
+            This computer isn't reachable from other networks yet, so only a device on this network
+            finds it. Elsewhere, enter this computer's address on the device.
+          </T>
+        </p>
+      ) : null}
       <p className="text-xs text-muted-foreground tabular-nums">
         {isCopied ? (
           <T>Copied</T>

@@ -29,7 +29,6 @@
   "54012076139dd46f": "Nie udało się dodać backendu.",
   "855574f363bac0fa": "Zeskanuj kod z Ustawienia → Udostępnianie i dostęp lub z polecenia t3 n4 pair",
   "e2308f51e089a1a7": "Opcjonalne",
-  "7272ddd9c2b1b7e7": "Szukanie serwera. Serwer, który właśnie włączył dostęp zdalny, może pojawić się dopiero po minucie.",
   "02e7ab2a48381c25": "Połączenie jest szyfrowane end-to-end. Wpisz adres serwera, np. adres w sieci LAN lub URL tunelu, tylko gdy nie zostanie znaleziony sam.",
   "29a07c4351753f34": "To nie jest kod parowania N4. Zaczyna się od n4pair:.",
   "a8aa0743a9571e3a": "Nie znaleziono serwera dla tego kodu. Wpisz jego adres.",
@@ -65,5 +64,6 @@
     "Dostęp zdalny jest niedostępny: brama nie mogła nasłuchiwać na porcie ",
     ["port"],
     ". Przyczyna jest w dzienniku serwera."
-  ]
+  ],
+  "98a2882869845e16": "Ten serwer nie jest jeszcze osiągalny z innych sieci, więc znajdzie go tylko urządzenie w jego sieci. Z innego miejsca wpisz na urządzeniu adres serwera."
 }

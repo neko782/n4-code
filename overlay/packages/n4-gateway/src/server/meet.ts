@@ -48,12 +48,15 @@ export class N4Meet extends Context.Service<
   N4Meet,
   {
     readonly enabled: boolean;
-    /** Withdraws the record when `urls` is empty. Failures are logged, never raised. */
+    /**
+     * Withdraws the record when `urls` is empty. Failures are logged, never raised; the result
+     * says whether the directory took the write.
+     */
     readonly announce: (
       subject: DiscoverySecret,
       urls: ReadonlyArray<string>,
       ttl: Duration.Duration,
-    ) => Effect.Effect<void>;
+    ) => Effect.Effect<boolean>;
   }
 >()("@t3tools/n4-gateway/server/meet/N4Meet") {}
 
@@ -66,7 +69,7 @@ export const layerMeet = Layer.effect(
     if (meetUrl === "") {
       return N4Meet.of({
         enabled: false,
-        announce: Effect.fn("N4Meet.announce")(() => Effect.void),
+        announce: Effect.fn("N4Meet.announce")(() => Effect.succeed(false)),
       });
     }
     const secrets = yield* N4Secrets;
@@ -93,8 +96,8 @@ export const layerMeet = Layer.effect(
             ),
           ),
         );
-        if (seq === undefined) return;
-        yield* Effect.tryPromise({
+        if (seq === undefined) return false;
+        return yield* Effect.tryPromise({
           try: () =>
             meetAnnounce(meetUrl, {
               subject,
@@ -105,8 +108,12 @@ export const layerMeet = Layer.effect(
           catch: (cause) => new N4MeetError({ cause }),
         }).pipe(
           Effect.tap(() => Effect.logDebug("N4 directory updated", { kind: subject.kind })),
+          Effect.as(true),
           Effect.catch((error) =>
-            Effect.logWarning("N4 directory update failed", { kind: subject.kind, cause: error }),
+            Effect.logWarning("N4 directory update failed", {
+              kind: subject.kind,
+              cause: error,
+            }).pipe(Effect.as(false)),
           ),
         );
       }),

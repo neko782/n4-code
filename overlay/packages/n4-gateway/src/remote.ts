@@ -1,4 +1,4 @@
-// @effect-diagnostics extendsNativeError:off globalTimers:off - Plain runtime shared with React Native, outside any Effect runtime.
+// @effect-diagnostics extendsNativeError:off - Plain runtime shared with React Native, outside any Effect runtime.
 import type { TlsBackend } from "@t3tools/n4-tls";
 
 import type { DiscoverySecret } from "./discovery.ts";
@@ -71,40 +71,6 @@ export interface PairRemoteWithOptions {
   readonly backend: TlsBackend;
   readonly createSocket: (url: string) => CarrierSocket;
   readonly locate: LocateGateway;
-  /** Injected in tests; default real time. */
-  readonly sleep?: ((ms: number) => Promise<void>) | undefined;
-  readonly now?: (() => number) | undefined;
-}
-
-// A server announces a code only once its tunnel is up, which can be seconds after the code is
-// shown, so a lookup that finds nothing is retried for a while before asking for an address.
-export const PAIR_LOCATE_WINDOW_MS = 45_000;
-export const PAIR_LOCATE_INTERVAL_MS = 2_500;
-
-const realSleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
-
-async function locateForPairing(
-  options: PairRemoteWithOptions,
-  subject: DiscoverySecret,
-): Promise<ReadonlyArray<string>> {
-  const now = options.now ?? Date.now;
-  const sleep = options.sleep ?? realSleep;
-  const deadline = now() + PAIR_LOCATE_WINDOW_MS;
-  for (;;) {
-    let found: ReadonlyArray<string> = [];
-    let failure: { readonly error: unknown } | undefined;
-    try {
-      found = await options.locate(subject);
-    } catch (error) {
-      failure = { error };
-    }
-    if (found.length > 0) return found;
-    if (now() + PAIR_LOCATE_INTERVAL_MS > deadline) {
-      if (failure) throw failure.error;
-      return found;
-    }
-    await sleep(PAIR_LOCATE_INTERVAL_MS);
-  }
 }
 
 /** Finds the server a pairing code belongs to and spends the code with it. */
@@ -116,7 +82,7 @@ export async function pairRemoteWith(
   const candidates =
     options.address !== undefined && options.address.trim() !== ""
       ? [gatewayUrlFromAddress(options.address)]
-      : await locateForPairing(options, { kind: "pairing", secret });
+      : await options.locate({ kind: "pairing", secret });
   if (candidates.length === 0) {
     throw new RemoteAddressError(
       "not-found",

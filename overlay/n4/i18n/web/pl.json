@@ -92,5 +92,7 @@
     "Dostęp zdalny jest niedostępny: brama nie mogła nasłuchiwać na porcie ",
     ["port"],
     ". Przyczyna jest w dzienniku serwera."
-  ]
+  ],
+  "ce5b07009ca18b9e": "Przygotowywanie…",
+  "86e474c9474ee61b": "Ten komputer nie jest jeszcze osiągalny z innych sieci, więc znajdzie go tylko urządzenie w tej sieci. Z innego miejsca wpisz na urządzeniu adres tego komputera."
 }

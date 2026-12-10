@@ -45,6 +45,8 @@ export const N4SetRemotePausedInput = Schema.Struct({ paused: Schema.Boolean });
 export const N4PairingCode = Schema.Struct({
   code: Schema.String,
   expiresAt: Schema.String,
+  /** The code could not be published for devices elsewhere: they need the LAN or an address. */
+  nearbyOnly: Schema.Boolean,
 });
 export type N4PairingCode = typeof N4PairingCode.Type;
 

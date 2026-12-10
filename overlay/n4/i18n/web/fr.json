@@ -92,5 +92,7 @@
     "L’accès à distance est indisponible : la passerelle n’a pas pu écouter sur le port ",
     ["port"],
     ". Le journal du serveur en donne la raison."
-  ]
+  ],
+  "ce5b07009ca18b9e": "Préparation…",
+  "86e474c9474ee61b": "Cet ordinateur n'est pas encore joignable depuis d'autres réseaux : seul un appareil sur ce réseau le trouve. Ailleurs, saisissez l'adresse de cet ordinateur sur l'appareil."
 }

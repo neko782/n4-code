@@ -92,5 +92,7 @@
     "Fjärråtkomst är inte tillgänglig: gatewayen kunde inte lyssna på port ",
     ["port"],
     ". Orsaken finns i serverloggen."
-  ]
+  ],
+  "ce5b07009ca18b9e": "Förbereder…",
+  "86e474c9474ee61b": "Den här datorn går ännu inte att nå från andra nätverk, så bara en enhet i det här nätverket hittar den. Ange datorns adress på enheten om du är någon annanstans."
 }

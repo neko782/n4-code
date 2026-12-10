@@ -45,6 +45,7 @@
     "ws": "catalog:"
   },
   "devDependencies": {
+    "@effect/vitest": "catalog:",
     "@types/node": "catalog:",
     "@types/ws": "catalog:",
     "vite-plus": "catalog:"

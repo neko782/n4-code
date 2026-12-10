@@ -79,7 +79,9 @@ sits under an id that is the BLAKE2b hash of a write token derived from the secr
 directory can check writes without accounts. The URLs inside are sealed with a separate key
 derived from the same secret (`src/meet.ts`). The server writes the directory-key record when its URLs change, when remote
 access is paused (a withdrawal) or resumed, and weekly; and a pairing-code record while a code is
-pending. Devices look up only after the LAN finds nothing, and a saved server's proxy looks it up
+pending. A new code is handed out only once the tunnel is up and its record is written, so a
+device's single lookup finds it; after about 20 s it is handed out anyway, flagged `nearbyOnly`
+(LAN or a typed address). Devices look up only after the LAN finds nothing, and a saved server's proxy looks it up
 again when a connect fails, then retries at the new address.
 
 The directory sees which ids are written and read and from where, never the hostname. A paired

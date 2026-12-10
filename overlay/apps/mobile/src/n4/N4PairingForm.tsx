@@ -200,9 +200,7 @@ export function N4PairingForm({
               )}
             >
               {error ??
-                (pending && address.trim() === ""
-                  ? gt`Looking for the server. One that just turned on remote access can take up to a minute to show up.`
-                  : gt`The connection is end-to-end encrypted. Enter the server's address, such as its LAN address or tunnel URL, only when it isn't found on its own.`)}
+                gt`The connection is end-to-end encrypted. Enter the server's address, such as its LAN address or tunnel URL, only when it isn't found on its own.`}
             </Text>
           </View>
         </View>

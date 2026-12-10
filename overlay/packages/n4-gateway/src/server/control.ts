@@ -13,6 +13,8 @@ import * as Option from "effect/Option";
 import * as Ref from "effect/Ref";
 import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
+import * as Stream from "effect/Stream";
+import * as SubscriptionRef from "effect/SubscriptionRef";
 
 import { randomBytes } from "@noble/hashes/utils.js";
 
@@ -44,6 +46,9 @@ import {
 import { N4Meet } from "./meet.ts";
 
 const PAIRING_TTL = Duration.minutes(10);
+// A new code is shown once a device away from the LAN can find it: the tunnel is up and n4-meet
+// holds the code's record. Past this, it is shown anyway, marked as reachable nearby only.
+export const PAIRING_READY_WAIT = Duration.seconds(20);
 const MAX_PENDING_CODES = 8;
 const DIRECTORY_KEY_SECRET = "n4-directory";
 // Keys rotated away from, newest first. Kept only so devices that were offline during a
@@ -154,8 +159,14 @@ export class N4Control extends Context.Service<
     readonly gatewayFailed: (failure: N4GatewayUnavailable) => Effect.Effect<void>;
     /** The notice every new session gets, so devices offline during a rotation catch up. */
     readonly directoryNotice: Effect.Effect<{ readonly directoryKey: string }>;
-    /** Where devices outside the LAN reach the gateway now, as the tunnel or config says. */
-    readonly setPublicUrls: (urls: ReadonlyArray<string>) => Effect.Effect<void>;
+    /**
+     * Where devices outside the LAN reach the gateway now, as the tunnel or config says.
+     * `tunnelStarting` means a tunnel URL is expected soon, so new codes wait for it.
+     */
+    readonly setPublicUrls: (
+      urls: ReadonlyArray<string>,
+      tunnelStarting?: boolean,
+    ) => Effect.Effect<void>;
   }
 >()("@t3tools/n4-gateway/server/control/N4Control") {}
 
@@ -181,7 +192,11 @@ export const layerControl = Layer.effect(
     const gatewayUnavailable = yield* Ref.make<N4GatewayUnavailable | null>(null);
     const pending = yield* Ref.make(new Map<string, PendingCode>());
     const meet = yield* N4Meet;
-    const publicUrls = yield* Ref.make<ReadonlyArray<string>>([]);
+    const reach = yield* SubscriptionRef.make<{
+      readonly urls: ReadonlyArray<string>;
+      readonly tunnelStarting: boolean;
+    }>({ urls: [], tunnelStarting: false });
+    const publicUrls = Effect.map(SubscriptionRef.get(reach), (current) => current.urls);
     const scope = yield* Effect.scope;
     const run = Effect.runPromiseWith(yield* Effect.context<never>());
     const directorySubject = Effect.map(Ref.get(directoryKey), (secret): DiscoverySecret => ({
@@ -191,12 +206,12 @@ export const layerControl = Layer.effect(
 
     // Paused or unreachable servers withdraw their record, so lookups stop pointing anywhere.
     const announceDirectory = Effect.gen(function* () {
-      const urls = (yield* devices.remotePaused) ? [] : yield* Ref.get(publicUrls);
+      const urls = (yield* devices.remotePaused) ? [] : yield* publicUrls;
       yield* meet.announce(yield* directorySubject, urls, DIRECTORY_TTL);
     });
     if (meet.enabled) {
       yield* Effect.gen(function* () {
-        if ((yield* Ref.get(publicUrls)).length > 0) yield* announceDirectory;
+        if ((yield* publicUrls).length > 0) yield* announceDirectory;
       }).pipe(
         Effect.delay(DIRECTORY_REFRESH),
         Effect.repeat(Schedule.forever),
@@ -211,7 +226,7 @@ export const layerControl = Layer.effect(
       );
       return {
         remotePaused: yield* devices.remotePaused,
-        publicUrls: yield* Ref.get(publicUrls),
+        publicUrls: yield* publicUrls,
         gatewayPort: Option.match(running, { onNone: () => null, onSome: (live) => live.port }),
         gatewayUnavailable: Option.isSome(running) ? null : yield* Ref.get(gatewayUnavailable),
         devices: (yield* devices.list).map((device) => ({
@@ -298,6 +313,19 @@ export const layerControl = Layer.effect(
       );
     });
 
+    // Waits for a public URL unless no tunnel is coming, then publishes the code's record.
+    const announcePairing = (secret: Uint8Array) =>
+      SubscriptionRef.changes(reach).pipe(
+        Stream.filter((current) => current.urls.length > 0 || !current.tunnelStarting),
+        Stream.runHead,
+        Effect.flatMap((ready) => {
+          const urls = Option.match(ready, { onNone: () => [], onSome: (found) => found.urls });
+          return urls.length === 0
+            ? Effect.succeed(false)
+            : meet.announce({ kind: "pairing", secret }, urls, PAIRING_TTL);
+        }),
+      );
+
     const createPairingCode = Effect.fn("N4Control.createPairingCode")(function* (
       scopes: ReadonlyArray<AuthEnvironmentScope>,
     ) {
@@ -314,11 +342,17 @@ export const layerControl = Layer.effect(
           [pairingLookupId(secret), { secret, expiresAt, scopes: pairedDeviceScopes(scopes) }],
         ]),
       );
-      const urls = yield* Ref.get(publicUrls);
-      if (urls.length > 0) {
-        yield* Effect.forkIn(meet.announce({ kind: "pairing", secret }, urls, PAIRING_TTL), scope);
-      }
-      return { code: encodePairingCode(secret), expiresAt: DateTime.formatIso(expiresAt) };
+      const announced = meet.enabled
+        ? yield* announcePairing(secret).pipe(
+            Effect.timeoutOption(PAIRING_READY_WAIT),
+            Effect.map(Option.getOrElse(() => false)),
+          )
+        : false;
+      return {
+        code: encodePairingCode(secret),
+        expiresAt: DateTime.formatIso(expiresAt),
+        nearbyOnly: !announced,
+      };
     });
 
     const completePairing = Effect.fn("N4Control.completePairing")(function* (
@@ -417,9 +451,12 @@ export const layerControl = Layer.effect(
       gatewayFailed: Effect.fn("N4Control.gatewayFailed")(function* (failure) {
         yield* Ref.set(gatewayUnavailable, failure);
       }),
-      setPublicUrls: Effect.fn("N4Control.setPublicUrls")(function* (urls: ReadonlyArray<string>) {
-        const previous = yield* Ref.getAndSet(publicUrls, urls);
-        if (previous.join("\n") === urls.join("\n")) return;
+      setPublicUrls: Effect.fn("N4Control.setPublicUrls")(function* (
+        urls: ReadonlyArray<string>,
+        tunnelStarting = false,
+      ) {
+        const previous = yield* SubscriptionRef.getAndSet(reach, { urls, tunnelStarting });
+        if (previous.urls.join("\n") === urls.join("\n")) return;
         yield* Effect.logInfo("N4 gateway reachable at", { urls });
         yield* Effect.forkIn(announceDirectory, scope);
       }),

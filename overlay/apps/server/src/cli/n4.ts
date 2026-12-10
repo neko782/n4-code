@@ -104,12 +104,16 @@ const printSnapshot = (json: boolean) => (snapshot: N4DevicesSnapshot) =>
     ? encodeSnapshot(snapshot).pipe(Effect.orDie, Effect.flatMap(Console.log))
     : Console.log(formatSnapshot(snapshot));
 
+const NEARBY_ONLY_NOTE =
+  "This server isn't reachable from other networks yet, so only a device on this network finds it. Elsewhere, enter this server's address on the device.\n";
+
 const pairCommand = Command.make("pair", { ...authLocationFlags, json: jsonFlag }).pipe(
   Command.withDescription("Show a one-time code (and QR) that pairs a new device."),
   Command.withHandler((flags) =>
     // The paired device gets this session's scopes, so ask for what `t3 pair` grants.
     withServer(flags, AuthStandardClientScopes, (client) =>
       Effect.gen(function* () {
+        if (!flags.json) yield* Console.log("Getting ready…");
         const issued = yield* client.n4.createPairingCode({ headers: {} });
         if (flags.json) {
           return yield* encodeSnapshot(issued).pipe(Effect.orDie, Effect.flatMap(Console.log));
@@ -117,6 +121,7 @@ const pairCommand = Command.make("pair", { ...authLocationFlags, json: jsonFlag 
         yield* Console.log(
           `${renderTerminalQrCode(issued.code)}\n${issued.code}\n\nScan or paste this code in N4 Code on the new device. It works once and expires at ${issued.expiresAt}.\n`,
         );
+        if (issued.nearbyOnly) yield* Console.log(NEARBY_ONLY_NOTE);
       }),
     ),
   ),

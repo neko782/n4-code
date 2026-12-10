@@ -29,7 +29,6 @@
   "54012076139dd46f": "Failed to add backend.",
   "855574f363bac0fa": "Scan the code from Settings → Sharing & access or the t3 n4 pair command",
   "e2308f51e089a1a7": "Optional",
-  "7272ddd9c2b1b7e7": "Looking for the server. One that just turned on remote access can take up to a minute to show up.",
   "02e7ab2a48381c25": "The connection is end-to-end encrypted. Enter the server's address, such as its LAN address or tunnel URL, only when it isn't found on its own.",
   "29a07c4351753f34": "That is not an N4 pairing code. It starts with n4pair:.",
   "a8aa0743a9571e3a": "Couldn't find the server for this code. Enter its address.",
@@ -57,5 +56,6 @@
     "Remote access is unavailable: the gateway could not listen on port ",
     ["port"],
     ". The server log has the reason."
-  ]
+  ],
+  "98a2882869845e16": "This server isn't reachable from other networks yet, so only a device on its network finds it. Elsewhere, enter the server's address on the device."
 }

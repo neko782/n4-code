@@ -20,6 +20,8 @@ import * as HttpApiClient from "effect/http-api/HttpApiClient";
 import type { Atom, AtomRegistry } from "effect/reactivity";
 
 const REQUEST_TIMEOUT_MS = 8_000;
+// A new pairing code waits up to 20 s for the tunnel and the directory before the server answers.
+const PAIRING_CODE_TIMEOUT_MS = 30_000;
 
 type N4Client = HttpApiClient.ForApi<typeof N4HttpApi>;
 
@@ -29,6 +31,7 @@ type N4Client = HttpApiClient.ForApi<typeof N4HttpApi>;
  */
 const withN4Client = Effect.fn("n4.withN4Client")(function* <A, E, R>(
   run: (client: N4Client) => Effect.Effect<A, E, R>,
+  timeoutMs = REQUEST_TIMEOUT_MS,
 ) {
   const supervisor = yield* EnvironmentSupervisor.EnvironmentSupervisor;
   const prepared = yield* SubscriptionRef.get(supervisor.prepared);
@@ -60,7 +63,7 @@ const withN4Client = Effect.fn("n4.withN4Client")(function* <A, E, R>(
   const request = run(client);
   return yield* executeEnvironmentHttpRequest(
     `${baseUrl}api/n4`,
-    REQUEST_TIMEOUT_MS,
+    timeoutMs,
     httpAuthorization === null
       ? request.pipe(Effect.provideService(FetchHttpClient.RequestInit, { credentials: "include" }))
       : request,
@@ -128,7 +131,10 @@ export function createN4EnvironmentAtoms<R, E>(
     pairingCode: createEnvironmentQueryAtomFamily(runtime, {
       label: "environment-data:n4:pairing-code",
       execute: (_input: { readonly attempt: number }) =>
-        withN4Client((client) => client.n4.createPairingCode({ headers: {} })),
+        withN4Client(
+          (client) => client.n4.createPairingCode({ headers: {} }),
+          PAIRING_CODE_TIMEOUT_MS,
+        ),
       staleTimeMs: Number.POSITIVE_INFINITY,
       idleTtlMs: 0,
     }),

@@ -88,5 +88,7 @@
     "O acesso remoto não está disponível: o gateway não conseguiu escutar na porta ",
     ["port"],
     ". O log do servidor mostra o motivo."
-  ]
+  ],
+  "ce5b07009ca18b9e": "Preparando…",
+  "86e474c9474ee61b": "Este computador ainda não pode ser acessado de outras redes, então só um dispositivo nesta rede o encontra. De outro lugar, digite o endereço deste computador no dispositivo."
 }

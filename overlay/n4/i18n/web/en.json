@@ -90,5 +90,7 @@
     "Remote access is unavailable: the gateway could not listen on port ",
     ["port"],
     ". The server log has the reason."
-  ]
+  ],
+  "ce5b07009ca18b9e": "Getting ready…",
+  "86e474c9474ee61b": "This computer isn't reachable from other networks yet, so only a device on this network finds it. Elsewhere, enter this computer's address on the device."
 }

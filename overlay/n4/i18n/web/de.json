@@ -91,5 +91,7 @@
     "Fernzugriff ist nicht verfügbar: Das Gateway konnte nicht auf Port ",
     ["port"],
     " lauschen. Der Grund steht im Serverprotokoll."
-  ]
+  ],
+  "ce5b07009ca18b9e": "Wird vorbereitet…",
+  "86e474c9474ee61b": "Dieser Computer ist von anderen Netzwerken aus noch nicht erreichbar, daher findet ihn nur ein Gerät in diesem Netzwerk. Gib von anderswo die Adresse dieses Computers auf dem Gerät ein."
 }

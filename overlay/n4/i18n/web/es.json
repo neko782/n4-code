@@ -92,5 +92,7 @@
     "El acceso remoto no está disponible: la pasarela no pudo escuchar en el puerto ",
     ["port"],
     ". El registro del servidor indica el motivo."
-  ]
+  ],
+  "ce5b07009ca18b9e": "Preparando…",
+  "86e474c9474ee61b": "Este ordenador todavía no es accesible desde otras redes, así que solo lo encuentra un dispositivo de esta red. Desde otro lugar, introduce la dirección de este ordenador en el dispositivo."
 }
