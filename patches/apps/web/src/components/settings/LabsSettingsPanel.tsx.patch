@@ -1,0 +1,17 @@
+diff --git a/apps/web/src/components/settings/LabsSettingsPanel.tsx b/apps/web/src/components/settings/LabsSettingsPanel.tsx
+index 5cb32d145eadfb1fd0965b0e9a2213debff071a9..88aee8bc0a110c42186186bcafd410a537a22655 100644
+--- a/apps/web/src/components/settings/LabsSettingsPanel.tsx
++++ b/apps/web/src/components/settings/LabsSettingsPanel.tsx
+@@ -1,3 +1,4 @@
++import { isN4Build } from "@t3tools/n4-build";
+ import { msg } from "gt-react";
+ import { managedCapabilityDenial } from "@t3tools/client-runtime/contract-labels";
+ import { useAuth } from "@clerk/react";
+@@ -193,6 +194,7 @@ function GuestLinksRow() {
+     <SettingsRow
+       serverScoped
+       {...searchableSetting("guest-links")}
++      hidden={isN4Build()}
+       settingKeys={["guestSharingEnabled"]}
+       // Turning guest links off still works without T3 Connect.
+       managed={settings.guestSharingEnabled ? undefined : connectDenial}

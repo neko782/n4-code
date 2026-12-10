@@ -1,5 +1,5 @@
 diff --git a/apps/server/src/binCli.ts b/apps/server/src/binCli.ts
-index c55ca4869ad13b8c1864fe264553ad682031c384..15da6c8380e40bbcd3c315f8db4f2ddcc815aaf7 100644
+index c55ca4869ad13b8c1864fe264553ad682031c384..59e1604670cf3b39ac10af12a11d283895d648c0 100644
 --- a/apps/server/src/binCli.ts
 +++ b/apps/server/src/binCli.ts
 @@ -1,5 +1,7 @@
@@ -29,13 +29,15 @@ index c55ca4869ad13b8c1864fe264553ad682031c384..15da6c8380e40bbcd3c315f8db4f2ddc
        statusCommand,
        serviceCommand,
        updateCommand,
-@@ -119,7 +121,8 @@ export const makeCli = ({ cloudEnabled = hasCloudPublicConfig } = {}) =>
+@@ -119,8 +121,9 @@ export const makeCli = ({ cloudEnabled = hasCloudPublicConfig } = {}) =>
        traceCommand,
        doctorCommand,
        policyCommand,
 -      triageCommand,
+-      cloudEnabled ? connectCommand : connectUnavailableCommand,
 +      ...(isN4Build() ? n4Commands : []),
 +      ...(isN4Build() ? [] : [triageCommand]),
-       cloudEnabled ? connectCommand : connectUnavailableCommand,
++      ...(isN4Build() ? [] : [cloudEnabled ? connectCommand : connectUnavailableCommand]),
      ]),
    );
+ 
