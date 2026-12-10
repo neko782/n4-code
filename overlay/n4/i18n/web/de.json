@@ -122,5 +122,6 @@
   ],
   "32cef1613908aea8": ["„", ["device"], "“ hat das Koppeln nicht abgeschlossen"],
   "db449ad5bfa97230": "Die Verbindung wurde getrennt, bevor die Schlüssel gespeichert wurden, daher wurde nichts gespeichert. Erstelle einen neuen Code, um es erneut zu versuchen.",
-  "4bdd11b01dc032a9": "Beim Koppeln ist etwas schiefgegangen. Erstelle einen neuen Code und versuche es erneut."
+  "4bdd11b01dc032a9": "Beim Koppeln ist etwas schiefgegangen. Erstelle einen neuen Code und versuche es erneut.",
+  "399e8f3753d28dea": "Kurz nach dem Start von N4 Code kann das ein bis zwei Minuten dauern."
 }

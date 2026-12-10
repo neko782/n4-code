@@ -3,6 +3,7 @@ import * as Config from "effect/Config";
 import * as Context from "effect/Context";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
+import * as FiberHandle from "effect/FiberHandle";
 import * as Option from "effect/Option";
 import * as Redacted from "effect/Redacted";
 import * as Ref from "effect/Ref";
@@ -10,7 +11,8 @@ import * as Stream from "effect/Stream";
 import * as ChildProcess from "effect/process/ChildProcess";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
-import { N4Control } from "./control.ts";
+import { probeGateway } from "../node/probe.ts";
+import { N4Control, type PublicReach, TUNNEL_READY_WINDOW } from "./control.ts";
 
 /** Finds cloudflared, installing the pinned release when allowed; the server hook adapts it. */
 export class N4Cloudflared extends Context.Service<
@@ -23,6 +25,14 @@ export class N4Cloudflared extends Context.Service<
   }
 >()("@t3tools/n4-gateway/server/tunnel/N4Cloudflared") {}
 
+/** Whether a WebSocket dialled to `url`, at `connectHost` when given, reaches the gateway. */
+export class N4TunnelProbe extends Context.Reference<
+  (url: string, connectHost: string | undefined) => Effect.Effect<boolean>
+>("@t3tools/n4-gateway/server/tunnel/N4TunnelProbe", {
+  defaultValue: () => (url, connectHost) =>
+    Effect.promise((signal) => probeGateway(url, { connectHost, signal })),
+}) {}
+
 const TunnelConfig = Config.all({
   mode: Config.Literals(["quick", "off"], "N4_TUNNEL").pipe(Config.withDefault("quick" as const)),
   token: Config.Redacted("N4_TUNNEL_TOKEN").pipe(Config.option),
@@ -30,7 +40,15 @@ const TunnelConfig = Config.all({
   publicUrls: Config.String("N4_PUBLIC_URL").pipe(Config.withDefault("")),
 });
 
-const QUICK_TUNNEL_URL = /https:\/\/[a-z0-9-]+\.trycloudflare\.com/;
+// Not api.trycloudflare.com, which cloudflared names when it can't get a tunnel.
+const QUICK_TUNNEL_URL = /https:\/\/(?!api\.)[a-z0-9-]+\.trycloudflare\.com/;
+// Until a new quick tunnel works, its hostname does not exist, and resolvers may remember that for
+// a minute, including one the phone shares. Cloudflare's edge routes by name whatever address was
+// dialled, so the probe dials this one and never looks the new name up.
+const QUICK_TUNNEL_EDGE = "trycloudflare.com";
+const PROBE_INTERVAL = Duration.seconds(2);
+// Once new codes no longer wait, the probe only keeps the status honest.
+const LATE_PROBE_INTERVAL = Duration.seconds(30);
 const REGISTERED = /\bRegistered tunnel connection\b/i;
 const FORCE_KILL_AFTER = Duration.seconds(5);
 // A connector that stayed up this long was healthy, so its next crash restarts without delay.
@@ -47,9 +65,9 @@ export const gatewayUrlForHost = (value: string): string => {
 };
 
 /**
- * Keeps the gateway reachable outside the LAN: a Cloudflare quick tunnel by default, the user's
- * named tunnel when given its token and hostname, plus any address set in `N4_PUBLIC_URL`. The
- * tunnel only carries TLS records, so Cloudflare sees ciphertext.
+ * Keeps the gateway reachable outside the LAN: a quick tunnel by default, the user's named tunnel
+ * when configured, plus any `N4_PUBLIC_URL`. cloudflared reports a tunnel long before Cloudflare
+ * answers for it, so its URL is published once a probe came back through it, or unconfirmed late.
  */
 export const runTunnel = Effect.fn("N4Tunnel.run")(function* (gatewayPort: number) {
   const config = yield* TunnelConfig;
@@ -61,12 +79,15 @@ export const runTunnel = Effect.fn("N4Tunnel.run")(function* (gatewayPort: numbe
     .map(gatewayUrlForHost);
   const named = Option.isSome(config.token);
   const enabled = named ? Option.isSome(config.hostname) : config.mode !== "off";
-  const tunnelUrl = yield* Ref.make<string | null>(null);
-  // Until the tunnel reports its URL, new pairing codes wait for it.
-  const starting = yield* Ref.make(enabled);
+  const reach = yield* Ref.make<{ readonly url: string | null; readonly status: PublicReach }>({
+    url: null,
+    status: enabled ? "starting" : "ready",
+  });
   const publish = Effect.gen(function* () {
-    const url = yield* Ref.get(tunnelUrl);
-    yield* control.setPublicUrls(url === null ? fixed : [url, ...fixed], yield* Ref.get(starting));
+    const { url, status } = yield* Ref.get(reach);
+    const urls = url === null || status === "starting" ? fixed : [url, ...fixed];
+    // Addresses the user set are taken to work, so codes don't wait for the tunnel beside them.
+    yield* control.setPublicUrls(urls, fixed.length > 0 ? "ready" : status);
   });
   yield* publish;
 
@@ -76,10 +97,32 @@ export const runTunnel = Effect.fn("N4Tunnel.run")(function* (gatewayPort: numbe
   }
   if (!enabled) return;
 
+  const probe = yield* N4TunnelProbe;
+  // New codes wait for the tunnel only this long, however often cloudflared restarts meanwhile.
+  const readyWindow = yield* FiberHandle.make();
+  const openReadyWindow = Effect.gen(function* () {
+    yield* Ref.update(reach, (current) => ({ ...current, status: "starting" as const }));
+    yield* publish;
+    yield* FiberHandle.run(
+      readyWindow,
+      Effect.gen(function* () {
+        yield* Effect.sleep(TUNNEL_READY_WINDOW);
+        const { url } = yield* Ref.updateAndGet(reach, (current) => ({
+          ...current,
+          status: "unconfirmed" as const,
+        }));
+        yield* Effect.logWarning("N4 tunnel not confirmed reachable", { url });
+        yield* publish;
+      }),
+    );
+  });
+
   const cloudflared = yield* N4Cloudflared;
+  yield* openReadyWindow;
   const executable = yield* cloudflared.executable;
   if (Option.isNone(executable)) {
-    yield* Ref.set(starting, false);
+    yield* FiberHandle.clear(readyWindow);
+    yield* Ref.set(reach, { url: null, status: "ready" });
     yield* publish;
     yield* Effect.logWarning(
       "cloudflared is unavailable; the N4 gateway is reachable on the LAN only",
@@ -98,6 +141,16 @@ export const runTunnel = Effect.fn("N4Tunnel.run")(function* (gatewayPort: numbe
     : ["tunnel", "--no-autoupdate", "--url", `http://127.0.0.1:${gatewayPort}`];
   const namedUrl = Option.map(config.hostname, gatewayUrlForHost);
 
+  const confirm = Effect.fn("N4Tunnel.confirm")(function* (url: string) {
+    while (!(yield* probe(url, named ? undefined : QUICK_TUNNEL_EDGE))) {
+      const { status } = yield* Ref.get(reach);
+      yield* Effect.sleep(status === "starting" ? PROBE_INTERVAL : LATE_PROBE_INTERVAL);
+    }
+    yield* FiberHandle.clear(readyWindow);
+    yield* Ref.set(reach, { url, status: "ready" });
+    yield* publish;
+  });
+
   const runOnce = Effect.scoped(
     Effect.gen(function* () {
       const child = yield* spawner.spawn(
@@ -111,22 +164,22 @@ export const runTunnel = Effect.fn("N4Tunnel.run")(function* (gatewayPort: numbe
         }),
       );
       yield* Effect.logInfo("N4 tunnel starting", { pid: Number(child.pid), named });
+      // Scoped to this process, so its probe ends with it; a new URL replaces the old one's.
+      const confirming = yield* FiberHandle.make();
+      const announced = Effect.fn("N4Tunnel.announced")(function* (url: string) {
+        const previous = yield* Ref.getAndUpdate(reach, (current) => ({ ...current, url }));
+        if (previous.url === url) return;
+        yield* previous.status === "ready" ? openReadyWindow : publish;
+        yield* FiberHandle.run(confirming, confirm(url));
+      });
       yield* child.all.pipe(
         Stream.decodeText(),
         Stream.splitLines,
         Stream.runForEach((line) => {
           const quick = named ? undefined : QUICK_TUNNEL_URL.exec(line)?.[0];
-          if (quick !== undefined) {
-            return Ref.set(tunnelUrl, gatewayUrlForHost(quick)).pipe(
-              Effect.andThen(Ref.set(starting, false)),
-              Effect.andThen(publish),
-            );
-          }
-          if (named && REGISTERED.test(line)) {
-            return Ref.set(tunnelUrl, Option.getOrNull(namedUrl)).pipe(
-              Effect.andThen(Ref.set(starting, false)),
-              Effect.andThen(publish),
-            );
+          if (quick !== undefined) return announced(gatewayUrlForHost(quick));
+          if (named && REGISTERED.test(line) && Option.isSome(namedUrl)) {
+            return announced(namedUrl.value);
           }
           return Effect.void;
         }),
@@ -135,14 +188,14 @@ export const runTunnel = Effect.fn("N4Tunnel.run")(function* (gatewayPort: numbe
     }),
   );
 
+  yield* openReadyWindow;
   const restartDelay = yield* Ref.make(0);
   return yield* Effect.forever(
     Effect.gen(function* () {
       const started = yield* Clock.currentTimeMillis;
       const exit = yield* Effect.result(runOnce);
-      yield* Ref.set(tunnelUrl, null);
-      yield* Ref.set(starting, true);
-      yield* publish;
+      const before = yield* Ref.getAndUpdate(reach, (current) => ({ ...current, url: null }));
+      yield* before.status === "ready" ? openReadyWindow : publish;
       const uptimeMillis = (yield* Clock.currentTimeMillis) - started;
       const delay = yield* Ref.updateAndGet(restartDelay, (current) =>
         uptimeMillis >= Duration.toMillis(STABLE_UPTIME)

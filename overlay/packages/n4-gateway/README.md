@@ -92,14 +92,22 @@ turns it off), or the user's named tunnel with `N4_TUNNEL_TOKEN` and `N4_TUNNEL_
 address in `N4_PUBLIC_URL` (comma-separated). cloudflared is upstream's pinned, checksum-verified
 release, installed on first use. The tunnel carries only TLS records.
 
+cloudflared prints a quick tunnel's URL, and even "Registered tunnel connection", well before the
+tunnel works: measured from the URL, Cloudflare took 5 to 105 s to create the hostname and stop
+answering 530. So the server publishes the URL only once a WebSocket it opens through the tunnel
+comes back to the gateway. The probe dials `trycloudflare.com` under the new hostname, because
+looking the hostname up too early makes resolvers remember for a minute that it doesn't exist,
+including one the phone may share. After 90 s the URL is published unconfirmed, for networks that
+can't reach their own public address, and codes stay `nearbyOnly` until a probe succeeds.
+
 Quick-tunnel hostnames change on every restart, so the server publishes its public URLs to the
 n4-meet directory (`N4_MEET_URL`, default `N4_BRAND.meetUrl`; empty turns it off). Each record
 sits under an id that is the BLAKE2b hash of a write token derived from the secret, so the
 directory can check writes without accounts. The URLs inside are sealed with a separate key
 derived from the same secret (`src/meet.ts`). The server writes the directory-key record when its URLs change, when remote
 access is paused (a withdrawal) or resumed, and weekly; and a pairing-code record while a code is
-pending. A new code is handed out only once the tunnel is up and its record is written, so a
-device's single lookup finds it; after about 20 s it is handed out anyway, flagged `nearbyOnly`
+pending. A new code is handed out only once the tunnel answers and its record is written, so a
+device's single lookup finds it; after about 100 s it is handed out anyway, flagged `nearbyOnly`
 (LAN or a typed address). Devices look up only after the LAN finds nothing, and a saved server's proxy looks it up
 again when a connect fails, then retries at the new address.
 

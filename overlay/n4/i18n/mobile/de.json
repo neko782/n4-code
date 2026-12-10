@@ -19,7 +19,7 @@
   "904d137dbfec337c": ["", ["device"], " entkoppeln?"],
   "f78f44c5fa617d27": "Es wird sofort getrennt und braucht einen neuen Code, um sich wieder zu koppeln.",
   "6ee7f018cc1b25f8": "Gerät konnte nicht entkoppelt werden",
-  "7315ad6c5c9be9fa": "Code wird erstellt…",
+  "65037449c1e60b9a": "Code wird erstellt… Kurz nach dem Start des Servers kann das ein bis zwei Minuten dauern.",
   "ec0c1751b699a53b": [
     "Scanne oder füge ihn in N4 Code auf dem neuen Gerät ein. Er funktioniert einmal und läuft um ",
     ["time"],

@@ -121,6 +121,9 @@ function PairingCodePanel({
       <div className="flex h-56 flex-col items-center justify-center gap-3 text-sm text-muted-foreground">
         <Spinner />
         <T>Getting ready…</T>
+        <span className="text-center text-xs">
+          <T>Just after N4 Code starts, this can take a minute or two.</T>
+        </span>
       </div>
     );
   }

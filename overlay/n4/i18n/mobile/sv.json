@@ -19,7 +19,7 @@
   "904d137dbfec337c": ["Koppla bort ", ["device"], "?"],
   "f78f44c5fa617d27": "Den kopplas från nu och behöver en ny kod för att parkopplas igen.",
   "6ee7f018cc1b25f8": "Det gick inte att ta bort parkopplingen",
-  "7315ad6c5c9be9fa": "Skapar en kod…",
+  "65037449c1e60b9a": "Skapar en kod… Strax efter att servern har startat kan det här ta en minut eller två.",
   "ec0c1751b699a53b": [
     "Skanna eller klistra in den i N4 Code på den nya enheten. Den fungerar en gång och går ut ",
     ["time"],

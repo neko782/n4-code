@@ -190,7 +190,10 @@ const pairCommand = Command.make("pair", { ...authLocationFlags, json: jsonFlag 
       AuthStandardClientScopes,
       (client) =>
         Effect.gen(function* () {
-          if (!flags.json) yield* Console.log("Getting ready…");
+          if (!flags.json)
+            yield* Console.log(
+              "Getting ready… Just after the server starts, this can take a minute or two.",
+            );
           const issued = yield* client.n4.createPairingCode({ headers: {} });
           if (flags.json) {
             return yield* encodeSnapshot(issued).pipe(Effect.orDie, Effect.flatMap(Console.log));

@@ -19,7 +19,7 @@
   "904d137dbfec337c": ["¿Desvincular ", ["device"], "?"],
   "f78f44c5fa617d27": "Se desconecta ahora y necesitará un código nuevo para volver a vincularse.",
   "6ee7f018cc1b25f8": "No se pudo desemparejar el dispositivo",
-  "7315ad6c5c9be9fa": "Creando un código…",
+  "65037449c1e60b9a": "Creando un código… Justo después de iniciar el servidor, esto puede tardar uno o dos minutos.",
   "ec0c1751b699a53b": [
     "Escanéalo o pégalo en N4 Code en el nuevo dispositivo. Funciona una vez y caduca a las ",
     ["time"],

@@ -123,5 +123,6 @@
   ],
   "32cef1613908aea8": [["device"], " nie ukończyło parowania"],
   "db449ad5bfa97230": "Rozłączyło się przed zapisaniem kluczy, więc nic nie zostało zapisane. Utwórz nowy kod, aby spróbować ponownie.",
-  "4bdd11b01dc032a9": "Podczas parowania coś poszło nie tak. Utwórz nowy kod i spróbuj ponownie."
+  "4bdd11b01dc032a9": "Podczas parowania coś poszło nie tak. Utwórz nowy kod i spróbuj ponownie.",
+  "399e8f3753d28dea": "Tuż po uruchomieniu N4 Code może to potrwać minutę lub dwie."
 }

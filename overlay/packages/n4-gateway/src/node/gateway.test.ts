@@ -8,6 +8,7 @@ import { WebSocket, WebSocketServer } from "ws";
 
 import { startClientProxy, type RunningClientProxy } from "./clientProxy.ts";
 import { startGateway, type RunningGateway } from "./gateway.ts";
+import { probeGateway } from "./probe.ts";
 
 const cleanups: Array<() => Promise<void>> = [];
 afterEach(async () => {
@@ -180,6 +181,20 @@ describe.each(
       expect(idle.filter((socket) => socket.readyState !== WebSocket.OPEN).length).toBeGreaterThan(
         0,
       );
+    });
+
+    it("answers a probe, which a relay without the gateway behind it does not", async () => {
+      const { gateway } = await setup();
+      const { signal } = new AbortController();
+      // `.invalid` never resolves: the probe dials the given host instead.
+      const connectHost = "127.0.0.1";
+      const url = (port: number) => `ws://new-tunnel.invalid:${port}`;
+      expect(await probeGateway(url(gateway.port), { connectHost, signal })).toBe(true);
+      const edge = NodeHttp.createServer((_request, response) => response.writeHead(530).end());
+      await new Promise<void>((resolve) => edge.listen(0, "127.0.0.1", resolve));
+      cleanups.push(async () => void edge.close());
+      const { port } = edge.address() as NodeNet.AddressInfo;
+      expect(await probeGateway(url(port), { connectHost, signal })).toBe(false);
     });
 
     it("answers plain HTTP to the public port with nothing", async () => {

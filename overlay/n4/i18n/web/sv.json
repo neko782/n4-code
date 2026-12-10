@@ -123,5 +123,6 @@
   ],
   "32cef1613908aea8": [["device"], " slutförde inte parkopplingen"],
   "db449ad5bfa97230": "Den kopplades från innan den sparade sina nycklar, så inget sparades. Skapa en ny kod för att försöka igen.",
-  "4bdd11b01dc032a9": "Något gick fel vid parkopplingen. Skapa en ny kod och försök igen."
+  "4bdd11b01dc032a9": "Något gick fel vid parkopplingen. Skapa en ny kod och försök igen.",
+  "399e8f3753d28dea": "Strax efter att N4 Code har startat kan det här ta en minut eller två."
 }

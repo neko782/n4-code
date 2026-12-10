@@ -281,7 +281,10 @@ function PairingCodeCard({
           </Svg>
         </View>
       ) : spent ? null : (
-        <Text className="text-sm text-foreground-muted">{query.error ?? gt`Creating a code…`}</Text>
+        <Text className="text-center text-sm text-foreground-muted">
+          {query.error ??
+            gt`Creating a code… Just after the server starts, this can take a minute or two.`}
+        </Text>
       )}
       {spent ? (
         <Text className="text-center text-sm text-foreground-muted">

@@ -19,7 +19,7 @@
   "904d137dbfec337c": ["Unpair ", ["device"], "?"],
   "f78f44c5fa617d27": "It is disconnected now and needs a new code to pair again.",
   "6ee7f018cc1b25f8": "Could not unpair the device",
-  "7315ad6c5c9be9fa": "Creating a code…",
+  "65037449c1e60b9a": "Creating a code… Just after the server starts, this can take a minute or two.",
   "ec0c1751b699a53b": [
     "Scan or paste it in N4 Code on the new device. It works once and expires at ",
     ["time"],

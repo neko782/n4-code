@@ -122,5 +122,6 @@
   ],
   "32cef1613908aea8": [["device"], " did not finish pairing"],
   "db449ad5bfa97230": "It disconnected before saving its keys, so nothing was stored. Create a new code to try again.",
-  "4bdd11b01dc032a9": "Something went wrong while pairing. Create a new code and try again."
+  "4bdd11b01dc032a9": "Something went wrong while pairing. Create a new code and try again.",
+  "399e8f3753d28dea": "Just after N4 Code starts, this can take a minute or two."
 }

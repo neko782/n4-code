@@ -123,5 +123,6 @@
   ],
   "32cef1613908aea8": [["device"], " n’a pas terminé l’association"],
   "db449ad5bfa97230": "Il s’est déconnecté avant d’enregistrer ses clés, donc rien n’a été enregistré. Créez un nouveau code pour réessayer.",
-  "4bdd11b01dc032a9": "Une erreur s’est produite pendant l’appairage. Créez un nouveau code et réessayez."
+  "4bdd11b01dc032a9": "Une erreur s’est produite pendant l’appairage. Créez un nouveau code et réessayez.",
+  "399e8f3753d28dea": "Juste après le démarrage de N4 Code, cela peut prendre une à deux minutes."
 }

@@ -1,9 +1,14 @@
+import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
+import * as Queue from "effect/Queue";
+import * as Sink from "effect/Sink";
+import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
 import { describe, expect, it } from "@effect/vitest";
 import { randomBytes } from "@noble/hashes/utils.js";
@@ -34,9 +39,16 @@ import {
   type PairingResponse,
 } from "../pairing.ts";
 import { encodeMessage, MessageReader } from "../protocol.ts";
-import { layerControl, N4Control, N4UpstreamAuth, PAIRING_READY_WAIT } from "./control.ts";
+import {
+  layerControl,
+  N4Control,
+  N4UpstreamAuth,
+  PAIRING_READY_WAIT,
+  TUNNEL_READY_WINDOW,
+} from "./control.ts";
 import { layerDevices, N4Secrets } from "./devices.ts";
 import { N4Meet } from "./meet.ts";
+import { N4Cloudflared, N4TunnelProbe, runTunnel } from "./tunnel.ts";
 
 interface Announced {
   readonly kind: string;
@@ -99,13 +111,13 @@ describe("N4Control pairing codes", () => {
   it.effect("hands out a code only once the tunnel is up and n4-meet holds its record", () =>
     Effect.gen(function* () {
       const { control, announced, meetAnswer } = yield* harness({ meetEnabled: true });
-      yield* control.setPublicUrls([], true);
+      yield* control.setPublicUrls([], "starting");
       const issuing = yield* Effect.forkChild(control.createPairingCode([]));
       yield* TestClock.adjust("5 seconds");
       expect(issuing.pollUnsafe()).toBeUndefined();
       expect(announced).toEqual([]);
 
-      yield* control.setPublicUrls(["wss://tunnel.example"], false);
+      yield* control.setPublicUrls(["wss://tunnel.example"], "ready");
       yield* TestClock.adjust("1 second");
       expect(announced).toHaveLength(1);
       expect(announced[0]!.urls).toEqual(["wss://tunnel.example"]);
@@ -121,7 +133,7 @@ describe("N4Control pairing codes", () => {
   it.effect("gives up after the wait and flags the code as reachable nearby only", () =>
     Effect.gen(function* () {
       const { control, announced } = yield* harness({ meetEnabled: true });
-      yield* control.setPublicUrls([], true);
+      yield* control.setPublicUrls([], "starting");
       const issuing = yield* Effect.forkChild(control.createPairingCode([]));
       yield* TestClock.adjust(PAIRING_READY_WAIT);
       const issued = yield* Fiber.join(issuing);
@@ -133,16 +145,136 @@ describe("N4Control pairing codes", () => {
   it.effect("doesn't wait when n4-meet or the tunnel is off", () =>
     Effect.gen(function* () {
       const meetOff = yield* harness({ meetEnabled: false });
-      yield* meetOff.control.setPublicUrls([], true);
+      yield* meetOff.control.setPublicUrls([], "starting");
       const withoutMeet = yield* meetOff.control.createPairingCode([]);
       expect(withoutMeet.nearbyOnly).toBe(true);
       expect(meetOff.announced).toEqual([]);
 
       const tunnelOff = yield* harness({ meetEnabled: true });
-      yield* tunnelOff.control.setPublicUrls([], false);
+      yield* tunnelOff.control.setPublicUrls([], "ready");
       const withoutTunnel = yield* tunnelOff.control.createPairingCode([]);
       expect(withoutTunnel.nearbyOnly).toBe(true);
       expect(tunnelOff.announced).toEqual([]);
+    }),
+  );
+});
+
+describe("N4Control pairing codes behind a quick tunnel", () => {
+  /** `runTunnel` over a scripted cloudflared, with a probe that answers what the test sets. */
+  const startTunnel = Effect.gen(function* () {
+    const { control, announced, meetAnswer } = yield* harness({ meetEnabled: true });
+    yield* Deferred.succeed(meetAnswer, true);
+    const probed: string[] = [];
+    const tunnel = { live: false };
+    const spawned = yield* Queue.unbounded<{
+      readonly prints: (line: string) => Effect.Effect<unknown>;
+      readonly exits: Effect.Effect<unknown>;
+    }>();
+    const spawner = ChildProcessSpawner.make(() =>
+      Effect.gen(function* () {
+        const output = yield* Queue.unbounded<string, Cause.Done>();
+        const exitCode = yield* Deferred.make<ChildProcessSpawner.ExitCode>();
+        yield* Queue.offer(spawned, {
+          prints: (line) => Queue.offer(output, `${line}\n`),
+          exits: Queue.end(output).pipe(
+            Effect.andThen(Deferred.succeed(exitCode, ChildProcessSpawner.ExitCode(1))),
+          ),
+        });
+        return ChildProcessSpawner.makeHandle({
+          pid: ChildProcessSpawner.ProcessId(1),
+          exitCode: Deferred.await(exitCode),
+          exitStatus: Effect.never,
+          isRunning: Effect.succeed(true),
+          kill: () => Effect.void,
+          unref: Effect.succeed(Effect.void),
+          stdin: Sink.drain,
+          stdout: Stream.empty,
+          stderr: Stream.empty,
+          all: Stream.fromQueue(output).pipe(Stream.encodeText),
+          getInputFd: () => Sink.drain,
+          getOutputFd: () => Stream.empty,
+        });
+      }),
+    );
+    yield* runTunnel(4774).pipe(
+      Effect.provideService(N4Control, control),
+      Effect.provideService(
+        N4Cloudflared,
+        N4Cloudflared.of({ executable: Effect.succeedSome({ path: "cloudflared", env: {} }) }),
+      ),
+      Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
+      Effect.provideService(N4TunnelProbe, (url, connectHost) =>
+        Effect.sync(() => {
+          // The new hostname may not exist yet, so it must not be looked up.
+          expect(connectHost).toBe("trycloudflare.com");
+          probed.push(url);
+          return tunnel.live;
+        }),
+      ),
+      Effect.forkScoped,
+    );
+    return { control, announced, probed, tunnel, cloudflared: yield* Queue.take(spawned), spawned };
+  });
+  const URL_LINE = "INF |  https://new-words-here.trycloudflare.com  |";
+  const PUBLIC_URL = "wss://new-words-here.trycloudflare.com";
+
+  it.effect("holds a code until the gateway answers through the tunnel", () =>
+    Effect.gen(function* () {
+      const { control, announced, probed, tunnel, cloudflared } = yield* startTunnel;
+      const issuing = yield* Effect.forkChild(control.createPairingCode([]));
+      yield* cloudflared.prints(URL_LINE);
+      yield* cloudflared.prints("INF Registered tunnel connection connIndex=0");
+      yield* TestClock.adjust("40 seconds");
+      expect(probed.length).toBeGreaterThan(5);
+      expect(issuing.pollUnsafe()).toBeUndefined();
+      expect((yield* control.snapshot).publicUrls).toEqual([]);
+
+      tunnel.live = true;
+      yield* TestClock.adjust("5 seconds");
+      expect((yield* Fiber.join(issuing)).nearbyOnly).toBe(false);
+      expect(announced.map(({ urls }) => urls)).toEqual([[PUBLIC_URL]]);
+      const probes = probed.length;
+      yield* TestClock.adjust("5 minutes");
+      expect(probed).toHaveLength(probes);
+      expect((yield* control.snapshot).publicUrls).toEqual([PUBLIC_URL]);
+    }),
+  );
+
+  it.effect("publishes an address it can't confirm after a while, and says so on the code", () =>
+    Effect.gen(function* () {
+      const { control, announced, tunnel, cloudflared } = yield* startTunnel;
+      const issuing = yield* Effect.forkChild(control.createPairingCode([]));
+      yield* cloudflared.prints(URL_LINE);
+      yield* TestClock.adjust(TUNNEL_READY_WINDOW);
+      expect((yield* Fiber.join(issuing)).nearbyOnly).toBe(true);
+      expect(announced.map(({ urls }) => urls)).toEqual([[PUBLIC_URL]]);
+      expect((yield* control.createPairingCode([])).nearbyOnly).toBe(true);
+
+      tunnel.live = true;
+      yield* TestClock.adjust("1 minute");
+      expect((yield* control.createPairingCode([])).nearbyOnly).toBe(false);
+    }),
+  );
+
+  it.effect("stops probing when cloudflared exits, then waits for the next address", () =>
+    Effect.gen(function* () {
+      const { control, probed, tunnel, cloudflared, spawned } = yield* startTunnel;
+      const issuing = yield* Effect.forkChild(control.createPairingCode([]));
+      yield* cloudflared.prints(URL_LINE);
+      yield* TestClock.adjust("10 seconds");
+      yield* cloudflared.exits;
+      yield* TestClock.adjust("1 second");
+      const probes = probed.length;
+      const next = yield* Queue.take(spawned);
+      tunnel.live = true;
+      yield* TestClock.adjust("10 seconds");
+      expect(probed).toHaveLength(probes);
+      expect(issuing.pollUnsafe()).toBeUndefined();
+
+      yield* next.prints("INF |  https://other-words.trycloudflare.com  |");
+      yield* TestClock.adjust("1 second");
+      expect((yield* Fiber.join(issuing)).nearbyOnly).toBe(false);
+      expect((yield* control.snapshot).publicUrls).toEqual(["wss://other-words.trycloudflare.com"]);
     }),
   );
 });

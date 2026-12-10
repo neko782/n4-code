@@ -57,9 +57,12 @@ import {
 import { N4Meet } from "./meet.ts";
 
 const PAIRING_TTL = Duration.minutes(10);
-// A new code is shown once a device away from the LAN can find it: the tunnel is up and n4-meet
+// Cloudflare answers for a new quick tunnel 5 to 105 s after it has its URL, mostly within 45 s.
+export const TUNNEL_READY_WINDOW = Duration.seconds(90);
+// A new code is shown once a device away from the LAN can find it: the tunnel answers and n4-meet
 // holds the code's record. Past this, it is shown anyway, marked as reachable nearby only.
-export const PAIRING_READY_WAIT = Duration.seconds(20);
+// Clients must wait longer than this for the code (PAIRING_CODE_TIMEOUT_MS in n4-client).
+export const PAIRING_READY_WAIT = Duration.sum(TUNNEL_READY_WINDOW, Duration.seconds(10));
 const MAX_PENDING_CODES = 8;
 const PAIRING_APPROVAL_TIMEOUT = Duration.millis(PAIRING_APPROVAL_TIMEOUT_MS);
 // A client waiting for pairing requests gets an answer at least this often.
@@ -139,6 +142,12 @@ export class N4PairingRequestNotFoundError extends Schema.TaggedError<N4PairingR
   }
 }
 
+/**
+ * Whether the public URLs work. While `starting`, new codes wait for them. `unconfirmed` URLs are
+ * published, but the server could not reach itself through them, so codes say nearby only.
+ */
+export type PublicReach = "starting" | "unconfirmed" | "ready";
+
 export type N4ControlError =
   | N4DeviceStoreError
   | N4DeviceNotFoundError
@@ -206,13 +215,10 @@ export class N4Control extends Context.Service<
     readonly gatewayFailed: (failure: N4GatewayUnavailable) => Effect.Effect<void>;
     /** The notice every new session gets, so devices offline during a rotation catch up. */
     readonly directoryNotice: Effect.Effect<{ readonly directoryKey: string }>;
-    /**
-     * Where devices outside the LAN reach the gateway now, as the tunnel or config says.
-     * `tunnelStarting` means a tunnel URL is expected soon, so new codes wait for it.
-     */
+    /** Where devices outside the LAN reach the gateway now, as the tunnel or config says. */
     readonly setPublicUrls: (
       urls: ReadonlyArray<string>,
-      tunnelStarting?: boolean,
+      status: PublicReach,
     ) => Effect.Effect<void>;
   }
 >()("@t3tools/n4-gateway/server/control/N4Control") {}
@@ -241,8 +247,8 @@ export const layerControl = Layer.effect(
     const meet = yield* N4Meet;
     const reach = yield* SubscriptionRef.make<{
       readonly urls: ReadonlyArray<string>;
-      readonly tunnelStarting: boolean;
-    }>({ urls: [], tunnelStarting: false });
+      readonly status: PublicReach;
+    }>({ urls: [], status: "ready" });
     const publicUrls = Effect.map(SubscriptionRef.get(reach), (current) => current.urls);
     const approvals = yield* SubscriptionRef.make<{
       readonly version: number;
@@ -368,16 +374,18 @@ export const layerControl = Layer.effect(
       );
     });
 
-    // Waits for a public URL unless no tunnel is coming, then publishes the code's record.
+    // Waits while the tunnel starts, then publishes the code's record. True once a device
+    // anywhere can use it; an unconfirmed address is still published, in case it works for them.
     const announcePairing = (secret: Uint8Array) =>
       SubscriptionRef.changes(reach).pipe(
-        Stream.filter((current) => current.urls.length > 0 || !current.tunnelStarting),
+        Stream.filter((current) => current.status !== "starting"),
         Stream.runHead,
         Effect.flatMap((ready) => {
-          const urls = Option.match(ready, { onNone: () => [], onSome: (found) => found.urls });
-          return urls.length === 0
-            ? Effect.succeed(false)
-            : meet.announce({ kind: "pairing", secret }, urls, PAIRING_TTL);
+          if (Option.isNone(ready) || ready.value.urls.length === 0) return Effect.succeed(false);
+          const { urls, status } = ready.value;
+          return meet
+            .announce({ kind: "pairing", secret }, urls, PAIRING_TTL)
+            .pipe(Effect.map((announced) => announced && status === "ready"));
         }),
       );
 
@@ -609,11 +617,11 @@ export const layerControl = Layer.effect(
       }),
       setPublicUrls: Effect.fn("N4Control.setPublicUrls")(function* (
         urls: ReadonlyArray<string>,
-        tunnelStarting = false,
+        status: PublicReach,
       ) {
-        const previous = yield* SubscriptionRef.getAndSet(reach, { urls, tunnelStarting });
+        const previous = yield* SubscriptionRef.getAndSet(reach, { urls, status });
         if (previous.urls.join("\n") === urls.join("\n")) return;
-        yield* Effect.logInfo("N4 gateway reachable at", { urls });
+        yield* Effect.logInfo("N4 gateway public addresses", { urls, status });
         yield* Effect.forkIn(announceDirectory, scope);
       }),
     });

@@ -123,5 +123,6 @@
   ],
   "32cef1613908aea8": [["device"], " no terminó el emparejamiento"],
   "db449ad5bfa97230": "Se desconectó antes de guardar sus claves, así que no se guardó nada. Crea un código nuevo para intentarlo de nuevo.",
-  "4bdd11b01dc032a9": "Algo salió mal durante el emparejamiento. Crea un código nuevo e inténtalo de nuevo."
+  "4bdd11b01dc032a9": "Algo salió mal durante el emparejamiento. Crea un código nuevo e inténtalo de nuevo.",
+  "399e8f3753d28dea": "Justo después de iniciar N4 Code, esto puede tardar uno o dos minutos."
 }

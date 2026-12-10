@@ -23,8 +23,8 @@ import * as HttpApiClient from "effect/http-api/HttpApiClient";
 import type { Atom, AtomRegistry } from "effect/reactivity";
 
 const REQUEST_TIMEOUT_MS = 8_000;
-// A new pairing code waits up to 20 s for the tunnel and the directory before the server answers.
-const PAIRING_CODE_TIMEOUT_MS = 30_000;
+// The server holds a new pairing code for up to PAIRING_READY_WAIT (100 s) while its tunnel starts.
+const PAIRING_CODE_TIMEOUT_MS = 120_000;
 // The server answers a wait for pairing requests within about 25 s.
 const PAIRING_REQUESTS_TIMEOUT_MS = 40_000;
 const PAIRING_REQUESTS_RETRY = Schedule.spaced("30 seconds");

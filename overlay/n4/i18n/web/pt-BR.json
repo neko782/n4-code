@@ -119,5 +119,6 @@
   ],
   "32cef1613908aea8": [["device"], " não concluiu o pareamento"],
   "db449ad5bfa97230": "Ele se desconectou antes de salvar as chaves, então nada foi salvo. Crie um novo código para tentar de novo.",
-  "4bdd11b01dc032a9": "Algo deu errado durante o pareamento. Crie um novo código e tente novamente."
+  "4bdd11b01dc032a9": "Algo deu errado durante o pareamento. Crie um novo código e tente novamente.",
+  "399e8f3753d28dea": "Logo após iniciar o N4 Code, isso pode levar um ou dois minutos."
 }
