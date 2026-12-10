@@ -3,8 +3,7 @@
 // @effect-diagnostics globalConsole:off - Progress lines for the CI log.
 /**
  * Renders N4's icons from n4/assets into upstream's icon files, in place, at each file's existing
- * size. `scripts/n4/rebrand.ts` calls `renderIcons` (after swapping the mark into the Icon Composer
- * layers); on its own it only previews:
+ * size. `scripts/n4/rebrand.ts` calls `renderIcons`; on its own it only previews:
  *
  *   node scripts/n4/icons.ts --sheet <out.png>
  */
@@ -23,6 +22,14 @@ const read = (relative: string) => NodeFS.readFileSync(at(relative), "utf8");
 
 type Channel = "production" | "nightly" | "development";
 
+// A flat white mark on one flat colour per channel.
+const MARK = "#FFFFFF";
+export const ICON_BACKGROUNDS = {
+  production: "#0B0B0F",
+  nightly: "#2E2266",
+  development: "#1F5FD6",
+} as const satisfies Record<Channel, string>;
+
 const pathOf = (file: string) => {
   const match = read(file).match(/ d="([^"]+)"/);
   if (!match?.[1]) throw new Error(`icons: ${file} has no path`);
@@ -39,61 +46,15 @@ const readMarks = (): Marks => ({
   pixel: pathOf("n4/assets/n4-mark-16.svg"),
 });
 
-// Nightly and dev keep upstream's night-sky and blueprint art, composed from their Icon Composer
-// layers minus the letter layer; production is a plain near-black tile.
-const ART_PROJECTS = {
-  nightly: BRAND_ASSET_PATHS.nightlyIconComposerProject,
-  development: BRAND_ASSET_PATHS.developmentIconComposerProject,
-} as const;
-
-interface ComposerLayer {
-  readonly "image-name": string;
-  readonly hidden?: boolean;
-  readonly opacity?: number;
-  readonly position?: { readonly scale?: number; readonly "translation-in-points"?: number[] };
-}
-
-// Icon Composer centres each layer on a 1024 pt canvas at its SVG size times `scale`, shifted by
-// `translation-in-points`; the first layer listed is on top.
-function channelArt(channel: Channel): string {
-  if (channel === "production") return "";
-  const project = ART_PROJECTS[channel];
-  const icon = JSON.parse(read(`${project}/icon.json`)) as {
-    groups: ReadonlyArray<{ layers: ReadonlyArray<ComposerLayer> }>;
-  };
-  const layers = icon.groups
-    .flatMap((group) => group.layers)
-    .filter((layer) => !layer.hidden && layer["image-name"] !== "text.svg")
-    .toReversed();
-  return layers
-    .map((layer) => {
-      // Icon Composer ignores SVG filters (the clouds' blur); drop them to match its output.
-      const svg = read(`${project}/Assets/${layer["image-name"]}`).replaceAll(
-        / filter="url\(#[^)]*\)"/g,
-        "",
-      );
-      const width = Number(svg.match(/ width="([\d.]+)"/)?.[1]);
-      const height = Number(svg.match(/ height="([\d.]+)"/)?.[1]);
-      const scale = layer.position?.scale ?? 1;
-      const [dx, dy] = layer.position?.["translation-in-points"] ?? [0, 0];
-      const w = width * scale;
-      const h = height * scale;
-      const href = `data:image/svg+xml;base64,${Buffer.from(svg).toString("base64")}`;
-      return `<image href="${href}" x="${512 + dx! - w / 2}" y="${512 + dy! - h / 2}" width="${w}" height="${h}" opacity="${layer.opacity ?? 1}" preserveAspectRatio="none"/>`;
-    })
-    .join("");
-}
-
 type Shape = "square" | "rounded" | "macos" | "layer";
 
 interface IconStyle {
   readonly channel: Channel;
   readonly shape: Shape;
-  readonly mark?: string;
 }
 
-// A continuous-curvature ("squircle") tile like upstream's: each corner is a superellipse patch
-// (exponent 3) spanning 37% of the side.
+// A continuous-curvature ("squircle") tile: each corner is a superellipse patch (exponent 3)
+// spanning 37% of the side, close to the platform icon masks.
 function tilePath(x: number, y: number, side: number): string {
   const r = side * 0.371;
   const steps = 24;
@@ -113,48 +74,31 @@ function tilePath(x: number, y: number, side: number): string {
   return `M${points.join("L")}Z`;
 }
 
-const DEFS = `<linearGradient id="m" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFFFF"/><stop offset="0.12" stop-color="#FAFAFA"/><stop offset="0.6" stop-color="#C9C9C9"/><stop offset="1" stop-color="#8C8C8C"/></linearGradient><linearGradient id="b" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0A0A0A"/><stop offset="1" stop-color="#000000"/></linearGradient><linearGradient id="r" x1="0" y1="0" x2="0.3" y2="1"><stop offset="0" stop-color="#FFFFFF" stop-opacity="0.42"/><stop offset="0.25" stop-color="#FFFFFF" stop-opacity="0.06"/><stop offset="0.8" stop-color="#FFFFFF" stop-opacity="0.04"/><stop offset="1" stop-color="#FFFFFF" stop-opacity="0.16"/></linearGradient>`;
-
 // Sizes in a 1024 canvas. "square" is opaque edge to edge (iOS and Android legacy icons, which
 // the OS masks), "rounded" has transparent corners, "macos" follows Apple's 824 px grid, and
-// "layer" is an Android adaptive foreground: no background, mark inside the 66% safe zone.
+// "layer" is an Android adaptive foreground or monochrome layer: no background, mark inside the
+// 66% safe circle.
 function iconSvg(style: IconStyle, size: number, marks: Marks): string {
   const inset = style.shape === "macos" ? 100 : 0;
   const body = 1024 - inset * 2;
   const tile = style.shape === "square" ? "M0 0H1024V1024H0Z" : tilePath(inset, inset, body);
-  const detailed = size >= 64;
-  const art = channelArt(style.channel);
   const background =
-    style.shape === "layer"
-      ? ""
-      : `<clipPath id="t"><path d="${tile}"/></clipPath><g clip-path="url(#t)"><path d="${tile}" fill="url(#b)"/>${
-          art ? `<g transform="translate(${inset} ${inset}) scale(${body / 1024})">${art}</g>` : ""
-        }${
-          // A faint glass rim, brighter at the top, as on upstream's tiles.
-          detailed ? `<path d="${tile}" fill="none" stroke="url(#r)" stroke-width="10"/>` : ""
-        }</g>`;
+    style.shape === "layer" ? "" : `<path d="${tile}" fill="${ICON_BACKGROUNDS[style.channel]}"/>`;
+  const open = `<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">${background}`;
   if (size <= 16 && style.shape !== "layer") {
     // The 16 px mark is drawn on whole pixels; scale it as one unit so edges stay crisp.
-    return `<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024"><defs>${DEFS}</defs>${background}<g transform="scale(64)"><path fill="${style.mark ?? "#EDEDED"}" d="${marks.pixel}"/></g></svg>`;
+    return `${open}<g transform="scale(64)"><path fill="${MARK}" d="${marks.pixel}"/></g></svg>`;
   }
-  // The mark is 94.39 wide and fills 78% of the tile, like upstream's letters.
-  const scale = (body * (style.shape === "layer" ? 0.5 : 0.78)) / 94.3941;
-  // Monochrome layers (mark colour set) must stay one flat colour: no shadow or bevel.
-  const shadow =
-    detailed && !style.mark
-      ? `<filter id="s" x="-20%" y="-20%" width="140%" height="150%"><feGaussianBlur in="SourceAlpha" stdDeviation="${(6 / scale).toFixed(3)}"/><feOffset dy="${(8 / scale).toFixed(3)}"/><feComponentTransfer><feFuncA type="linear" slope="0.6"/></feComponentTransfer><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter>`
-      : "";
-  const bevel =
-    detailed && !style.mark
-      ? ` stroke="#FFFFFF" stroke-opacity="0.75" stroke-width="${(7 / scale).toFixed(3)}"`
-      : "";
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024"><defs>${DEFS}${shadow}</defs>${background}<g transform="translate(512 512) scale(${scale}) translate(-62.728 -65.48)"><path fill="${style.mark ?? "url(#m)"}"${bevel}${shadow ? ' filter="url(#s)"' : ""} d="${marks.vector}"/></g></svg>`;
+  // The mark is 94.39 wide: 70% of the tile, 80% at favicon sizes so it stays legible.
+  const width = style.shape === "layer" ? 0.5 : size <= 48 ? 0.8 : 0.7;
+  const scale = (body * width) / 94.3941;
+  return `${open}<g transform="translate(512 512) scale(${scale}) translate(-62.728 -65.48)"><path fill="${MARK}" d="${marks.vector}"/></g></svg>`;
 }
 
 const channelOf = (file: string): Channel =>
-  file.startsWith("assets/nightly/")
+  file.startsWith("assets/nightly/") || file.includes("-nightly")
     ? "nightly"
-    : file.startsWith("assets/dev/")
+    : file.startsWith("assets/dev/") || file.includes("-dev")
       ? "development"
       : "production";
 
@@ -202,10 +146,10 @@ function targets(): ReadonlyArray<Target> {
       style: { channel: "production", shape: "rounded" },
       ico: true,
     },
-    // One foreground for every variant; upstream's per-channel Android backgrounds stay as they are.
+    // One white foreground serves every variant; the channel shows in the background.
     png("apps/mobile/assets/android-icon-foreground.png", { shape: "layer" }),
-    png("apps/mobile/assets/android-icon-mark.png", { shape: "layer", mark: "#FFFFFF" }),
-    png("apps/mobile/assets/android-notification-icon.png", { shape: "layer", mark: "#FFFFFF" }),
+    png("apps/mobile/assets/android-icon-mark.png", { shape: "layer" }),
+    png("apps/mobile/assets/android-notification-icon.png", { shape: "layer" }),
   ];
 }
 
@@ -223,6 +167,71 @@ async function renderTarget(target: Target, marks: Marks): Promise<Buffer> {
   return target.ico ? encodePngIco(images) : images[0]!.contents;
 }
 
+// Upstream's Android backgrounds and Icon Composer layers carry its night-sky and blueprint art;
+// N4 replaces them with the flat channel colour.
+const ANDROID_BACKGROUNDS = {
+  "apps/mobile/assets/android-icon-background-dev.png": "development",
+  "apps/mobile/assets/android-icon-background-nightly.png": "nightly",
+} as const satisfies Record<string, Channel>;
+
+const APP_CONFIG = "apps/mobile/app.config.ts";
+const APP_CONFIG_COLORS: ReadonlyArray<readonly [string, string]> = [
+  [
+    'androidAdaptiveBackgroundColor: "#347FF8"',
+    `androidAdaptiveBackgroundColor: "${ICON_BACKGROUNDS.development}"`,
+  ],
+  [
+    'androidAdaptiveBackgroundColor: "#111533"',
+    `androidAdaptiveBackgroundColor: "${ICON_BACKGROUNDS.nightly}"`,
+  ],
+  [
+    'androidAdaptiveBackgroundColor: "#000000"',
+    `androidAdaptiveBackgroundColor: "${ICON_BACKGROUNDS.production}"`,
+  ],
+];
+
+const ICON_COMPOSER_PROJECTS = {
+  [BRAND_ASSET_PATHS.productionIconComposerProject]: "production",
+  [BRAND_ASSET_PATHS.nightlyIconComposerProject]: "nightly",
+  [BRAND_ASSET_PATHS.developmentIconComposerProject]: "development",
+} as const satisfies Record<string, Channel>;
+
+const extendedSrgb = (hex: string) =>
+  `extended-srgb:${[1, 3, 5]
+    .map((i) => (Number.parseInt(hex.slice(i, i + 2), 16) / 255).toFixed(5))
+    .join(",")},1.00000`;
+
+function writeIconComposerProject(project: string, channel: Channel, markPath: string): void {
+  const assets = at(NodePath.join(project, "Assets"));
+  NodeFS.rmSync(assets, { recursive: true, force: true });
+  NodeFS.mkdirSync(assets, { recursive: true });
+  // Same 128 box as upstream's text.svg, so the mark keeps its place in the layer.
+  NodeFS.writeFileSync(
+    NodePath.join(assets, "mark.svg"),
+    `<svg width="128" height="128" viewBox="0 0 128 128" fill="none" xmlns="http://www.w3.org/2000/svg">\n  <path d="${markPath}" fill="${MARK}"/>\n</svg>\n`,
+  );
+  const icon = {
+    fill: { solid: extendedSrgb(ICON_BACKGROUNDS[channel]) },
+    groups: [
+      {
+        layers: [
+          {
+            "image-name": "mark.svg",
+            name: "Mark",
+            // 94.39 x 7.6 pt is 70% of the 1024 pt canvas, as in the PNGs.
+            position: { scale: 7.6, "translation-in-points": [0, 0] },
+          },
+        ],
+      },
+    ],
+    "supported-platforms": { circles: ["watchOS"], squares: "shared" },
+  };
+  NodeFS.writeFileSync(
+    at(NodePath.join(project, "icon.json")),
+    `${JSON.stringify(icon, null, 2)}\n`,
+  );
+}
+
 /** Renders every icon in place. Returns the number of files written. */
 export async function renderIcons(markPath: string): Promise<number> {
   const marks = { ...readMarks(), vector: markPath };
@@ -230,7 +239,30 @@ export async function renderIcons(markPath: string): Promise<number> {
   for (const target of list) {
     NodeFS.writeFileSync(at(target.file), await renderTarget(target, marks));
   }
-  return list.length;
+  for (const [file, channel] of Object.entries(ANDROID_BACKGROUNDS)) {
+    const { width, height } = readPngDimensions(NodeFS.readFileSync(at(file)));
+    const background = ICON_BACKGROUNDS[channel];
+    NodeFS.writeFileSync(
+      at(file),
+      await sharp({ create: { width, height, channels: 4, background } })
+        .png()
+        .toBuffer(),
+    );
+  }
+  let config = read(APP_CONFIG);
+  for (const [from, to] of APP_CONFIG_COLORS) {
+    if (!config.includes(from)) throw new Error(`icons: ${APP_CONFIG} no longer contains ${from}`);
+    config = config.replace(from, to);
+  }
+  NodeFS.writeFileSync(at(APP_CONFIG), config);
+  for (const [project, channel] of Object.entries(ICON_COMPOSER_PROJECTS)) {
+    writeIconComposerProject(project, channel, markPath);
+  }
+  return (
+    list.length +
+    Object.keys(ANDROID_BACKGROUNDS).length +
+    Object.keys(ICON_COMPOSER_PROJECTS).length
+  );
 }
 
 /**
@@ -262,8 +294,6 @@ export async function renderContactSheet(out: string): Promise<void> {
   const zoom32 = (png: Buffer) =>
     sharp(png).resize(256, 256, { kernel: "nearest" }).png().toBuffer();
   for (const [channel, big, small] of compare) {
-    const before = NodeFS.readFileSync(at(big));
-    const after = await render(iconSvg({ channel, shape: "rounded" }, 1024, marks), 1024);
     const before32 = NodeFS.readFileSync(at(small));
     const after32 = await render(iconSvg({ channel, shape: "rounded" }, 32, marks), 32);
     rows.push({
@@ -274,8 +304,12 @@ export async function renderContactSheet(out: string): Promise<void> {
       top,
       left: 0,
     });
-    rows.push({ input: before, top: top + 24, left: 0 });
-    rows.push({ input: after, top: top + 24, left: 1044 });
+    rows.push({ input: NodeFS.readFileSync(at(big)), top: top + 24, left: 0 });
+    rows.push({
+      input: await render(iconSvg({ channel, shape: "rounded" }, 1024, marks), 1024),
+      top: top + 24,
+      left: 1044,
+    });
     rows.push({ input: await zoom32(before32), top: top + 24, left: 2088 });
     rows.push({ input: await zoom32(after32), top: top + 24, left: 2364 });
     rows.push({ input: before32, top: top + 300, left: 2088 });
@@ -311,7 +345,7 @@ export async function renderContactSheet(out: string): Promise<void> {
     }
     top += cell + 30;
   }
-  // Android draws the shared foreground over each channel's upstream background in a mask.
+  // Android draws the shared foreground over each channel's flat background inside a mask.
   const foreground = await render(
     iconSvg({ channel: "production", shape: "layer" }, 1024, marks),
     cell,
@@ -319,19 +353,10 @@ export async function renderContactSheet(out: string): Promise<void> {
   const mask = Buffer.from(
     `<svg xmlns="http://www.w3.org/2000/svg" width="${cell}" height="${cell}"><circle cx="${cell / 2}" cy="${cell / 2}" r="${cell / 2}"/></svg>`,
   );
-  const backgrounds = [
-    [
-      "production",
-      Buffer.from(
-        `<svg xmlns="http://www.w3.org/2000/svg" width="${cell}" height="${cell}"><rect width="100%" height="100%" fill="#000000"/></svg>`,
-      ),
-    ],
-    ["nightly", NodeFS.readFileSync(at("apps/mobile/assets/android-icon-background-nightly.png"))],
-    ["development", NodeFS.readFileSync(at("apps/mobile/assets/android-icon-background-dev.png"))],
-  ] as const;
-  for (const [index, [channel, background]] of backgrounds.entries()) {
-    const masked = await sharp(background)
-      .resize(cell, cell)
+  for (const [index, [channel, color]] of Object.entries(ICON_BACKGROUNDS).entries()) {
+    const masked = await sharp({
+      create: { width: cell, height: cell, channels: 4, background: color },
+    })
       .composite([{ input: foreground }, { input: mask, blend: "dest-in" }])
       .png()
       .toBuffer();

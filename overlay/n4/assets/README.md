@@ -10,9 +10,9 @@
 - `n4-mark-16.svg`: the same mark hand-fitted to a 16 px grid, used for 16 px favicons and the
   16 px Windows icon, where the vector mark blurs.
 
-Stable is a near-black tile with the silver mark. Nightly and dev keep upstream's night-sky and
-blueprint art: the PNG/ICO icons are composed from those Icon Composer layers without the letter
-layer, and the Android backgrounds are upstream's.
+Every channel is the flat white mark on one flat colour (`ICON_BACKGROUNDS` in
+`scripts/n4/icons.ts`): near-black stable, indigo nightly, blue dev. The rebrand also flattens
+upstream's Android backgrounds and Icon Composer projects to that colour.
 
 Preview every rendition, with upstream's icons beside N4's:
 
