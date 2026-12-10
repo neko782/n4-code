@@ -29,8 +29,42 @@ runs:
       with:
         distribution: temurin
         java-version: "17"
-        cache: gradle
-        cache-dependency-path: t3code/pnpm-lock.yaml
+
+    - name: Restore the Gradle and compiler caches
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: |
+          ~/.gradle/caches
+          ~/.gradle/wrapper
+          ~/.cache/ccache
+        key: n4-android-${{ github.run_id }}-${{ github.run_attempt }}
+        restore-keys: n4-android-
+
+    - name: Configure Gradle and ccache
+      shell: bash
+      run: |
+        set -euo pipefail
+        sudo apt-get update -qq && sudo apt-get install -y -qq ccache
+        # The user's gradle.properties wins over the project's 4 GB heap, which leaves R8 collecting
+        # garbage for most of its run.
+        mkdir -p ~/.gradle
+        cat > ~/.gradle/gradle.properties <<'PROPERTIES'
+        org.gradle.caching=true
+        org.gradle.jvmargs=-Xmx8g -XX:MaxMetaspaceSize=1g
+        PROPERTIES
+        {
+          echo "CCACHE_DIR=$HOME/.cache/ccache"
+          echo "CCACHE_MAXSIZE=2G"
+          echo "CCACHE_BASEDIR=$GITHUB_WORKSPACE"
+          # The NDK is installed fresh each run, so compare the compiler's version, not its mtime.
+          echo "CCACHE_COMPILERCHECK=%compiler% -v"
+          # CMake reads these, and Gradle passes its environment through.
+          echo "CMAKE_C_COMPILER_LAUNCHER=ccache"
+          echo "CMAKE_CXX_COMPILER_LAUNCHER=ccache"
+          # Phones only, as upstream ships; x86 is for emulators.
+          echo "ORG_GRADLE_PROJECT_reactNativeArchitectures=armeabi-v7a,arm64-v8a"
+        } >> "$GITHUB_ENV"
+        ccache --zero-stats
 
     - name: Rebrand
       shell: bash
@@ -80,6 +114,7 @@ runs:
           -Pandroid.injected.signing.key.alias="$N4_ANDROID_KEY_ALIAS" \
           -Pandroid.injected.signing.key.password="$N4_ANDROID_KEY_PASSWORD"
         rm -f "$keystore"
+        ccache --show-stats
         mkdir -p "$GITHUB_WORKSPACE/n4-release"
         cp app/build/outputs/apk/release/*.apk "$GITHUB_WORKSPACE/n4-release/N4-Code-$N4_VERSION.apk"
 
