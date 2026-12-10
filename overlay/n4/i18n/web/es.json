@@ -120,5 +120,7 @@
       "v": "v"
     },
     " desde cualquier lugar."
-  ]
+  ],
+  "32cef1613908aea8": [["device"], " no terminó el emparejamiento"],
+  "db449ad5bfa97230": "Se desconectó antes de guardar sus claves, así que no se guardó nada. Crea un código nuevo para intentarlo de nuevo."
 }

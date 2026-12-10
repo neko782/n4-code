@@ -19,7 +19,8 @@ import { bridgeSocket } from "../proxyCore.ts";
 
 // Pairing and session handshakes are limited separately so a flood of one can't starve the
 // other. At a limit the oldest pending handshake makes room, and a connection that sends no
-// ClientHello quickly is dropped, so idle sockets can't lock devices out.
+// ClientHello quickly is dropped (a pairing one also when its request lags the handshake, see
+// acceptPairing), so idle sockets can't lock devices out.
 const MAX_PENDING_SESSIONS = 64;
 const MAX_PENDING_PAIRINGS = 8;
 const FIRST_MESSAGE_MS = 3_000;
@@ -45,6 +46,7 @@ export interface GatewayOptions {
 export interface PendingPairing {
   readonly identity: string;
   readonly psk: Uint8Array;
+  readonly claim: AcceptPairingOptions["claim"];
   readonly handle: AcceptPairingOptions["handle"];
 }
 
@@ -106,8 +108,12 @@ export async function startGateway(options: GatewayOptions): Promise<RunningGate
           backend,
           identity: pairing.identity,
           psk: pairing.psk,
+          claim: pairing.claim,
           handle: pairing.handle,
-        }).finally(done);
+        })
+          // acceptPairing settles every failure itself; this keeps a slip from exiting Node.
+          .catch(() => ws.terminate())
+          .finally(done);
         return;
       }
       const done = track(pendingSessions, MAX_PENDING_SESSIONS, ws);

@@ -2,7 +2,7 @@ import { useAtomValue } from "@effect/atom-react";
 import type { EnvironmentId } from "@t3tools/contracts";
 import type { N4PairingRequest } from "@t3tools/n4-gateway/api";
 import { AsyncResult } from "effect/reactivity";
-import { T, Var } from "gt-react";
+import { msg, T, Var } from "gt-react";
 import { useState } from "react";
 
 import {
@@ -14,6 +14,8 @@ import {
   AlertDialogTitle,
 } from "~/components/ui/alert-dialog";
 import { Button } from "~/components/ui/button";
+import { stackedThreadToast, toastManager } from "~/components/ui/toast";
+import { m } from "~/i18n/messages";
 import { environmentAtomList, environmentIdsKey } from "~/state/environmentAtomList";
 import { useAtomCommand } from "~/state/use-atom-command";
 
@@ -63,6 +65,17 @@ export function N4PairingApprovals({ hosts }: { readonly hosts: ReadonlyArray<Ho
     void answer({
       environmentId: entry.host.environmentId,
       input: { id: entry.request.id, allow },
+    }).then((result) => {
+      if (result._tag !== "Success" || result.value.outcome !== "failed") return;
+      toastManager.add(
+        stackedThreadToast({
+          type: "error",
+          title: m(msg`${{ device: entry.request.deviceName }} did not finish pairing`),
+          description: m(
+            msg`It disconnected before saving its keys, so nothing was stored. Create a new code to try again.`,
+          ),
+        }),
+      );
     });
   };
 

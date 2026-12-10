@@ -120,5 +120,7 @@
       "v": "v"
     },
     " z dowolnego miejsca."
-  ]
+  ],
+  "32cef1613908aea8": [["device"], " nie ukończyło parowania"],
+  "db449ad5bfa97230": "Rozłączyło się przed zapisaniem kluczy, więc nic nie zostało zapisane. Utwórz nowy kod, aby spróbować ponownie."
 }

@@ -72,6 +72,16 @@ export type N4PairingRequests = typeof N4PairingRequests.Type;
 
 export const N4AnswerPairingInput = Schema.Struct({ id: Schema.String, allow: Schema.Boolean });
 
+/** `paired` only once the device confirmed it saved its keys; `failed` stored nothing. */
+export const N4PairingOutcome = Schema.Literals(["paired", "declined", "failed"]);
+export type N4PairingOutcome = typeof N4PairingOutcome.Type;
+
+export const N4PairingAnswer = Schema.Struct({
+  ...N4PairingRequests.fields,
+  outcome: N4PairingOutcome,
+});
+export type N4PairingAnswer = typeof N4PairingAnswer.Type;
+
 const Headers = Schema.Struct({ authorization: Schema.optionalKey(Schema.String) });
 const ReadErrors = [EnvironmentScopeRequiredError, EnvironmentInternalError] as const;
 const WriteErrors = [
@@ -133,7 +143,7 @@ export class N4DevicesHttpApi extends HttpApiGroup.make("n4")
     HttpApiEndpoint.post("answerPairingRequest", "/api/n4/pairing/answer", {
       headers: Headers,
       payload: N4AnswerPairingInput,
-      success: N4PairingRequests,
+      success: N4PairingAnswer,
       error: WriteErrors,
     }),
   )

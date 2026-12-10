@@ -116,5 +116,7 @@
       "v": "v"
     },
     " de qualquer lugar."
-  ]
+  ],
+  "32cef1613908aea8": [["device"], " não concluiu o pareamento"],
+  "db449ad5bfa97230": "Ele se desconectou antes de salvar as chaves, então nada foi salvo. Crie um novo código para tentar de novo."
 }

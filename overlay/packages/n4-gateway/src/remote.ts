@@ -73,12 +73,19 @@ export interface PairRemoteWithOptions {
   readonly locate: LocateGateway;
   /** The connection's confirmation code, to show while the server's owner decides. */
   readonly onConfirmationCode?: ((code: string) => void) | undefined;
+  /** Keeps the keys; the server counts the device as paired only once this resolves. */
+  readonly save?: ((paired: PairedRemote) => Promise<void>) | undefined;
+  /** Undoes `save` when the server could not be told it succeeded. */
+  readonly discard?: (() => Promise<void>) | undefined;
+}
+
+export interface PairedRemote {
+  readonly response: PairingResponse;
+  readonly gatewayUrl: string;
 }
 
 /** Finds the server a pairing code belongs to and spends the code with it. */
-export async function pairRemoteWith(
-  options: PairRemoteWithOptions,
-): Promise<{ readonly response: PairingResponse; readonly gatewayUrl: string }> {
+export async function pairRemoteWith(options: PairRemoteWithOptions): Promise<PairedRemote> {
   const secret = decodePairingCode(options.code);
   if (!secret) throw new HandshakeFailedError("not an N4 pairing code");
   const candidates =
@@ -92,6 +99,7 @@ export async function pairRemoteWith(
     );
   }
   let failure: unknown;
+  let answered = false;
   for (const gatewayUrl of candidates) {
     try {
       const response = await pairDevice({
@@ -101,11 +109,16 @@ export async function pairRemoteWith(
         backend: options.backend,
         createSocket: options.createSocket,
         onConfirmationCode: options.onConfirmationCode,
+        save: async (paired) => {
+          answered = true;
+          await options.save?.({ response: paired, gatewayUrl });
+        },
+        discard: options.discard,
       });
       return { response, gatewayUrl };
     } catch (error) {
       // The owner answered: the code is spent, so no other address could pair.
-      if (error instanceof PairingRefusedError) throw error;
+      if (answered || error instanceof PairingRefusedError) throw error;
       failure = error;
     }
   }

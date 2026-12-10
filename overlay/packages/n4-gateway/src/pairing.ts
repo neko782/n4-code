@@ -1,6 +1,6 @@
 import { blake2b } from "@noble/hashes/blake2.js";
 import { hkdf } from "@noble/hashes/hkdf.js";
-import { bytesToHex, hexToBytes } from "@noble/hashes/utils.js";
+import { bytesToHex, concatBytes, hexToBytes } from "@noble/hashes/utils.js";
 
 /** The port the gateway listens on unless configured otherwise. */
 export const N4_GATEWAY_DEFAULT_PORT = 4774;
@@ -106,33 +106,49 @@ export function parseN4SessionLabel(
 }
 
 /**
- * Both ends of a pairing connection show a six-digit code from its TLS exporter, and the server's
- * owner confirms the device shows the same one. The exporter binds that one connection: someone
- * who stole the pairing code and relays between two handshakes gets a different code on each.
+ * Both ends of a pairing connection show a six-digit code, and the server's owner confirms the
+ * device shows the same one. The code mixes the connection's TLS exporter with a nonce from each
+ * end. The device commits to its nonce before it sees the server's, so a relay that stole the
+ * pairing code can't grind its side of either handshake (or its nonce) until the codes match.
  */
-export const PAIRING_CONFIRMATION_LABEL = "EXPORTER-n4code pairing confirmation";
+export const PAIRING_EXPORTER_LABEL = "EXPERIMENTAL-n4code-pairing";
+const PAIRING_EXPORTER_LEN = 32;
+export const PAIRING_NONCE_LEN = 32;
 const PAIRING_CONFIRMATION_BYTES = 8;
 
-/** `482 913`: the first 8 exported bytes as a big-endian number, mod 10^6. */
-export function confirmationCode(exported: Uint8Array): string {
-  if (exported.length < PAIRING_CONFIRMATION_BYTES) throw new Error("short exporter output");
-  const view = new DataView(exported.buffer, exported.byteOffset, PAIRING_CONFIRMATION_BYTES);
+export const pairingCommit = (deviceNonce: Uint8Array): Uint8Array =>
+  blake2b(concatBytes(encoder.encode("n4code pairing commit"), deviceNonce), { dkLen: 32 });
+
+/** `482 913`: the first 8 bytes as a big-endian number, mod 10^6. */
+export function confirmationCode(bytes: Uint8Array): string {
+  if (bytes.length < PAIRING_CONFIRMATION_BYTES) throw new Error("short confirmation input");
+  const view = new DataView(bytes.buffer, bytes.byteOffset, PAIRING_CONFIRMATION_BYTES);
   const digits = (view.getBigUint64(0) % 1_000_000n).toString().padStart(6, "0");
   return `${digits.slice(0, 3)} ${digits.slice(3)}`;
 }
 
-export const pairingConfirmationCode = (connection: {
+/** The code from a connection's exporter and both nonces. */
+export const pairingConfirmationCode = (
+  exporter: Uint8Array,
+  deviceNonce: Uint8Array,
+  serverNonce: Uint8Array,
+): string => confirmationCode(blake2b(concatBytes(deviceNonce, serverNonce), { key: exporter }));
+
+/** Throws when the connection closed or failed since its handshake. */
+export const pairingExporter = (connection: {
   readonly exportKeyingMaterial: (label: string, length: number) => Uint8Array;
-}): string =>
-  confirmationCode(
-    connection.exportKeyingMaterial(PAIRING_CONFIRMATION_LABEL, PAIRING_CONFIRMATION_BYTES),
-  );
+}): Uint8Array => connection.exportKeyingMaterial(PAIRING_EXPORTER_LABEL, PAIRING_EXPORTER_LEN);
 
 /** How long the server holds a pairing open for its owner to allow or deny it. */
 export const PAIRING_APPROVAL_TIMEOUT_MS = 60_000;
 
 export interface PairingRequest {
   readonly name: string;
+}
+
+/** The device's first message: its name and the commitment to its nonce. */
+export interface PairingHello extends PairingRequest {
+  readonly commit: Uint8Array;
 }
 
 /** The server's reply when its owner did not allow the device; nothing was stored. */
@@ -160,11 +176,35 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 const isHex = (value: unknown, bytes: number): value is string =>
   typeof value === "string" && value.length === bytes * 2 && /^[0-9a-f]+$/.test(value);
 
-export function parsePairingRequest(value: unknown): PairingRequest | undefined {
-  if (!isRecord(value) || typeof value.name !== "string") return undefined;
+// Control and format characters could redraw the owner's terminal or reorder the code shown
+// beside the name.
+const UNSAFE_NAME = /[\p{Cc}\p{Cf}\u2028\u2029]/u;
+
+export function parsePairingHello(value: unknown): PairingHello | undefined {
+  if (!isRecord(value) || typeof value.name !== "string" || !isHex(value.commit, 32)) {
+    return undefined;
+  }
+  if (UNSAFE_NAME.test(value.name)) return undefined;
   const name = value.name.trim().slice(0, 64);
-  return name ? { name } : undefined;
+  return name ? { name, commit: hexToBytes(value.commit) } : undefined;
 }
+
+export const encodePairingHello = (hello: PairingHello) =>
+  encodeJson({ name: hello.name, commit: bytesToHex(hello.commit) });
+
+/** `{ nonce }`, the server's nonce and then the device's reveal. */
+export const encodePairingNonce = (nonce: Uint8Array) => encodeJson({ nonce: bytesToHex(nonce) });
+
+export function parsePairingNonce(value: unknown): Uint8Array | undefined {
+  return isRecord(value) && isHex(value.nonce, PAIRING_NONCE_LEN)
+    ? hexToBytes(value.nonce)
+    : undefined;
+}
+
+/** The device saved the server's reply; only now is the pairing complete. */
+export const PAIRING_ACK = { ok: true } as const;
+
+export const isPairingAck = (value: unknown): boolean => isRecord(value) && value.ok === true;
 
 export function parsePairingResponse(value: unknown): PairingResponse | undefined {
   if (

@@ -120,5 +120,7 @@
       "v": "v"
     },
     " var som helst ifrån."
-  ]
+  ],
+  "32cef1613908aea8": [["device"], " slutförde inte parkopplingen"],
+  "db449ad5bfa97230": "Den kopplades från innan den sparade sina nycklar, så inget sparades. Skapa en ny kod för att försöka igen."
 }

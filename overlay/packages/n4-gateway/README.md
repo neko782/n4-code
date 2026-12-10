@@ -51,23 +51,31 @@ while remote access is not paused. Everything the device learns comes from the s
    paired device asks the same way with the directory key it got at pairing. Otherwise it uses
    n4-meet or an address the user typed.
 2. **Prove the code.** A WebSocket to `/pair/<lookup id>` runs one TLS handshake whose PSK is
-   `HKDF-BLAKE2b(secret, "n4code pairing psk")` and whose identity is the lookup id. The first
-   device that completes it spends the code, whether or not the rest succeeds.
-3. **Confirm on both ends.** Each end turns the session's TLS 1.3 exporter (label
-   `EXPORTER-n4code pairing confirmation`, 8 bytes) into six digits and shows them. The device
-   sends `{name}` and waits while the server asks its owner to allow that name with that code.
-   Someone else holding the secret can relay a device's handshake, but the two TLS sessions then
-   export different codes. Deny, 60 s without an answer, the device disconnecting, or pausing
-   remote access end the request (`{refused}` or a closed connection); nothing is stored.
+   `HKDF-BLAKE2b(secret, "n4code pairing psk")` and whose identity is the lookup id. The device
+   then sends `{name, commit}` within a few seconds, with `commit = BLAKE2b-256("n4code pairing
+   commit" ‖ nD)` for 32 random bytes `nD`. That message spends the code (if it hasn't expired),
+   whether or not the rest succeeds; a connection that never sends it leaves the code valid.
+3. **Confirm on both ends.** The server answers `{nonce: nS}`, the device reveals `{nonce: nD}`,
+   and the server drops it unless `nD` matches the commitment. Each end shows six digits: the
+   first 8 bytes of BLAKE2b keyed with the TLS 1.3 exporter (label `EXPERIMENTAL-n4code-pairing`,
+   32 bytes) over `nD ‖ nS`, as a big-endian number mod 10^6. The server asks its owner to allow
+   that name with that code. Someone else holding the secret can relay a device's handshake, but
+   the two TLS sessions then give different codes, and it can't steer them together: the exporter
+   covers the transcript only up to the server's Finished, so a relay playing the server could
+   grind its handshake offline, but `nD` (fixed by the commitment, revealed only after `nS`)
+   enters the code too. Deny, 60 s without an answer, the device disconnecting, or pausing remote
+   access end the request (`{refused}` or a closed connection); nothing is stored.
 4. **Get credentials.** Once allowed, the server creates a random device id and a fresh 32-byte
-   PSK and replies with them, the n4-meet directory key, and a one-time upstream pairing
-   credential. The device redeems the credential through its first session like any other paired
-   client.
+   PSK, stores the device and replies with them, the n4-meet directory key, and a one-time
+   upstream pairing credential. The device saves them, then sends `{ok}`. Only then does the owner
+   see "paired"; without `{ok}` within a few seconds the server forgets the device again and
+   reports the pairing as failed. The device redeems the credential through its first session
+   like any other paired client.
 
 Owners answer in the app (a prompt over any screen on web and desktop, the pairing card on
 mobile), with `t3 n4 pair`, which waits for the device and asks y/N, or with
-`t3 n4 pairing list|allow|deny`. There is deliberately no MCP tool: approving a device is the
-human check the code exists for, and an agent that could do it could be talked into it.
+`t3 n4 pairing list|allow|deny`. Any session with `access:write` can answer, including a paired
+device's. There is deliberately no MCP tool, so an agent can't be talked into approving a device.
 
 Both ends show a device by its fingerprint, the first 8 bytes of BLAKE2b keyed with the PSK over
 `"n4code device fingerprint " ‖ device id`. It needs no key pair, both ends can compute it, it

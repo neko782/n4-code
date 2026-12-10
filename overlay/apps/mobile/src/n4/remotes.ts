@@ -269,7 +269,8 @@ export async function pairN4Server(input: {
     return { type: "failed", reason: "invalid-code" };
   try {
     await dropLegacyRemotes();
-    const { response, gatewayUrl } = await pairRemoteWith({
+    let saved: SavedRemote | undefined;
+    const { response } = await pairRemoteWith({
       code: input.code,
       address: input.address,
       name: Device.deviceName?.trim() || Device.modelName?.trim() || "Phone",
@@ -277,28 +278,40 @@ export async function pairN4Server(input: {
       createSocket,
       locate,
       onConfirmationCode: input.onConfirmationCode,
+      // Saved before the device confirms, so the server never counts a device that kept nothing.
+      save: async ({ response: paired, gatewayUrl }) => {
+        const draft: SavedRemote = {
+          deviceId: paired.deviceId,
+          serverName: paired.serverName,
+          psk: paired.psk,
+          directoryKey: paired.directoryKey,
+          gatewayUrl,
+          port: 0,
+        };
+        const port = await startProxy(draft);
+        const remote = { ...draft, port };
+        try {
+          await writeRemote(remote, [...(await readRemotes()), remote]);
+        } catch (error) {
+          await closeProxy(port);
+          throw error;
+        }
+        saved = remote;
+      },
+      discard: async () => {
+        if (saved) await forgetN4Server(`http://127.0.0.1:${saved.port}`);
+      },
     });
+    const remote = saved!;
     // A server hands every device the same directory key, so it names the server re-paired.
-    const remotes = (await readRemotes()).filter(
-      (remote) => remote.directoryKey !== response.directoryKey,
+    const stale = (await readRemotes()).filter(
+      (other) =>
+        other.directoryKey === response.directoryKey && other.deviceId !== response.deviceId,
     );
-    for (const [port, running] of proxies) {
-      if (running.remote.directoryKey === response.directoryKey) await closeProxy(port);
-    }
-    const draft: SavedRemote = {
-      deviceId: response.deviceId,
-      serverName: response.serverName,
-      psk: response.psk,
-      directoryKey: response.directoryKey,
-      gatewayUrl,
-      port: 0,
-    };
-    const port = await startProxy(draft);
-    const saved = { ...draft, port };
-    await writeRemote(saved, [...remotes, saved]);
+    for (const other of stale) await forgetN4Server(`http://127.0.0.1:${other.port}`);
     return {
       type: "paired",
-      httpBaseUrl: `http://127.0.0.1:${port}`,
+      httpBaseUrl: `http://127.0.0.1:${remote.port}`,
       credential: response.credential,
       serverName: response.serverName,
     };

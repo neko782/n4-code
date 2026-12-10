@@ -239,7 +239,8 @@ function PairingCodeCard({
     if (!request) return;
     void answer({ environmentId, input: { id: request.id, allow } }).then((result) => {
       reportFailure(gt`Could not answer the pairing request`, result);
-      if (result._tag === "Success") onDone();
+      // A device that didn't confirm leaves the card on its "code spent" note instead.
+      if (result._tag === "Success" && result.value.outcome !== "failed") onDone();
     });
   };
   const qr = issued && !spent ? qrPath(issued.code) : null;

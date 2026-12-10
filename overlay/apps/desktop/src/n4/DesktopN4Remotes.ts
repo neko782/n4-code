@@ -9,6 +9,7 @@ import {
   hexToBytes,
   PairingRefusedError,
   RemoteAddressError,
+  type PairedRemote,
   type SavedRemote,
 } from "@t3tools/n4-gateway";
 import { meetLocator } from "@t3tools/n4-gateway/meet";
@@ -187,6 +188,16 @@ const make = Effect.gen(function* () {
     );
   }).pipe(Effect.ignore({ log: true }), Effect.withSpan("DesktopN4Remotes.startSaved"));
 
+  const unsave = (remote: SavedRemote) =>
+    closeProxy(remote.port).pipe(
+      Effect.andThen(
+        update((document) => ({
+          ...document,
+          remotes: document.remotes.filter((saved) => saved.deviceId !== remote.deviceId),
+        })),
+      ),
+    );
+
   const pair = Effect.fn("DesktopN4Remotes.pair")(
     function* (input: N4PairServerInput, onConfirmationCode?: (code: string) => void) {
       if (decodePairingCode(input.code) === undefined) {
@@ -195,6 +206,33 @@ const make = Effect.gen(function* () {
       if (!(yield* safeStorage.isEncryptionAvailable.pipe(Effect.orElseSucceed(() => false)))) {
         return { type: "failed", reason: "no-secure-storage" } as const;
       }
+      const run = Effect.runPromiseWith(yield* Effect.context<never>());
+      let saved: { readonly remote: SavedRemote; readonly origin: string } | undefined;
+      // Saved before the device confirms, so the server never counts a device that kept nothing.
+      const save = ({ response, gatewayUrl }: PairedRemote) =>
+        run(
+          Effect.gen(function* () {
+            const draft: SavedRemote = {
+              deviceId: response.deviceId,
+              serverName: response.serverName,
+              psk: response.psk,
+              directoryKey: response.directoryKey,
+              gatewayUrl,
+              port: 0,
+            };
+            const running = yield* startProxy(draft);
+            const remote = { ...draft, port: running.port };
+            yield* update((current) => ({
+              ...current,
+              remotes: [...current.remotes, remote],
+            })).pipe(Effect.tapError(() => closeProxy(running.port)));
+            saved = { remote, origin: running.origin };
+          }),
+        );
+      const discard = () =>
+        saved === undefined
+          ? Promise.resolve()
+          : run(unsave(saved.remote).pipe(Effect.ignore({ log: true })));
       const paired = yield* Effect.tryPromise({
         try: () =>
           pairRemote({
@@ -203,6 +241,8 @@ const make = Effect.gen(function* () {
             name: NodeOS.hostname(),
             lookup,
             onConfirmationCode,
+            save,
+            discard,
           }),
         catch: (cause) => new DesktopN4PairingError({ reason: failureReason(cause), cause }),
       }).pipe(Effect.result);
@@ -210,24 +250,16 @@ const make = Effect.gen(function* () {
         yield* Effect.logWarning("N4 pairing failed", paired.failure);
         return { type: "failed", reason: paired.failure.reason } as const;
       }
-      const { response, gatewayUrl } = paired.success;
-      const draft: SavedRemote = {
-        deviceId: response.deviceId,
-        serverName: response.serverName,
-        psk: response.psk,
-        directoryKey: response.directoryKey,
-        gatewayUrl,
-        port: 0,
-      };
-      const running = yield* startProxy(draft);
+      const { response } = paired.success;
+      const running = saved!;
       // A server hands every device the same directory key, so it names the server re-paired.
       yield* update((current) => ({
         ...current,
-        remotes: [
-          ...current.remotes.filter((remote) => remote.directoryKey !== draft.directoryKey),
-          { ...draft, port: running.port },
-        ],
-      })).pipe(Effect.tapError(() => closeProxy(running.port)));
+        remotes: current.remotes.filter(
+          (remote) =>
+            remote.directoryKey !== response.directoryKey || remote.deviceId === response.deviceId,
+        ),
+      }));
       return {
         type: "paired",
         httpBaseUrl: running.origin,

@@ -7,6 +7,7 @@ import {
   gatewayUrlFromAddress,
   pairRemoteWith,
   remoteSessionOptions,
+  type PairRemoteWithOptions,
   type SavedRemote,
 } from "../remote.ts";
 import { startClientProxy, type RunningClientProxy } from "./clientProxy.ts";
@@ -35,6 +36,8 @@ export interface PairRemoteOptions {
   readonly discoveryPort?: number | undefined;
   readonly lookup?: ((subject: DiscoverySecret) => Promise<ReadonlyArray<string>>) | undefined;
   readonly onConfirmationCode?: ((code: string) => void) | undefined;
+  readonly save?: PairRemoteWithOptions["save"];
+  readonly discard?: PairRemoteWithOptions["discard"];
 }
 
 export function pairRemote(options: PairRemoteOptions) {

@@ -120,5 +120,7 @@
       "v": "v"
     },
     " depuis n'importe où."
-  ]
+  ],
+  "32cef1613908aea8": [["device"], " n’a pas terminé l’association"],
+  "db449ad5bfa97230": "Il s’est déconnecté avant d’enregistrer ses clés, donc rien n’a été enregistré. Créez un nouveau code pour réessayer."
 }

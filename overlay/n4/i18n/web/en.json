@@ -119,5 +119,7 @@
       "v": "v"
     },
     " from anywhere."
-  ]
+  ],
+  "32cef1613908aea8": [["device"], " did not finish pairing"],
+  "db449ad5bfa97230": "It disconnected before saving its keys, so nothing was stored. Create a new code to try again."
 }

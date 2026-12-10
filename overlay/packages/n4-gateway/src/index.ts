@@ -29,6 +29,7 @@ export {
   RemoteAddressError,
   remoteSessionOptions,
   type LocateGateway,
+  type PairedRemote,
   type PairRemoteWithOptions,
   type RemoteSessionOptions,
   type SavedRemote,

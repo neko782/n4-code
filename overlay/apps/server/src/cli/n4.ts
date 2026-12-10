@@ -41,6 +41,15 @@ export class N4ServerNotRunningError extends Schema.TaggedError<N4ServerNotRunni
   }
 }
 
+export class N4PairingFailedError extends Schema.TaggedError<N4PairingFailedError>()(
+  "N4PairingFailedError",
+  {},
+) {
+  override get message(): string {
+    return "Pairing failed: the device did not confirm it saved its keys, so nothing was stored.";
+  }
+}
+
 type N4Client = HttpApiClient.ForApi<typeof N4HttpApi>;
 
 const SESSION_TTL = Duration.minutes(2);
@@ -137,13 +146,12 @@ const awaitPairingRequest = Effect.fn("n4.cli.awaitPairingRequest")(function* (
   }
 });
 
+/** How the pairing ended, or `gone` when the request was no longer waiting. */
 const answerPairing = (client: N4Client, id: string, allow: boolean) =>
-  client.n4
-    .answerPairingRequest({ headers: {}, payload: { id, allow } })
-    .pipe(
-      Effect.as(true),
-      Effect.catchTags({ EnvironmentHttpBadRequestError: () => Effect.succeed(false) }),
-    );
+  client.n4.answerPairingRequest({ headers: {}, payload: { id, allow } }).pipe(
+    Effect.map((answer) => answer.outcome),
+    Effect.catchTags({ EnvironmentHttpBadRequestError: () => Effect.succeed("gone" as const) }),
+  );
 
 /** Asks the owner at this terminal, answering no once the server would give up on its own. */
 const confirmPairing = Effect.fn("n4.cli.confirmPairing")(function* (
@@ -151,8 +159,9 @@ const confirmPairing = Effect.fn("n4.cli.confirmPairing")(function* (
   request: N4PairingRequest,
 ) {
   const terminal = yield* Terminal.Terminal;
+  // The code goes first, on its own line, so nothing in the device's name can sit beside it.
   yield* terminal.display(
-    `Allow "${request.deviceName}" to pair? Check that it shows code ${request.code}. [y/N] `,
+    `Code: ${request.code}\nAllow the device named "${request.deviceName}" to pair? Answer y only if it shows the same code. [y/N] `,
   );
   const waitMs = Math.max(0, Date.parse(request.expiresAt) - (yield* Clock.currentTimeMillis));
   const line = yield* terminal.readLine.pipe(
@@ -161,13 +170,14 @@ const confirmPairing = Effect.fn("n4.cli.confirmPairing")(function* (
   );
   const allow = Option.exists(line, (answer) => /^\s*y(es)?\s*$/i.test(answer));
   if (Option.isNone(line)) yield* Console.log("");
-  const answered = yield* answerPairing(client, request.id, allow);
-  return !answered ? "gone" : allow ? "allowed" : "declined";
+  return yield* answerPairing(client, request.id, allow);
 });
 
 const PAIR_OUTCOME = {
-  allowed: "Paired. The device can now use this server.",
+  paired: "Paired. The device can now use this server.",
   declined: "Pairing declined. The code is spent; run t3 n4 pair again for a new one.",
+  failed:
+    "Pairing failed: the device did not confirm it saved its keys, so nothing was stored. Run t3 n4 pair again for a new code.",
   gone: "The device stopped waiting (it disconnected or timed out). Run t3 n4 pair again for a new code.",
 } as const;
 
@@ -220,7 +230,7 @@ const pairingListCommand = Command.make("list", { ...authLocationFlags, json: js
         if (current.requests.length === 0) return yield* Console.log("No devices are waiting.");
         for (const request of current.requests) {
           yield* Console.log(
-            `${request.id}  ${request.deviceName}  code ${request.code}  until ${request.expiresAt}`,
+            `${request.id}  code ${request.code}  until ${request.expiresAt}  ${request.deviceName}`,
           );
         }
       }),
@@ -242,7 +252,15 @@ const pairingAnswerCommand = (allow: boolean) =>
       withServer(flags, [AuthAccessWriteScope], (client) =>
         client.n4
           .answerPairingRequest({ headers: {}, payload: { id: flags.id, allow } })
-          .pipe(Effect.andThen(Console.log(allow ? PAIR_OUTCOME.allowed : "Pairing declined."))),
+          .pipe(
+            Effect.flatMap((answer) =>
+              answer.outcome === "failed"
+                ? Effect.fail(new N4PairingFailedError())
+                : Console.log(
+                    answer.outcome === "paired" ? PAIR_OUTCOME.paired : "Pairing declined.",
+                  ),
+            ),
+          ),
       ),
     ),
   );

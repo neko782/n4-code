@@ -20,7 +20,11 @@ import { gatewayUrlFromAddress } from "./remote.ts";
 import { pairDevice, PairingRefusedError } from "./pairDevice.ts";
 import { nodeTlsBackend } from "@t3tools/n4-tls/node";
 import {
+  bytesToHex,
   confirmationCode,
+  pairingCommit,
+  pairingConfirmationCode,
+  parsePairingHello,
   decodeBase32,
   decodePairingCode,
   encodeBase32,
@@ -56,6 +60,29 @@ describe("pairing codes", () => {
     expect(confirmationCode(exported(1_000_042n))).toBe("000 042");
     expect(confirmationCode(exported(0xffff_ffff_ffff_ffffn))).toBe("551 615");
     expect(() => confirmationCode(new Uint8Array(7))).toThrow();
+  });
+
+  it("mixes both nonces into the code and binds the device's nonce to its commitment", () => {
+    const exporter = new Uint8Array(32).fill(9);
+    const device = new Uint8Array(32).fill(1);
+    const server = new Uint8Array(32).fill(2);
+    const code = pairingConfirmationCode(exporter, device, server);
+    expect(code).toMatch(/^\d{3} \d{3}$/);
+    expect(pairingConfirmationCode(exporter, device, server)).toBe(code);
+    expect(pairingConfirmationCode(exporter, server, device)).not.toBe(code);
+    expect(pairingConfirmationCode(new Uint8Array(32), device, server)).not.toBe(code);
+    expect(pairingCommit(device)).toHaveLength(32);
+    expect(pairingCommit(device)).not.toEqual(pairingCommit(server));
+  });
+
+  it("refuses device names that could redraw a terminal or reorder the code", () => {
+    const commit = bytesToHex(new Uint8Array(32));
+    expect(parsePairingHello({ name: "  Phone ", commit })?.name).toBe("Phone");
+    expect(parsePairingHello({ name: "Téléphone 📱", commit })?.name).toBe("Téléphone 📱");
+    for (const name of ["a\u001b[2Jb", "a\nb", "a\u202eb", "a\u200bb", "a\u2028b", "a\u2029b"]) {
+      expect(parsePairingHello({ name, commit })).toBeUndefined();
+    }
+    expect(parsePairingHello({ name: "Phone", commit: "00" })).toBeUndefined();
   });
 
   it("reads the server addresses people type", () => {
@@ -441,7 +468,7 @@ describe("N4 pairing and device control (real server)", () => {
     const allowed = await run("y\n", "CLI phone");
     expect(allowed.deviceCode).toMatch(/^\d{3} \d{3}$/);
     expect(allowed.output).toContain(
-      `Allow "CLI phone" to pair? Check that it shows code ${allowed.deviceCode}.`,
+      `Code: ${allowed.deviceCode}\nAllow the device named "CLI phone" to pair?`,
     );
     expect(allowed.output).toContain("Paired.");
     expect(allowed.device).toMatchObject({ response: { deviceId: expect.any(String) } });

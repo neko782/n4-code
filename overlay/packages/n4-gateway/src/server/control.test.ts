@@ -9,15 +9,30 @@ import { describe, expect, it } from "@effect/vitest";
 
 import { nodeTlsBackend } from "@t3tools/n4-tls/node";
 
+import { acceptTls, connectTls } from "@t3tools/n4-tls";
+
 import { acceptPairing, pairClient } from "../handshake.ts";
 import type { CarrierSocket } from "../mux.ts";
+import type { PendingPairing } from "../node/gateway.ts";
 import { pairDevice, PairingRefusedError } from "../pairDevice.ts";
 import {
+  bytesToHex,
+  decodeJson,
   decodePairingCode,
+  encodeJson,
+  encodePairingHello,
+  encodePairingNonce,
+  PAIRING_EXPORTER_LABEL,
+  pairingCommit,
+  pairingConfirmationCode,
   pairingIdentity,
   pairingPsk,
+  parsePairingHello,
+  parsePairingNonce,
   PAIRING_APPROVAL_TIMEOUT_MS,
+  type PairingResponse,
 } from "../pairing.ts";
+import { encodeMessage, MessageReader } from "../protocol.ts";
 import { layerControl, N4Control, N4UpstreamAuth, PAIRING_READY_WAIT } from "./control.ts";
 import { layerDevices, N4Secrets } from "./devices.ts";
 import { N4Meet } from "./meet.ts";
@@ -165,21 +180,27 @@ function carrierPair(): readonly [CarrierSocket, CarrierSocket] {
   return [device, gateway];
 }
 
+/** The gateway side of a pending pairing, on one end of an in-memory carrier. */
+const acceptOn = (socket: CarrierSocket, pending: PendingPairing) =>
+  acceptPairing({
+    socket,
+    backend: nodeTlsBackend,
+    identity: pending.identity,
+    psk: pending.psk,
+    claim: pending.claim,
+    handle: pending.handle,
+  });
+
 /** A device spending `code` against the server's pending pairing, over an in-memory carrier. */
 const startPairing = (
   control: N4Control["Service"],
   issued: { readonly code: string; readonly codeId: string },
+  save?: (response: PairingResponse) => Promise<void>,
 ) =>
   Effect.gen(function* () {
     const pending = Option.getOrThrow(yield* control.pairingFor(issued.codeId));
     const [device, gateway] = carrierPair();
-    void acceptPairing({
-      socket: gateway,
-      backend: nodeTlsBackend,
-      identity: pending.identity,
-      psk: pending.psk,
-      handle: pending.handle,
-    });
+    const accepted = acceptOn(gateway, pending);
     let shown!: (code: string) => void;
     const deviceCode = new Promise<string>((resolve) => (shown = resolve));
     const result = pairDevice({
@@ -189,11 +210,12 @@ const startPairing = (
       backend: nodeTlsBackend,
       createSocket: () => device,
       onConfirmationCode: shown,
+      save,
     }).then(
       (response) => ({ response }),
       (error: unknown) => ({ error }),
     );
-    return { device, deviceCode, result };
+    return { device, deviceCode, result, accepted };
   });
 
 /** The next waiting request, once one arrives. */
@@ -224,7 +246,8 @@ describe("N4Control pairing confirmation", () => {
       expect(request.code).toBe(yield* Effect.promise(() => pairing.deviceCode));
       expect((yield* control.snapshot).devices).toEqual([]);
 
-      yield* control.answerPairingRequest(request.id, true);
+      const answered = yield* control.answerPairingRequest(request.id, true);
+      expect(answered.outcome).toBe("paired");
       const outcome = yield* Effect.promise(() => pairing.result);
       expect("response" in outcome && outcome.response.deviceId).toMatch(/^[0-9a-f-]{36}$/);
       expect((yield* control.snapshot).devices).toEqual([
@@ -240,7 +263,7 @@ describe("N4Control pairing confirmation", () => {
       const issued = yield* control.createPairingCode([]);
       const pairing = yield* startPairing(control, issued);
       const request = yield* nextRequest(control);
-      yield* control.answerPairingRequest(request.id, false);
+      expect((yield* control.answerPairingRequest(request.id, false)).outcome).toBe("declined");
       expect(refusalOf(yield* Effect.promise(() => pairing.result))).toBe("declined");
       expect((yield* control.snapshot).devices).toEqual([]);
       expect(Option.isNone(yield* control.pairingFor(issued.codeId))).toBe(true);
@@ -290,27 +313,23 @@ describe("N4Control pairing confirmation", () => {
         const pending = Option.getOrThrow(yield* control.pairingFor(issued.codeId));
         const [device, relayFront] = carrierPair();
         const [relayBack, gateway] = carrierPair();
-        void acceptPairing({
-          socket: gateway,
-          backend: nodeTlsBackend,
-          identity: pending.identity,
-          psk: pending.psk,
-          handle: pending.handle,
-        });
-        // The relay knows the secret, so it completes both handshakes and passes the request on.
+        void acceptOn(gateway, pending);
+        // The relay knows the secret, so it completes both handshakes and passes messages on.
         void acceptPairing({
           socket: relayFront,
           backend: nodeTlsBackend,
           identity: pairingIdentity(secret),
           psk: pairingPsk(secret),
-          handle: (request) =>
+          claim: async () => true,
+          handle: (request, context) =>
             pairClient({
               socket: relayBack,
               backend: nodeTlsBackend,
               identity: pairingIdentity(secret),
               psk: pairingPsk(secret),
-              request,
-            }),
+              name: request.name,
+              save: async (reply) => context.refuse(encodeJson(reply)),
+            }).catch(() => undefined),
         });
         let shown!: (code: string) => void;
         const deviceCode = new Promise<string>((resolve) => (shown = resolve));
@@ -333,5 +352,121 @@ describe("N4Control pairing confirmation", () => {
         expect(refusalOf(yield* Effect.promise(() => result))).toBe("declined");
         expect((yield* control.snapshot).devices).toEqual([]);
       }),
+  );
+
+  it.effect("fixes the device's code only after the server chose its nonce", () =>
+    Effect.gen(function* () {
+      // A server side that holds the PSK and wants to steer the code: everything it can still
+      // choose (its handshake, its nonce) is fixed before the device reveals its own nonce.
+      const psk = new Uint8Array(32).fill(7);
+      const [device, server] = carrierPair();
+      const seen: Array<{ readonly step: string; readonly value: unknown }> = [];
+      const connection = acceptTls({
+        backend: nodeTlsBackend,
+        carrier: {
+          send: (bytes) => server.send(bytes),
+          close: () => server.close(),
+        },
+        lookup: () => psk,
+      });
+      server.addEventListener("message", (event) => connection.receive(event.data as Uint8Array));
+      const serverNonce = new Uint8Array(32).fill(1);
+      const reader = new MessageReader();
+      connection.onData = (plaintext) => {
+        for (const message of reader.push(plaintext)) {
+          const value = decodeJson(message);
+          seen.push({ step: seen.length === 0 ? "hello" : "reveal", value });
+          if (seen.length === 1) connection.write(encodeMessage(encodePairingNonce(serverNonce)));
+          if (seen.length === 2) connection.close();
+        }
+      };
+      let shown: string | undefined;
+      const paired = yield* Effect.promise(() =>
+        pairClient({
+          socket: device,
+          backend: nodeTlsBackend,
+          identity: "0123456789abcdef0123456789abcdef",
+          psk,
+          name: "Test phone",
+          onConfirmationCode: (code) => (shown = code),
+          save: async () => undefined,
+        }).then(
+          () => "paired",
+          () => "closed",
+        ),
+      );
+      expect(paired).toBe("closed");
+      const hello = parsePairingHello(seen[0]!.value)!;
+      const deviceNonce = parsePairingNonce(seen[1]!.value)!;
+      // The hello carries only a commitment; the nonce arrives after the server's.
+      expect(JSON.stringify(seen[0]!.value)).not.toContain(bytesToHex(deviceNonce));
+      expect(hello.commit).toEqual(pairingCommit(deviceNonce));
+      const exporter = connection.exportKeyingMaterial(PAIRING_EXPORTER_LABEL, 32);
+      expect(shown).toBe(pairingConfirmationCode(exporter, deviceNonce, serverNonce));
+      // Any other device nonce, which the server can't choose, gives another code.
+      const otherNonce = deviceNonce.slice();
+      otherNonce[0]! ^= 1;
+      expect(pairingConfirmationCode(exporter, otherNonce, serverNonce)).not.toBe(shown);
+    }),
+  );
+
+  it.effect("drops a device whose nonce doesn't match its commitment, raising no request", () =>
+    Effect.gen(function* () {
+      const { control } = yield* harness({ meetEnabled: false });
+      const issued = yield* control.createPairingCode([]);
+      const secret = decodePairingCode(issued.code)!;
+      const pending = Option.getOrThrow(yield* control.pairingFor(issued.codeId));
+      const [device, gateway] = carrierPair();
+      const accepted = acceptOn(gateway, pending);
+      // A device side that waits for the server's nonce, then reveals a nonce of its choosing.
+      const connection = connectTls({
+        backend: nodeTlsBackend,
+        carrier: { send: (bytes) => device.send(bytes), close: () => device.close() },
+        identity: pairingIdentity(secret),
+        psk: pairingPsk(secret),
+      });
+      device.addEventListener("message", (event) => connection.receive(event.data as Uint8Array));
+      yield* Effect.promise(() => connection.secure);
+      const reader = new MessageReader();
+      connection.onData = (plaintext) => {
+        if (reader.push(plaintext).length > 0) {
+          connection.write(encodeMessage(encodePairingNonce(new Uint8Array(32).fill(2))));
+        }
+      };
+      const committed = new Uint8Array(32).fill(3);
+      connection.write(
+        encodeMessage(encodePairingHello({ name: "Liar", commit: pairingCommit(committed) })),
+      );
+      expect(yield* Effect.promise(() => accepted)).toBe(false);
+      expect((yield* control.pairingRequests()).requests).toEqual([]);
+      expect(Option.isNone(yield* control.pairingFor(issued.codeId))).toBe(true);
+    }),
+  );
+
+  it.effect("forgets an allowed device that doesn't confirm it saved its keys", () =>
+    Effect.gen(function* () {
+      const { control } = yield* harness({ meetEnabled: false });
+      const issued = yield* control.createPairingCode([]);
+      const pairing = yield* startPairing(control, issued, () =>
+        Promise.reject(new Error("disk full")),
+      );
+      const request = yield* nextRequest(control);
+      const answered = yield* control.answerPairingRequest(request.id, true);
+      expect(answered.outcome).toBe("failed");
+      expect((yield* control.snapshot).devices).toEqual([]);
+      expect(yield* Effect.promise(() => pairing.result)).toMatchObject({
+        error: expect.objectContaining({ message: "disk full" }),
+      });
+    }),
+  );
+
+  it.effect("refuses a code that expired while its device was connecting", () =>
+    Effect.gen(function* () {
+      const { control } = yield* harness({ meetEnabled: false });
+      const issued = yield* control.createPairingCode([]);
+      const pending = Option.getOrThrow(yield* control.pairingFor(issued.codeId));
+      yield* TestClock.adjust("10 minutes");
+      expect(yield* Effect.promise(() => pending.claim())).toBe(false);
+    }),
   );
 });
