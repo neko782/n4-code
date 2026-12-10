@@ -2,7 +2,7 @@
 
 The only way into an N4 server from off the machine. The server's own HTTP/WS listener is pinned
 to `127.0.0.1` (`n4LoopbackConfig` in `@t3tools/n4-build`); the gateway listens publicly
-(`N4_GATEWAY_HOST`, default `0.0.0.0`; `N4_GATEWAY_PORT`, default 3774) and forwards authenticated
+(`N4_GATEWAY_HOST`, default `0.0.0.0`; `N4_GATEWAY_PORT`, default 4774) and forwards authenticated
 devices to that loopback listener.
 
 ## Shape

@@ -15,7 +15,7 @@ import {
 } from "./pairing.ts";
 
 export interface PairDeviceOptions {
-  /** The gateway's WebSocket origin, such as `ws://192.168.1.20:3774`. */
+  /** The gateway's WebSocket origin, such as `ws://192.168.1.20:4774`. */
   readonly gatewayUrl: string;
   readonly code: string;
   readonly name: string;

@@ -45,7 +45,7 @@ describe("pairing codes", () => {
   });
 
   it("reads the server addresses people type", () => {
-    expect(gatewayUrlFromAddress(" 192.168.1.20 ")).toBe("ws://192.168.1.20:3774/");
+    expect(gatewayUrlFromAddress(" 192.168.1.20 ")).toBe("ws://192.168.1.20:4774/");
     expect(gatewayUrlFromAddress("box.lan:9000")).toBe("ws://box.lan:9000/");
     expect(gatewayUrlFromAddress("https://a.trycloudflare.com/x?y")).toBe(
       "wss://a.trycloudflare.com/",
@@ -61,8 +61,8 @@ describe("LAN discovery messages", () => {
     expect(parseDiscoveryRequest(encodeDiscoveryRequest(subject))).not.toEqual(
       parseDiscoveryRequest(encodeDiscoveryRequest(other)),
     );
-    const reply = encodeDiscoveryReply(subject, 3774);
-    expect(parseDiscoveryReply(subject, reply)).toBe(3774);
+    const reply = encodeDiscoveryReply(subject, 4774);
+    expect(parseDiscoveryReply(subject, reply)).toBe(4774);
     expect(parseDiscoveryReply(other, reply)).toBeUndefined();
     reply[reply.length - 1]! ^= 1;
     expect(parseDiscoveryReply(subject, reply)).toBeUndefined();

@@ -3,7 +3,7 @@ import { hkdf } from "@noble/hashes/hkdf.js";
 import { bytesToHex, hexToBytes } from "@noble/hashes/utils.js";
 
 /** The port the gateway listens on unless configured otherwise. */
-export const N4_GATEWAY_DEFAULT_PORT = 3774;
+export const N4_GATEWAY_DEFAULT_PORT = 4774;
 export const PAIRING_CODE_PREFIX = "n4pair:";
 export const PAIRING_SECRET_LEN = 32;
 /** The gateway path a pairing device connects to, followed by the code's lookup id. */
