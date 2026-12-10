@@ -32,7 +32,8 @@
   "scripts": {
     "typecheck": "effect-tsgo tsrs --noEmit",
     "test": "vp test run --config ../../vite.config.ts --dir .",
-    "bench:throughput": "node scripts/throughput.ts"
+    "bench:throughput": "node scripts/throughput.ts",
+    "test:live-meet": "node scripts/live-meet.ts"
   },
   "dependencies": {
     "@noble/ciphers": "2.4.0",

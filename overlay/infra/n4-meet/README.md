@@ -21,11 +21,21 @@ every request far inside the free plan's 10 ms CPU limit.
 
 ## Deploy
 
+N4's own builds use `https://n4-meet.uwunya.org`, deployed from this folder with:
+
 ```sh
 cd infra/n4-meet
-pnpm dlx wrangler login
-pnpm dlx wrangler deploy
+bunx wrangler@4 login
+bunx wrangler@4 deploy --domain n4-meet.uwunya.org
 ```
 
-Put the printed `https://n4-meet.<you>.workers.dev` URL in `meetUrl` in
-`packages/n4-build/src/brand.ts` before you build. Servers can override it with `N4_MEET_URL`.
+`--domain` attaches a custom domain on a zone in the same Cloudflare account; it is not in
+`wrangler.jsonc`, so a fork deploys its own copy with its own domain, or without `--domain` to get
+`https://n4-meet.<account>.workers.dev`. Put that URL in `meetUrl` in
+`packages/n4-build/src/brand.ts` before building. Servers and desktop clients can override it with
+`N4_MEET_URL`.
+
+Check a deploy: `GET /v1/<32 hex>` for an unknown id answers 404 and a `PUT` with a wrong token
+answers 403. `node packages/n4-gateway/scripts/live-meet.ts [url]` then runs a real server in a
+throwaway home against it: it announces, a device pairs and connects through the lookup, and the
+record is withdrawn.

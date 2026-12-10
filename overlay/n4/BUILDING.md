@@ -25,18 +25,20 @@ When a bump fails, materialize at the new upstream commit (it leaves conflict ma
 files), resolve them, and run `node tools/export.ts <tree> --pin <that commit>`, which also moves
 `upstream.lock`. A patch that must differ on the stable channel: see DEVELOPING.md.
 
-## n4-meet directory (optional)
+## n4-meet directory
 
 Servers reach devices off the LAN through a Cloudflare quick tunnel whose hostname changes on every
-restart. Deploy `infra/n4-meet` to your own free Cloudflare account and put its URL in `meetUrl` in
-`packages/n4-build/src/brand.ts` so paired devices can find the new hostname. Without it, devices
-find the server on the LAN or at an address you type. See [infra/n4-meet](../infra/n4-meet/README.md).
+restart; paired devices find the new hostname in the n4-meet directory named by `meetUrl` in
+`packages/n4-build/src/brand.ts` (N4's is `https://n4-meet.uwunya.org`). A fork that ships its own
+builds deploys `infra/n4-meet` to its own free Cloudflare account and changes `meetUrl`; an empty
+`meetUrl` leaves devices with the LAN or an address you type. See
+[infra/n4-meet](../infra/n4-meet/README.md).
 
 ## Changing names and IDs
 
-Names, bundle IDs, the Android package, and the URL scheme live in
-`packages/n4-build/src/brand.ts`. The placeholder IDs use `io.github.neko782.n4code`. Icons and the
-wordmark come from `n4/assets/`.
+Names, bundle IDs (`org.uwunya.n4code` for the desktop app, iOS and Android), the URL scheme
+(`n4code`) and `meetUrl` live in `packages/n4-build/src/brand.ts`. A fork that distributes builds
+changes them there. Icons and the wordmark come from `n4/assets/`.
 
 ## Translations
 

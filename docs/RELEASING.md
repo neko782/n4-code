@@ -80,6 +80,23 @@ it. Nightlies are pruned to the newest 10; stable releases are kept.
 - **Server CLI:** the N4 build produces no CLI archive, so none is attached; npm self-update stays
   off.
 
+## n4-meet directory
+
+Builds look servers up in `https://n4-meet.uwunya.org` (`meetUrl` in
+`overlay/packages/n4-build/src/brand.ts`). It is a Cloudflare Worker deployed by hand, not by CI:
+
+```sh
+cd infra/n4-meet            # in a materialized tree
+bunx wrangler@4 login
+bunx wrangler@4 deploy --domain n4-meet.uwunya.org
+```
+
+The domain is passed on the command line and kept out of `wrangler.jsonc`, so forks deploy their
+own. Redeploy only when `infra/n4-meet` or the record format in `packages/n4-gateway/src/meet.ts`
+changes, and before releasing builds that need the change. Check it with
+`node packages/n4-gateway/scripts/live-meet.ts`, which pairs and connects a throwaway server and
+device through it.
+
 ## One-time setup when the repo goes public
 
 1. Make the repository public. Every job then runs; there is no other switch in the workflows.

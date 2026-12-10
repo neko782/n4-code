@@ -1,17 +1,17 @@
-// The one place N4's names and placeholder IDs live. scripts/n4/rebrand.ts and the N4 runtime
-// hooks both read it; change the IDs here before distributing builds of your own.
+// The one place N4's names and IDs live. scripts/n4/rebrand.ts and the N4 runtime hooks both read
+// it; a fork that distributes its own builds changes the IDs and meetUrl here.
 export const N4_BRAND = {
   displayName: "N4 Code",
   shortName: "N4",
   cliName: "n4",
   serviceName: "n4code",
-  appId: "io.github.neko782.n4code",
-  iosBundleId: "io.github.neko782.n4code",
-  androidPackage: "io.github.neko782.n4code",
+  appId: "org.uwunya.n4code",
+  iosBundleId: "org.uwunya.n4code",
+  androidPackage: "org.uwunya.n4code",
   urlScheme: "n4code",
   homeDirName: ".n4",
   /** GitHub `owner/repo` whose Releases carry N4's builds and update feeds. */
   releaseRepository: "neko782/n4-code",
-  /** Your deployed infra/n4-meet Worker; empty turns directory lookups off. */
-  meetUrl: "",
+  /** The deployed infra/n4-meet Worker; empty turns directory lookups off. */
+  meetUrl: "https://n4-meet.uwunya.org",
 } as const;
