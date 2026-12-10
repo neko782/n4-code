@@ -57,5 +57,13 @@
     ["port"],
     ". O log do servidor mostra o motivo."
   ],
-  "98a2882869845e16": "Este servidor ainda não pode ser acessado de outras redes, então só um dispositivo na rede dele o encontra. De outro lugar, digite o endereço do servidor no dispositivo."
+  "98a2882869845e16": "Este servidor ainda não pode ser acessado de outras redes, então só um dispositivo na rede dele o encontra. De outro lugar, digite o endereço do servidor no dispositivo.",
+  "6861d8b0c0a0c05b": "O pareamento foi recusado no servidor.",
+  "9e4e105d9532e851": "O pareamento expirou porque ninguém respondeu no servidor. Crie um novo código e tente novamente.",
+  "f05af11fb1fe50a6": ["Permitir que ", ["device"], " seja pareado?"],
+  "ff3b234d740f8996": "Não foi possível responder ao pedido de pareamento",
+  "c1d6c1a2db62983e": "Verifique se o dispositivo mostra este código:",
+  "36707b365ab341bd": "Permita apenas se os códigos coincidirem. Depois o dispositivo poderá usar este servidor de qualquer lugar.",
+  "8479756dc15d91b6": "Um dispositivo usou este código, mas não foi permitido a tempo ou se desconectou. Crie um novo código para tentar novamente.",
+  "52bd03e5408e8cd3": "Confirme este código no seu computador:"
 }

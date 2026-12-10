@@ -94,5 +94,31 @@
     ". Przyczyna jest w dzienniku serwera."
   ],
   "ce5b07009ca18b9e": "Przygotowywanie…",
-  "86e474c9474ee61b": "Ten komputer nie jest jeszcze osiągalny z innych sieci, więc znajdzie go tylko urządzenie w tej sieci. Z innego miejsca wpisz na urządzeniu adres tego komputera."
+  "86e474c9474ee61b": "Ten komputer nie jest jeszcze osiągalny z innych sieci, więc znajdzie go tylko urządzenie w tej sieci. Z innego miejsca wpisz na urządzeniu adres tego komputera.",
+  "6861d8b0c0a0c05b": "Parowanie zostało odrzucone na serwerze.",
+  "9e4e105d9532e851": "Upłynął limit czasu parowania, bo nikt nie odpowiedział na serwerze. Utwórz nowy kod i spróbuj ponownie.",
+  "d86066bc2fe27ba3": [
+    "Potwierdź ten kod na drugim komputerze:",
+    " ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "5b7757159ed55558": [
+    "Zezwolić ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " na sparowanie?"
+  ],
+  "b99e56e4f25d183e": [
+    "Zezwól tylko wtedy, gdy urządzenie pokazuje ten sam kod. Będzie mogło wtedy używać ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " z dowolnego miejsca."
+  ]
 }

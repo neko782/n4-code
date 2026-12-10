@@ -57,5 +57,13 @@
     ["port"],
     ". The server log has the reason."
   ],
-  "98a2882869845e16": "This server isn't reachable from other networks yet, so only a device on its network finds it. Elsewhere, enter the server's address on the device."
+  "98a2882869845e16": "This server isn't reachable from other networks yet, so only a device on its network finds it. Elsewhere, enter the server's address on the device.",
+  "6861d8b0c0a0c05b": "Pairing was declined on the server.",
+  "9e4e105d9532e851": "Pairing timed out because nobody answered on the server. Create a new code and try again.",
+  "f05af11fb1fe50a6": ["Allow ", ["device"], " to pair?"],
+  "ff3b234d740f8996": "Could not answer the pairing request",
+  "c1d6c1a2db62983e": "Check that the device shows this code:",
+  "36707b365ab341bd": "Allow only if the codes match. The device can then use this server from anywhere.",
+  "8479756dc15d91b6": "A device used this code but wasn't allowed in time, or it disconnected. Create a new code to try again.",
+  "52bd03e5408e8cd3": "Confirm this code on your computer:"
 }

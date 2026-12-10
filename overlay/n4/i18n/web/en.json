@@ -92,5 +92,32 @@
     ". The server log has the reason."
   ],
   "ce5b07009ca18b9e": "Getting ready…",
-  "86e474c9474ee61b": "This computer isn't reachable from other networks yet, so only a device on this network finds it. Elsewhere, enter this computer's address on the device."
+  "86e474c9474ee61b": "This computer isn't reachable from other networks yet, so only a device on this network finds it. Elsewhere, enter this computer's address on the device.",
+  "6861d8b0c0a0c05b": "Pairing was declined on the server.",
+  "9e4e105d9532e851": "Pairing timed out because nobody answered on the server. Create a new code and try again.",
+  "d86066bc2fe27ba3": [
+    "Confirm this code on the other computer:",
+    " ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "5b7757159ed55558": [
+    "Allow ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " to pair?"
+  ],
+  "b99e56e4f25d183e": [
+    "Allow it only if the device shows the same code. It can then use",
+    " ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " from anywhere."
+  ]
 }

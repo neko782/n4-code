@@ -17,9 +17,10 @@ import { encodeMeetRecord, meetId, meetLocator, verifyMeetAnnounce } from "./mee
 import { discoverOnLan } from "./node/discovery.ts";
 import { pairRemote, startRemoteProxy } from "./node/remote.ts";
 import { gatewayUrlFromAddress } from "./remote.ts";
-import { pairDevice } from "./pairDevice.ts";
+import { pairDevice, PairingRefusedError } from "./pairDevice.ts";
 import { nodeTlsBackend } from "@t3tools/n4-tls/node";
 import {
+  confirmationCode,
   decodeBase32,
   decodePairingCode,
   encodeBase32,
@@ -42,6 +43,19 @@ describe("pairing codes", () => {
     expect(decodePairingCode(`  ${code.toUpperCase().replace(/(.{8})/g, "$1-")} `)).toEqual(secret);
     expect(decodePairingCode(code.slice(0, -1))).toBeUndefined();
     expect(decodePairingCode("n4pair:0189")).toBeUndefined();
+  });
+
+  it("turns the pairing exporter into six digits", () => {
+    const exported = (value: bigint) => {
+      const bytes = new Uint8Array(8);
+      new DataView(bytes.buffer).setBigUint64(0, value);
+      return bytes;
+    };
+    expect(confirmationCode(exported(0n))).toBe("000 000");
+    expect(confirmationCode(exported(999_999n))).toBe("999 999");
+    expect(confirmationCode(exported(1_000_042n))).toBe("000 042");
+    expect(confirmationCode(exported(0xffff_ffff_ffff_ffffn))).toBe("551 615");
+    expect(() => confirmationCode(new Uint8Array(7))).toThrow();
   });
 
   it("reads the server addresses people type", () => {
@@ -120,6 +134,42 @@ describe("N4 pairing and device control (real server)", () => {
     return { status: response.status, body: (await response.json()) as any };
   };
 
+  /**
+   * Answers the pairing request for `codeId` once one arrives, after checking it shows the code
+   * the device showed, the way the owner compares them.
+   */
+  const answerWhenAsked = async (codeId: string, deviceCode: Promise<string>, allow = true) => {
+    let since: number | undefined;
+    for (;;) {
+      const query = since === undefined ? "" : `?since=${since}`;
+      const { body } = await api(`/api/n4/pairing/requests${query}`);
+      since = body.version;
+      const request = body.requests.find(
+        (candidate: { codeId: string }) => candidate.codeId === codeId,
+      );
+      if (!request) continue;
+      expect(request.code).toBe(await deviceCode);
+      expect(request.code).toMatch(/^\d{3} \d{3}$/);
+      await api("/api/n4/pairing/answer", { id: request.id, allow });
+      return request as { deviceName: string; code: string };
+    }
+  };
+
+  /** Runs a pairing whose device the owner allows (or denies) after comparing codes. */
+  const withOwner = async <T>(
+    issued: { codeId: string },
+    pairing: (onConfirmationCode: (code: string) => void) => Promise<T>,
+    allow = true,
+  ) => {
+    let shown!: (code: string) => void;
+    const deviceCode = new Promise<string>((resolve) => (shown = resolve));
+    const [result] = await Promise.all([
+      pairing(shown),
+      answerWhenAsked(issued.codeId, deviceCode, allow),
+    ]);
+    return result;
+  };
+
   const pair = (code: string, name = "Test phone") =>
     pairDevice({
       gatewayUrl: `ws://127.0.0.1:${real!.gatewayPort}`,
@@ -164,11 +214,14 @@ describe("N4 pairing and device control (real server)", () => {
     );
     expect(found).toEqual({ host: "127.0.0.1", port: real!.gatewayPort });
 
-    const { response: paired, gatewayUrl } = await pairRemote({
-      code: issued.code,
-      address: `127.0.0.1:${real!.gatewayPort}`,
-      name: "Test phone",
-    });
+    const { response: paired, gatewayUrl } = await withOwner(issued, (onConfirmationCode) =>
+      pairRemote({
+        code: issued.code,
+        address: `127.0.0.1:${real!.gatewayPort}`,
+        name: "Test phone",
+        onConfirmationCode,
+      }),
+    );
     expect(paired.deviceId).toMatch(/^[0-9a-f-]{36}$/);
     expect(paired.psk).toMatch(/^[0-9a-f]{64}$/);
     expect(paired.directoryKey).toMatch(/^[0-9a-f]{64}$/);
@@ -229,7 +282,14 @@ describe("N4 pairing and device control (real server)", () => {
   it("rotates the directory key on revoke and locks the revoked device out", async () => {
     const pairOne = async (name: string) => {
       const { body: issued } = await api("/api/n4/pairing", {});
-      return pairRemote({ code: issued.code, address: `127.0.0.1:${real!.gatewayPort}`, name });
+      return withOwner(issued, (onConfirmationCode) =>
+        pairRemote({
+          code: issued.code,
+          address: `127.0.0.1:${real!.gatewayPort}`,
+          name,
+          onConfirmationCode,
+        }),
+      );
     };
     const kept = await pairOne("Kept phone");
     const gone = await pairOne("Gone phone");
@@ -305,12 +365,15 @@ describe("N4 pairing and device control (real server)", () => {
     const { body: issued } = await api("/api/n4/pairing", {});
     expect(issued.nearbyOnly).toBe(false);
 
-    const { response: paired, gatewayUrl } = await pairRemote({
-      code: issued.code,
-      name: "Meet phone",
-      discoveryPort: silentLan,
-      lookup,
-    });
+    const { response: paired, gatewayUrl } = await withOwner(issued, (onConfirmationCode) =>
+      pairRemote({
+        code: issued.code,
+        name: "Meet phone",
+        discoveryPort: silentLan,
+        lookup,
+        onConfirmationCode,
+      }),
+    );
     expect(gatewayUrl).toBe(publicUrl);
 
     const directoryId = meetId({ kind: "directory", secret: hexToBytes(paired.directoryKey) });
@@ -353,6 +416,46 @@ describe("N4 pairing and device control (real server)", () => {
     };
     expect(decodePairingCode(fromCli.code)).toBeDefined();
     expect(fromCli.nearbyOnly).toBe(false);
+  });
+
+  it("asks at the terminal in t3 n4 pair and pairs only on yes", async () => {
+    const run = async (answer: string, name: string) => {
+      let device: Promise<unknown> | undefined;
+      let deviceCode: string | undefined;
+      const output = await real!.cliAsync(["n4", "pair"], (stdout) => {
+        const code = /n4pair:[a-z2-7-]+/.exec(stdout)?.[0];
+        device ??=
+          code === undefined
+            ? undefined
+            : pairRemote({
+                code,
+                address: `127.0.0.1:${real!.gatewayPort}`,
+                name,
+                onConfirmationCode: (shown) => (deviceCode = shown),
+              }).catch((error: unknown) => error);
+        return stdout.includes("[y/N]") ? answer : undefined;
+      });
+      return { output, device: await device, deviceCode };
+    };
+
+    const allowed = await run("y\n", "CLI phone");
+    expect(allowed.deviceCode).toMatch(/^\d{3} \d{3}$/);
+    expect(allowed.output).toContain(
+      `Allow "CLI phone" to pair? Check that it shows code ${allowed.deviceCode}.`,
+    );
+    expect(allowed.output).toContain("Paired.");
+    expect(allowed.device).toMatchObject({ response: { deviceId: expect.any(String) } });
+
+    const declined = await run("\n", "Declined phone");
+    expect(declined.output).toContain("Pairing declined.");
+    expect(declined.device).toBeInstanceOf(PairingRefusedError);
+    expect((declined.device as PairingRefusedError).reason).toBe("declined");
+
+    const names = (await api("/api/n4/devices")).body.devices.map(
+      (device: { name: string }) => device.name,
+    );
+    expect(names).toContain("CLI phone");
+    expect(names).not.toContain("Declined phone");
   });
 });
 

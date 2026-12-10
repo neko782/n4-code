@@ -14,6 +14,7 @@ import { environmentAtomList, environmentIdsKey } from "~/state/environmentAtomL
 import { useEnvironments } from "~/state/environments";
 import { useEnvironmentsWithScope } from "~/state/session";
 
+import { N4PairingApprovals } from "./N4PairingApprovals";
 import { n4Environment } from "./state";
 
 const devicesAtom = environmentAtomList("web-n4-new-device", (environmentId) =>
@@ -82,5 +83,5 @@ function NewDeviceNotice() {
     }
   });
 
-  return null;
+  return <N4PairingApprovals hosts={hosts} />;
 }

@@ -5,6 +5,7 @@ import {
 import {
   createEnvironmentCommand,
   createEnvironmentQueryAtomFamily,
+  createEnvironmentSubscriptionAtomFamily,
 } from "@t3tools/client-runtime/state/runtime";
 import {
   executeEnvironmentHttpRequest,
@@ -14,6 +15,8 @@ import type { EnvironmentId } from "@t3tools/contracts";
 import { N4HttpApi } from "@t3tools/n4-gateway/api";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
+import * as Schedule from "effect/Schedule";
+import * as Stream from "effect/Stream";
 import * as SubscriptionRef from "effect/SubscriptionRef";
 import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http";
 import * as HttpApiClient from "effect/http-api/HttpApiClient";
@@ -22,6 +25,9 @@ import type { Atom, AtomRegistry } from "effect/reactivity";
 const REQUEST_TIMEOUT_MS = 8_000;
 // A new pairing code waits up to 20 s for the tunnel and the directory before the server answers.
 const PAIRING_CODE_TIMEOUT_MS = 30_000;
+// The server answers a wait for pairing requests within about 25 s.
+const PAIRING_REQUESTS_TIMEOUT_MS = 40_000;
+const PAIRING_REQUESTS_RETRY = Schedule.spaced("30 seconds");
 
 type N4Client = HttpApiClient.ForApi<typeof N4HttpApi>;
 
@@ -123,6 +129,29 @@ export function createN4EnvironmentAtoms<R, E>(
     ),
     setRemotePaused: mutation("set-remote-paused", (client, payload: { paused: boolean }) =>
       client.n4.setRemotePaused({ headers: {}, payload }),
+    ),
+    /**
+     * Devices waiting for this environment's owner to allow them, kept current by one waiting
+     * request at a time. Needs `access:write`.
+     */
+    pairingRequests: createEnvironmentSubscriptionAtomFamily(runtime, {
+      label: "environment-data:n4:pairing-requests",
+      subscribe: (_input: null) =>
+        Stream.paginate(undefined as number | undefined, (since) =>
+          withN4Client(
+            (client) =>
+              client.n4.pairingRequests({
+                headers: {},
+                query: since === undefined ? {} : { since },
+              }),
+            PAIRING_REQUESTS_TIMEOUT_MS,
+          ).pipe(Effect.map((current) => [[current], Option.some(current.version)] as const)),
+        ).pipe(Stream.retry(PAIRING_REQUESTS_RETRY)),
+    }),
+    answerPairingRequest: mutation(
+      "answer-pairing-request",
+      (client, payload: { id: string; allow: boolean }) =>
+        client.n4.answerPairingRequest({ headers: {}, payload }),
     ),
     /**
      * A fresh single-use code per `attempt`, minted when a pairing view first reads it. Codes are

@@ -6,6 +6,7 @@ import {
 import * as Context from "effect/Context";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as DateTime from "effect/DateTime";
+import * as Deferred from "effect/Deferred";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -18,8 +19,15 @@ import * as SubscriptionRef from "effect/SubscriptionRef";
 
 import { randomBytes } from "@noble/hashes/utils.js";
 
-import type { N4DevicesSnapshot, N4GatewayUnavailable, N4PairingCode } from "../api.ts";
+import type {
+  N4DevicesSnapshot,
+  N4GatewayUnavailable,
+  N4PairingCode,
+  N4PairingRequest,
+  N4PairingRequests,
+} from "../api.ts";
 import { discoveryLookupId, type DiscoverySecret } from "../discovery.ts";
+import type { PairingContext } from "../handshake.ts";
 import type { PendingPairing, RunningGateway } from "../node/gateway.ts";
 import {
   bytesToHex,
@@ -28,11 +36,14 @@ import {
   deviceFingerprint,
   encodePairingCode,
   n4SessionLabel,
+  PAIRING_APPROVAL_TIMEOUT_MS,
   PAIRING_SECRET_LEN,
   pairingIdentity,
   pairingLookupId,
   pairingPsk,
   parsePairingRequest,
+  type PairingRefusal,
+  type PairingRequest,
   type PairingResponse,
 } from "../pairing.ts";
 import {
@@ -50,6 +61,9 @@ const PAIRING_TTL = Duration.minutes(10);
 // holds the code's record. Past this, it is shown anyway, marked as reachable nearby only.
 export const PAIRING_READY_WAIT = Duration.seconds(20);
 const MAX_PENDING_CODES = 8;
+const PAIRING_APPROVAL_TIMEOUT = Duration.millis(PAIRING_APPROVAL_TIMEOUT_MS);
+// A client waiting for pairing requests gets an answer at least this often.
+const PAIRING_REQUESTS_WAIT = Duration.seconds(25);
 const DIRECTORY_KEY_SECRET = "n4-directory";
 // Keys rotated away from, newest first. Kept only so devices that were offline during a
 // revocation still find the server on the LAN, connect, and receive the current key.
@@ -116,9 +130,19 @@ export class N4RemotePausedError extends Schema.TaggedError<N4RemotePausedError>
   }
 }
 
+export class N4PairingRequestNotFoundError extends Schema.TaggedError<N4PairingRequestNotFoundError>()(
+  "N4PairingRequestNotFoundError",
+  { requestId: Schema.String },
+) {
+  override get message(): string {
+    return "That pairing request is no longer waiting. It was answered, timed out or the device left.";
+  }
+}
+
 export type N4ControlError =
   | N4DeviceStoreError
   | N4DeviceNotFoundError
+  | N4PairingRequestNotFoundError
   | N4UpstreamAuthError
   | N4RemotePausedError
   | N4SecretsError;
@@ -127,6 +151,11 @@ interface PendingCode {
   readonly secret: Uint8Array;
   readonly expiresAt: DateTime.Utc;
   readonly scopes: ReadonlyArray<AuthEnvironmentScope>;
+}
+
+interface PendingApproval {
+  readonly request: N4PairingRequest;
+  readonly answer: Deferred.Deferred<boolean>;
 }
 
 export class N4Control extends Context.Service<
@@ -148,7 +177,20 @@ export class N4Control extends Context.Service<
     readonly createPairingCode: (
       scopes: ReadonlyArray<AuthEnvironmentScope>,
     ) => Effect.Effect<N4PairingCode, N4ControlError>;
-    /** The gateway's view of a pending code, consumed by the first device that proves it. */
+    /**
+     * Devices waiting for the owner to allow them. With `since`, waits until the list's version
+     * differs from it, for at most about 25 s.
+     */
+    readonly pairingRequests: (since?: number) => Effect.Effect<N4PairingRequests>;
+    /** Allows or denies a waiting device; only an allowed one is stored. */
+    readonly answerPairingRequest: (
+      requestId: string,
+      allow: boolean,
+    ) => Effect.Effect<N4PairingRequests, N4PairingRequestNotFoundError>;
+    /**
+     * The gateway's view of a pending code, consumed by the first device that proves it. The
+     * device is stored only once the owner allows it, within about 60 s, while it stays connected.
+     */
     readonly pairingFor: (lookupId: string) => Effect.Effect<Option.Option<PendingPairing>>;
     /** The secret a LAN discovery lookup names: a pending code or the directory key. */
     readonly discoverySecretFor: (
@@ -197,6 +239,10 @@ export const layerControl = Layer.effect(
       readonly tunnelStarting: boolean;
     }>({ urls: [], tunnelStarting: false });
     const publicUrls = Effect.map(SubscriptionRef.get(reach), (current) => current.urls);
+    const approvals = yield* SubscriptionRef.make<{
+      readonly version: number;
+      readonly pending: ReadonlyArray<PendingApproval>;
+    }>({ version: 0, pending: [] });
     const scope = yield* Effect.scope;
     const run = Effect.runPromiseWith(yield* Effect.context<never>());
     const directorySubject = Effect.map(Ref.get(directoryKey), (secret): DiscoverySecret => ({
@@ -298,6 +344,10 @@ export const layerControl = Layer.effect(
       if (paused) {
         yield* closeSessions(() => true);
         yield* Ref.set(pending, new Map());
+        const waiting = (yield* SubscriptionRef.get(approvals)).pending;
+        yield* Effect.forEach(waiting, (approval) => Deferred.succeed(approval.answer, false), {
+          discard: true,
+        });
       }
       yield* Effect.logInfo(paused ? "N4 remote access paused" : "N4 remote access resumed");
       yield* Effect.forkIn(announceDirectory, scope);
@@ -350,6 +400,7 @@ export const layerControl = Layer.effect(
         : false;
       return {
         code: encodePairingCode(secret),
+        codeId: pairingLookupId(secret),
         expiresAt: DateTime.formatIso(expiresAt),
         nearbyOnly: !announced,
       };
@@ -357,13 +408,8 @@ export const layerControl = Layer.effect(
 
     const completePairing = Effect.fn("N4Control.completePairing")(function* (
       code: PendingCode,
-      requestBytes: Uint8Array,
+      request: PairingRequest,
     ) {
-      const request = yield* Effect.try({
-        try: () => parsePairingRequest(decodeJson(requestBytes)),
-        catch: () => undefined,
-      }).pipe(Effect.orElseSucceed(() => undefined));
-      if (!request) return Option.none<Uint8Array>();
       const deviceId = SecureRandom.uuidV4Unsafe();
       const psk = randomBytes(DEVICE_PSK_LEN);
       const fingerprint = deviceFingerprint(deviceId, psk);
@@ -388,6 +434,94 @@ export const layerControl = Layer.effect(
       return Option.some(encodeJson(response));
     });
 
+    const pairingRequestsNow = Effect.map(SubscriptionRef.get(approvals), (state) => ({
+      version: state.version,
+      requests: state.pending.map((approval) => approval.request),
+    }));
+
+    const removeApproval = (approval: PendingApproval) =>
+      SubscriptionRef.update(approvals, (state) =>
+        state.pending.includes(approval)
+          ? {
+              version: state.version + 1,
+              pending: state.pending.filter((other) => other !== approval),
+            }
+          : state,
+      );
+
+    const pairingRequests = Effect.fn("N4Control.pairingRequests")(function* (since?: number) {
+      if (since !== undefined) {
+        yield* SubscriptionRef.changes(approvals).pipe(
+          Stream.filter((state) => state.version !== since),
+          Stream.runHead,
+          Effect.timeoutOption(PAIRING_REQUESTS_WAIT),
+        );
+      }
+      return yield* pairingRequestsNow;
+    });
+
+    const answerPairingRequest = Effect.fn("N4Control.answerPairingRequest")(function* (
+      requestId: string,
+      allow: boolean,
+    ) {
+      const approval = (yield* SubscriptionRef.get(approvals)).pending.find(
+        (candidate) => candidate.request.id === requestId,
+      );
+      if (!approval) return yield* new N4PairingRequestNotFoundError({ requestId });
+      yield* Deferred.succeed(approval.answer, allow);
+      yield* removeApproval(approval);
+      return yield* pairingRequestsNow;
+    });
+
+    // Holds the pairing open until the owner answers, the device leaves, or the time runs out.
+    const awaitApproval = Effect.fn("N4Control.awaitApproval")(function* (
+      code: PendingCode,
+      codeId: string,
+      requestBytes: Uint8Array,
+      context: PairingContext,
+    ) {
+      const request = yield* Effect.try({
+        try: () => parsePairingRequest(decodeJson(requestBytes)),
+        catch: () => undefined,
+      }).pipe(Effect.orElseSucceed(() => undefined));
+      if (!request) return Option.none<Uint8Array>();
+      let gone = false;
+      void context.closed.then(() => {
+        gone = true;
+      });
+      const approval: PendingApproval = {
+        request: {
+          id: SecureRandom.uuidV4Unsafe(),
+          codeId,
+          deviceName: request.name,
+          code: context.code,
+          expiresAt: DateTime.formatIso(
+            DateTime.addDuration(yield* DateTime.now, PAIRING_APPROVAL_TIMEOUT),
+          ),
+        },
+        answer: yield* Deferred.make<boolean>(),
+      };
+      yield* SubscriptionRef.update(approvals, (state) => ({
+        version: state.version + 1,
+        pending: [...state.pending, approval],
+      }));
+      yield* Effect.logInfo("N4 pairing waits for approval", { requestId: approval.request.id });
+      const outcome = yield* Deferred.await(approval.answer).pipe(
+        Effect.map((allow): "allowed" | PairingRefusal => (allow ? "allowed" : "declined")),
+        Effect.timeoutOption(PAIRING_APPROVAL_TIMEOUT),
+        Effect.map(Option.getOrElse((): "allowed" | PairingRefusal | "gone" => "timeout")),
+        Effect.raceFirst(Effect.promise(() => context.closed).pipe(Effect.as("gone" as const))),
+        Effect.ensuring(removeApproval(approval)),
+      );
+      yield* Effect.logInfo("N4 pairing request ended", {
+        requestId: approval.request.id,
+        outcome,
+      });
+      if (outcome === "gone" || gone) return Option.none<Uint8Array>();
+      if (outcome !== "allowed") return Option.some(encodeJson({ refused: outcome }));
+      return yield* completePairing(code, request);
+    });
+
     const pairingFor = Effect.fn("N4Control.pairingFor")(function* (lookupId: string) {
       if (yield* devices.remotePaused) return Option.none<PendingPairing>();
       const code = (yield* livePending).get(lookupId);
@@ -395,7 +529,7 @@ export const layerControl = Layer.effect(
       return Option.some<PendingPairing>({
         identity: pairingIdentity(code.secret),
         psk: pairingPsk(code.secret),
-        handle: async (request) => {
+        handle: async (request, context) => {
           // Single use: the first device that proves the code spends it, success or not.
           const spent = await run(
             Ref.modify(pending, (codes) => {
@@ -405,7 +539,7 @@ export const layerControl = Layer.effect(
           );
           if (!spent) return undefined;
           const reply = await run(
-            completePairing(code, request).pipe(
+            awaitApproval(code, lookupId, request, context).pipe(
               Effect.tapError((error) => Effect.logWarning("N4 pairing failed", { error })),
               Effect.orElseSucceed(() => Option.none<Uint8Array>()),
             ),
@@ -438,6 +572,8 @@ export const layerControl = Layer.effect(
       revokeDevice,
       setRemotePaused,
       createPairingCode,
+      pairingRequests,
+      answerPairingRequest,
       pairingFor,
       directoryNotice: Effect.map(Ref.get(directoryKey), (key) => ({
         directoryKey: bytesToHex(key),

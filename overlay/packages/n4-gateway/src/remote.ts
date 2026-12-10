@@ -4,7 +4,7 @@ import type { TlsBackend } from "@t3tools/n4-tls";
 import type { DiscoverySecret } from "./discovery.ts";
 import { HandshakeFailedError } from "./handshake.ts";
 import type { CarrierSocket } from "./mux.ts";
-import { pairDevice } from "./pairDevice.ts";
+import { pairDevice, PairingRefusedError } from "./pairDevice.ts";
 import {
   decodePairingCode,
   hexToBytes,
@@ -71,6 +71,8 @@ export interface PairRemoteWithOptions {
   readonly backend: TlsBackend;
   readonly createSocket: (url: string) => CarrierSocket;
   readonly locate: LocateGateway;
+  /** The connection's confirmation code, to show while the server's owner decides. */
+  readonly onConfirmationCode?: ((code: string) => void) | undefined;
 }
 
 /** Finds the server a pairing code belongs to and spends the code with it. */
@@ -98,9 +100,12 @@ export async function pairRemoteWith(
         name: options.name,
         backend: options.backend,
         createSocket: options.createSocket,
+        onConfirmationCode: options.onConfirmationCode,
       });
       return { response, gatewayUrl };
     } catch (error) {
+      // The owner answered: the code is spent, so no other address could pair.
+      if (error instanceof PairingRefusedError) throw error;
       failure = error;
     }
   }

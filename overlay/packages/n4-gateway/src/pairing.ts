@@ -105,9 +105,38 @@ export function parseN4SessionLabel(
   return { name: label.slice(0, at), fingerprint: label.slice(at + SESSION_LABEL_MARKER.length) };
 }
 
+/**
+ * Both ends of a pairing connection show a six-digit code from its TLS exporter, and the server's
+ * owner confirms the device shows the same one. The exporter binds that one connection: someone
+ * who stole the pairing code and relays between two handshakes gets a different code on each.
+ */
+export const PAIRING_CONFIRMATION_LABEL = "EXPORTER-n4code pairing confirmation";
+const PAIRING_CONFIRMATION_BYTES = 8;
+
+/** `482 913`: the first 8 exported bytes as a big-endian number, mod 10^6. */
+export function confirmationCode(exported: Uint8Array): string {
+  if (exported.length < PAIRING_CONFIRMATION_BYTES) throw new Error("short exporter output");
+  const view = new DataView(exported.buffer, exported.byteOffset, PAIRING_CONFIRMATION_BYTES);
+  const digits = (view.getBigUint64(0) % 1_000_000n).toString().padStart(6, "0");
+  return `${digits.slice(0, 3)} ${digits.slice(3)}`;
+}
+
+export const pairingConfirmationCode = (connection: {
+  readonly exportKeyingMaterial: (label: string, length: number) => Uint8Array;
+}): string =>
+  confirmationCode(
+    connection.exportKeyingMaterial(PAIRING_CONFIRMATION_LABEL, PAIRING_CONFIRMATION_BYTES),
+  );
+
+/** How long the server holds a pairing open for its owner to allow or deny it. */
+export const PAIRING_APPROVAL_TIMEOUT_MS = 60_000;
+
 export interface PairingRequest {
   readonly name: string;
 }
+
+/** The server's reply when its owner did not allow the device; nothing was stored. */
+export type PairingRefusal = "declined" | "timeout";
 
 export interface PairingResponse {
   /** The device's TLS PSK identity from now on. */
@@ -155,6 +184,12 @@ export function parsePairingResponse(value: unknown): PairingResponse | undefine
     directoryKey: value.directoryKey,
     credential: value.credential,
   };
+}
+
+export function parsePairingRefusal(value: unknown): PairingRefusal | undefined {
+  return isRecord(value) && (value.refused === "declined" || value.refused === "timeout")
+    ? value.refused
+    : undefined;
 }
 
 /** A gateway notice carrying the directory key after it rotated. */

@@ -6,7 +6,9 @@ import {
 } from "@t3tools/client-runtime/state/runtime";
 import { AuthAccessReadScope, AuthAccessWriteScope, type EnvironmentId } from "@t3tools/contracts";
 import type { N4DeviceSummary } from "@t3tools/n4-gateway/api";
+import { useAtomValue } from "@effect/atom-react";
 import { QrCode } from "@t3tools/shared/qrCode";
+import { AsyncResult } from "effect/reactivity";
 import * as Clipboard from "expo-clipboard";
 import { useGT, useMessages } from "gt-react-native";
 import { useState } from "react";
@@ -223,7 +225,47 @@ function PairingCodeCard({
     n4Environment.pairingCode({ environmentId, input: { attempt } }),
   );
   const issued = query.data;
-  const qr = issued ? qrPath(issued.code) : null;
+  const requests = useAtomValue(n4Environment.pairingRequests({ environmentId, input: null }));
+  const answer = useAtomCommand(n4Environment.answerPairingRequest, { reportFailure: false });
+  const reportFailure = useReportFailure();
+  const request = AsyncResult.getOrElse(requests, () => null)?.requests.find(
+    (pending) => pending.codeId === issued?.codeId,
+  );
+  // Once a device presents this code it is spent, whatever happens to that request.
+  const [spentCodeId, setSpentCodeId] = useState<string | null>(null);
+  if (request && spentCodeId !== request.codeId) setSpentCodeId(request.codeId);
+  const spent = !request && issued != null && spentCodeId === issued.codeId;
+  const respond = (allow: boolean) => {
+    if (!request) return;
+    void answer({ environmentId, input: { id: request.id, allow } }).then((result) => {
+      reportFailure(gt`Could not answer the pairing request`, result);
+      if (result._tag === "Success") onDone();
+    });
+  };
+  const qr = issued && !spent ? qrPath(issued.code) : null;
+
+  if (request) {
+    return (
+      <View className="items-center gap-3 px-4 py-4">
+        <Text className="text-center text-base font-t3-medium text-foreground">
+          {gt`Allow ${{ device: request.deviceName }} to pair?`}
+        </Text>
+        <Text className="text-center text-sm text-foreground-muted">
+          {gt`Check that the device shows this code:`}
+        </Text>
+        <Text selectable className="font-mono text-3xl font-t3-bold text-foreground">
+          {request.code}
+        </Text>
+        <Text className="text-center text-sm text-foreground-muted">
+          {gt`Allow only if the codes match. The device can then use this server from anywhere.`}
+        </Text>
+        <View className="w-full flex-row justify-center gap-2 pt-1">
+          <Button tone="text" size="compact" label={gt`Deny`} onPress={() => respond(false)} />
+          <Button tone="text" size="compact" label={gt`Allow`} onPress={() => respond(true)} />
+        </View>
+      </View>
+    );
+  }
   const expires = issued
     ? new Date(issued.expiresAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
     : null;
@@ -237,10 +279,14 @@ function PairingCodeCard({
             <Path d={qr.path} fill="#000000" />
           </Svg>
         </View>
-      ) : (
+      ) : spent ? null : (
         <Text className="text-sm text-foreground-muted">{query.error ?? gt`Creating a code…`}</Text>
       )}
-      {issued ? (
+      {spent ? (
+        <Text className="text-center text-sm text-foreground-muted">
+          {gt`A device used this code but wasn't allowed in time, or it disconnected. Create a new code to try again.`}
+        </Text>
+      ) : issued ? (
         <>
           <Text selectable className="text-center font-mono text-xs text-foreground">
             {issued.code}
@@ -256,7 +302,7 @@ function PairingCodeCard({
         </>
       ) : null}
       <View className="w-full flex-row justify-center gap-2 pt-1">
-        {issued ? (
+        {issued && !spent ? (
           <Button
             tone="text"
             size="compact"

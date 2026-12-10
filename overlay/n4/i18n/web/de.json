@@ -93,5 +93,31 @@
     " lauschen. Der Grund steht im Serverprotokoll."
   ],
   "ce5b07009ca18b9e": "Wird vorbereitet…",
-  "86e474c9474ee61b": "Dieser Computer ist von anderen Netzwerken aus noch nicht erreichbar, daher findet ihn nur ein Gerät in diesem Netzwerk. Gib von anderswo die Adresse dieses Computers auf dem Gerät ein."
+  "86e474c9474ee61b": "Dieser Computer ist von anderen Netzwerken aus noch nicht erreichbar, daher findet ihn nur ein Gerät in diesem Netzwerk. Gib von anderswo die Adresse dieses Computers auf dem Gerät ein.",
+  "6861d8b0c0a0c05b": "Das Koppeln wurde auf dem Server abgelehnt.",
+  "9e4e105d9532e851": "Das Koppeln ist abgelaufen, weil niemand auf dem Server geantwortet hat. Erstelle einen neuen Code und versuche es erneut.",
+  "d86066bc2fe27ba3": [
+    "Bestätige diesen Code auf dem anderen Computer:",
+    " ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "5b7757159ed55558": [
+    "Darf ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " koppeln?"
+  ],
+  "b99e56e4f25d183e": [
+    "Erlaube es nur, wenn das Gerät denselben Code zeigt. Danach kann es ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " von überall verwenden."
+  ]
 }

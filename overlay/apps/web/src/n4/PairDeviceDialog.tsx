@@ -1,4 +1,7 @@
+import { useAtomValue } from "@effect/atom-react";
 import type { EnvironmentId } from "@t3tools/contracts";
+import type { N4PairingRequests } from "@t3tools/n4-gateway/api";
+import { AsyncResult, Atom } from "effect/reactivity";
 import { T, useGT, Var } from "gt-react";
 import { CopyIcon } from "lucide-react";
 import { useState } from "react";
@@ -21,6 +24,10 @@ import { useEnvironmentQuery } from "~/state/query";
 
 import { n4Environment } from "./state";
 
+const noRequests: Atom.Atom<AsyncResult.AsyncResult<N4PairingRequests, unknown>> = Atom.make(
+  AsyncResult.initial(),
+);
+
 function formatCountdown(remainingMs: number): string {
   const seconds = Math.max(0, Math.ceil(remainingMs / 1000));
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
@@ -42,8 +49,13 @@ export function PairDeviceDialog({
   /** Set once a device paired while the dialog was open. */
   readonly pairedDeviceName: string | null;
 }) {
+  // While a device waits for the owner's answer, the app-wide prompt asks instead of this dialog.
+  const requests = useAtomValue(
+    open ? n4Environment.pairingRequests({ environmentId, input: null }) : noRequests,
+  );
+  const approving = (AsyncResult.getOrElse(requests, () => null)?.requests.length ?? 0) > 0;
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open && !approving} onOpenChange={onOpenChange}>
       <DialogPopup className="max-w-sm">
         <DialogHeader>
           <DialogTitle>

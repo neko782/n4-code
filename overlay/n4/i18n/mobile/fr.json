@@ -57,5 +57,13 @@
     ["port"],
     ". Le journal du serveur en donne la raison."
   ],
-  "98a2882869845e16": "Ce serveur n'est pas encore joignable depuis d'autres réseaux : seul un appareil sur son réseau le trouve. Ailleurs, saisissez l'adresse du serveur sur l'appareil."
+  "98a2882869845e16": "Ce serveur n'est pas encore joignable depuis d'autres réseaux : seul un appareil sur son réseau le trouve. Ailleurs, saisissez l'adresse du serveur sur l'appareil.",
+  "6861d8b0c0a0c05b": "L'association a été refusée sur le serveur.",
+  "9e4e105d9532e851": "L'association a expiré car personne n'a répondu sur le serveur. Créez un nouveau code et réessayez.",
+  "f05af11fb1fe50a6": ["Autoriser ", ["device"], " à s'associer ?"],
+  "ff3b234d740f8996": "Impossible de répondre à la demande d'association",
+  "c1d6c1a2db62983e": "Vérifiez que l'appareil affiche ce code :",
+  "36707b365ab341bd": "Autorisez-le uniquement si les codes correspondent. L'appareil pourra ensuite utiliser ce serveur depuis n'importe où.",
+  "8479756dc15d91b6": "Un appareil a utilisé ce code mais n'a pas été autorisé à temps, ou s'est déconnecté. Créez un nouveau code pour réessayer.",
+  "52bd03e5408e8cd3": "Confirmez ce code sur votre ordinateur :"
 }

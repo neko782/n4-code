@@ -94,5 +94,31 @@
     ". Le journal du serveur en donne la raison."
   ],
   "ce5b07009ca18b9e": "Préparation…",
-  "86e474c9474ee61b": "Cet ordinateur n'est pas encore joignable depuis d'autres réseaux : seul un appareil sur ce réseau le trouve. Ailleurs, saisissez l'adresse de cet ordinateur sur l'appareil."
+  "86e474c9474ee61b": "Cet ordinateur n'est pas encore joignable depuis d'autres réseaux : seul un appareil sur ce réseau le trouve. Ailleurs, saisissez l'adresse de cet ordinateur sur l'appareil.",
+  "6861d8b0c0a0c05b": "L'association a été refusée sur le serveur.",
+  "9e4e105d9532e851": "L'association a expiré car personne n'a répondu sur le serveur. Créez un nouveau code et réessayez.",
+  "d86066bc2fe27ba3": [
+    "Confirmez ce code sur l'autre ordinateur :",
+    " ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "5b7757159ed55558": [
+    "Autoriser ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " à s'associer ?"
+  ],
+  "b99e56e4f25d183e": [
+    "Autorisez-le uniquement si l'appareil affiche le même code. Il pourra ensuite utiliser ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " depuis n'importe où."
+  ]
 }

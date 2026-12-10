@@ -6,7 +6,12 @@ import type { TlsBackend } from "@t3tools/n4-tls";
 import { defaultNodeBackend } from "@t3tools/n4-tls/node";
 import { WebSocketServer, type WebSocket } from "ws";
 
-import { acceptClient, acceptPairing, type AuthorizedPeer } from "../handshake.ts";
+import {
+  acceptClient,
+  acceptPairing,
+  type AcceptPairingOptions,
+  type AuthorizedPeer,
+} from "../handshake.ts";
 import type { CarrierSocket, MuxSession } from "../mux.ts";
 import { PAIRING_PATH_PREFIX } from "../pairing.ts";
 import { MAX_CARRIER_MESSAGE } from "../protocol.ts";
@@ -40,7 +45,7 @@ export interface GatewayOptions {
 export interface PendingPairing {
   readonly identity: string;
   readonly psk: Uint8Array;
-  readonly handle: (request: Uint8Array) => Promise<Uint8Array | undefined>;
+  readonly handle: AcceptPairingOptions["handle"];
 }
 
 export interface RunningGateway {

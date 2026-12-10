@@ -44,11 +44,33 @@ export const N4SetRemotePausedInput = Schema.Struct({ paused: Schema.Boolean });
 
 export const N4PairingCode = Schema.Struct({
   code: Schema.String,
+  /** Names the code in pairing requests, so the view that showed it can follow its device. */
+  codeId: Schema.String,
   expiresAt: Schema.String,
   /** The code could not be published for devices elsewhere: they need the LAN or an address. */
   nearbyOnly: Schema.Boolean,
 });
 export type N4PairingCode = typeof N4PairingCode.Type;
+
+/** A device that proved a pairing code and waits for the owner to allow it. */
+export const N4PairingRequest = Schema.Struct({
+  id: Schema.String,
+  codeId: Schema.String,
+  deviceName: Schema.String,
+  /** The confirmation code the device shows, such as `482 913`. */
+  code: Schema.String,
+  expiresAt: Schema.String,
+});
+export type N4PairingRequest = typeof N4PairingRequest.Type;
+
+export const N4PairingRequests = Schema.Struct({
+  /** Changes whenever a request arrives or ends. */
+  version: Schema.Number,
+  requests: Schema.Array(N4PairingRequest),
+});
+export type N4PairingRequests = typeof N4PairingRequests.Type;
+
+export const N4AnswerPairingInput = Schema.Struct({ id: Schema.String, allow: Schema.Boolean });
 
 const Headers = Schema.Struct({ authorization: Schema.optionalKey(Schema.String) });
 const ReadErrors = [EnvironmentScopeRequiredError, EnvironmentInternalError] as const;
@@ -94,6 +116,24 @@ export class N4DevicesHttpApi extends HttpApiGroup.make("n4")
     HttpApiEndpoint.post("createPairingCode", "/api/n4/pairing", {
       headers: Headers,
       success: N4PairingCode,
+      error: WriteErrors,
+    }),
+  )
+  .add(
+    // Answers at once when `since` differs from the current version, else when it changes or
+    // after about 25 s, so a client can wait for requests without polling.
+    HttpApiEndpoint.get("pairingRequests", "/api/n4/pairing/requests", {
+      headers: Headers,
+      query: Schema.Struct({ since: Schema.optionalKey(Schema.NumberFromString) }),
+      success: N4PairingRequests,
+      error: ReadErrors,
+    }),
+  )
+  .add(
+    HttpApiEndpoint.post("answerPairingRequest", "/api/n4/pairing/answer", {
+      headers: Headers,
+      payload: N4AnswerPairingInput,
+      success: N4PairingRequests,
       error: WriteErrors,
     }),
   )

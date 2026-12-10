@@ -4,7 +4,14 @@ import {
   AuthStandardClientScopes,
   type AuthEnvironmentScope,
 } from "@t3tools/contracts";
-import { N4HttpApi, N4DeviceName, type N4DevicesSnapshot } from "@t3tools/n4-gateway/api";
+import {
+  N4HttpApi,
+  N4DeviceName,
+  type N4DevicesSnapshot,
+  type N4PairingCode,
+  type N4PairingRequest,
+} from "@t3tools/n4-gateway/api";
+import * as Clock from "effect/Clock";
 import * as Console from "effect/Console";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
@@ -12,6 +19,7 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as References from "effect/References";
 import * as Schema from "effect/Schema";
+import * as Terminal from "effect/Terminal";
 import { Argument, Command, Flag, GlobalFlag } from "effect/cli";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as HttpClient from "effect/http/HttpClient";
@@ -36,12 +44,15 @@ export class N4ServerNotRunningError extends Schema.TaggedError<N4ServerNotRunni
 type N4Client = HttpApiClient.ForApi<typeof N4HttpApi>;
 
 const SESSION_TTL = Duration.minutes(2);
+/** Outlives a pairing code and its approval, so `pair` can wait for the device. */
+const PAIR_SESSION_TTL = Duration.minutes(15);
 
 /** Runs against the live server as a short-lived session, so its gateway applies the change. */
 const withServer = Effect.fn("n4.cli.withServer")(function* <A, E, R>(
   flags: CliAuthLocationFlags & { readonly json?: boolean },
   scopes: ReadonlyArray<AuthEnvironmentScope>,
   run: (client: N4Client) => Effect.Effect<A, E, R>,
+  ttl: Duration.Duration = SESSION_TTL,
 ) {
   const logLevel = yield* GlobalFlag.LogLevel;
   const config = yield* resolveCliAuthConfig(flags, logLevel, { quietLogs: true });
@@ -52,7 +63,7 @@ const withServer = Effect.fn("n4.cli.withServer")(function* <A, E, R>(
     }
     const auth = yield* EnvironmentAuth.EnvironmentAuth;
     const session = yield* Effect.acquireRelease(
-      auth.issueSession({ scopes, subject: "cli", label: "n4 cli", ttl: SESSION_TTL }),
+      auth.issueSession({ scopes, subject: "cli", label: "n4 cli", ttl }),
       ({ sessionId }) => auth.revokeSession(sessionId).pipe(Effect.ignore({ log: true })),
     );
     const client = yield* HttpApiClient.make(N4HttpApi, {
@@ -107,25 +118,134 @@ const printSnapshot = (json: boolean) => (snapshot: N4DevicesSnapshot) =>
 const NEARBY_ONLY_NOTE =
   "This server isn't reachable from other networks yet, so only a device on this network finds it. Elsewhere, enter this server's address on the device.\n";
 
+/** Waits for a device to present `issued`, or none once the code expires unused. */
+const awaitPairingRequest = Effect.fn("n4.cli.awaitPairingRequest")(function* (
+  client: N4Client,
+  issued: N4PairingCode,
+) {
+  const expiresAt = Date.parse(issued.expiresAt);
+  let since: number | undefined;
+  while (true) {
+    const current = yield* client.n4.pairingRequests({
+      headers: {},
+      query: since === undefined ? {} : { since },
+    });
+    const request = current.requests.find((pending) => pending.codeId === issued.codeId);
+    if (request) return Option.some(request);
+    if ((yield* Clock.currentTimeMillis) >= expiresAt) return Option.none<N4PairingRequest>();
+    since = current.version;
+  }
+});
+
+const answerPairing = (client: N4Client, id: string, allow: boolean) =>
+  client.n4
+    .answerPairingRequest({ headers: {}, payload: { id, allow } })
+    .pipe(
+      Effect.as(true),
+      Effect.catchTags({ EnvironmentHttpBadRequestError: () => Effect.succeed(false) }),
+    );
+
+/** Asks the owner at this terminal, answering no once the server would give up on its own. */
+const confirmPairing = Effect.fn("n4.cli.confirmPairing")(function* (
+  client: N4Client,
+  request: N4PairingRequest,
+) {
+  const terminal = yield* Terminal.Terminal;
+  yield* terminal.display(
+    `Allow "${request.deviceName}" to pair? Check that it shows code ${request.code}. [y/N] `,
+  );
+  const waitMs = Math.max(0, Date.parse(request.expiresAt) - (yield* Clock.currentTimeMillis));
+  const line = yield* terminal.readLine.pipe(
+    Effect.timeoutOption(Duration.millis(waitMs)),
+    Effect.catchTags({ QuitError: () => Effect.succeedNone }),
+  );
+  const allow = Option.exists(line, (answer) => /^\s*y(es)?\s*$/i.test(answer));
+  if (Option.isNone(line)) yield* Console.log("");
+  const answered = yield* answerPairing(client, request.id, allow);
+  return !answered ? "gone" : allow ? "allowed" : "declined";
+});
+
+const PAIR_OUTCOME = {
+  allowed: "Paired. The device can now use this server.",
+  declined: "Pairing declined. The code is spent; run t3 n4 pair again for a new one.",
+  gone: "The device stopped waiting (it disconnected or timed out). Run t3 n4 pair again for a new code.",
+} as const;
+
 const pairCommand = Command.make("pair", { ...authLocationFlags, json: jsonFlag }).pipe(
   Command.withDescription("Show a one-time code (and QR) that pairs a new device."),
   Command.withHandler((flags) =>
     // The paired device gets this session's scopes, so ask for what `t3 pair` grants.
-    withServer(flags, AuthStandardClientScopes, (client) =>
+    withServer(
+      flags,
+      AuthStandardClientScopes,
+      (client) =>
+        Effect.gen(function* () {
+          if (!flags.json) yield* Console.log("Getting ready…");
+          const issued = yield* client.n4.createPairingCode({ headers: {} });
+          if (flags.json) {
+            return yield* encodeSnapshot(issued).pipe(Effect.orDie, Effect.flatMap(Console.log));
+          }
+          yield* Console.log(
+            `${renderTerminalQrCode(issued.code)}\n${issued.code}\n\nScan or paste this code in N4 Code on the new device. It works once and expires at ${issued.expiresAt}.\n`,
+          );
+          if (issued.nearbyOnly) yield* Console.log(NEARBY_ONLY_NOTE);
+          yield* Console.log("Waiting for the device… (Ctrl+C to stop)");
+          const request = yield* awaitPairingRequest(client, issued);
+          if (Option.isNone(request)) {
+            return yield* Console.log("The code expired unused. Run t3 n4 pair again.");
+          }
+          yield* Console.log(PAIR_OUTCOME[yield* confirmPairing(client, request.value)]);
+        }),
+      PAIR_SESSION_TTL,
+    ),
+  ),
+);
+
+const pairingRequestIdArgument = Argument.String("id").pipe(
+  Argument.withDescription("Pairing request id, from t3 n4 pairing list."),
+);
+
+const pairingListCommand = Command.make("list", { ...authLocationFlags, json: jsonFlag }).pipe(
+  Command.withDescription("List devices waiting to be allowed to pair."),
+  Command.withHandler((flags) =>
+    withServer(flags, [AuthAccessWriteScope], (client) =>
       Effect.gen(function* () {
-        if (!flags.json) yield* Console.log("Getting ready…");
-        const issued = yield* client.n4.createPairingCode({ headers: {} });
+        const current = yield* client.n4.pairingRequests({ headers: {}, query: {} });
         if (flags.json) {
-          return yield* encodeSnapshot(issued).pipe(Effect.orDie, Effect.flatMap(Console.log));
+          return yield* encodeSnapshot(current.requests).pipe(
+            Effect.orDie,
+            Effect.flatMap(Console.log),
+          );
         }
-        yield* Console.log(
-          `${renderTerminalQrCode(issued.code)}\n${issued.code}\n\nScan or paste this code in N4 Code on the new device. It works once and expires at ${issued.expiresAt}.\n`,
-        );
-        if (issued.nearbyOnly) yield* Console.log(NEARBY_ONLY_NOTE);
+        if (current.requests.length === 0) return yield* Console.log("No devices are waiting.");
+        for (const request of current.requests) {
+          yield* Console.log(
+            `${request.id}  ${request.deviceName}  code ${request.code}  until ${request.expiresAt}`,
+          );
+        }
       }),
     ),
   ),
 );
+
+const pairingAnswerCommand = (allow: boolean) =>
+  Command.make(allow ? "allow" : "deny", {
+    ...authLocationFlags,
+    id: pairingRequestIdArgument,
+  }).pipe(
+    Command.withDescription(
+      allow
+        ? "Let a waiting device pair. Check first that it shows the same code."
+        : "Refuse a waiting device. Its code is spent.",
+    ),
+    Command.withHandler((flags) =>
+      withServer(flags, [AuthAccessWriteScope], (client) =>
+        client.n4
+          .answerPairingRequest({ headers: {}, payload: { id: flags.id, allow } })
+          .pipe(Effect.andThen(Console.log(allow ? PAIR_OUTCOME.allowed : "Pairing declined."))),
+      ),
+    ),
+  );
 
 const deviceIdArgument = Argument.String("id").pipe(Argument.withDescription("Device id."));
 
@@ -190,6 +310,14 @@ export const n4Command = Command.make("n4").pipe(
   Command.withDescription("Pair and control N4 devices."),
   Command.withSubcommands([
     pairCommand,
+    Command.make("pairing").pipe(
+      Command.withDescription("List, allow and deny devices waiting to pair."),
+      Command.withSubcommands([
+        pairingListCommand,
+        pairingAnswerCommand(true),
+        pairingAnswerCommand(false),
+      ]),
+    ),
     Command.make("devices").pipe(
       Command.withDescription("List, rename and revoke paired devices."),
       Command.withSubcommands([devicesListCommand, devicesRenameCommand, devicesRevokeCommand]),

@@ -34,6 +34,7 @@ export interface PairRemoteOptions {
   readonly name: string;
   readonly discoveryPort?: number | undefined;
   readonly lookup?: ((subject: DiscoverySecret) => Promise<ReadonlyArray<string>>) | undefined;
+  readonly onConfirmationCode?: ((code: string) => void) | undefined;
 }
 
 export function pairRemote(options: PairRemoteOptions) {

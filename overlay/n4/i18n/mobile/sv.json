@@ -57,5 +57,13 @@
     ["port"],
     ". Orsaken finns i serverloggen."
   ],
-  "98a2882869845e16": "Servern går ännu inte att nå från andra nätverk, så bara en enhet i dess nätverk hittar den. Ange serverns adress på enheten om du är någon annanstans."
+  "98a2882869845e16": "Servern går ännu inte att nå från andra nätverk, så bara en enhet i dess nätverk hittar den. Ange serverns adress på enheten om du är någon annanstans.",
+  "6861d8b0c0a0c05b": "Parkopplingen avböjdes på servern.",
+  "9e4e105d9532e851": "Parkopplingen tog för lång tid eftersom ingen svarade på servern. Skapa en ny kod och försök igen.",
+  "f05af11fb1fe50a6": ["Tillåt ", ["device"], " att parkopplas?"],
+  "ff3b234d740f8996": "Det gick inte att svara på begäran om parkoppling",
+  "c1d6c1a2db62983e": "Kontrollera att enheten visar den här koden:",
+  "36707b365ab341bd": "Tillåt bara om koderna stämmer överens. Sedan kan enheten använda den här servern var som helst ifrån.",
+  "8479756dc15d91b6": "En enhet använde den här koden men tilläts inte i tid, eller så kopplades den från. Skapa en ny kod för att försöka igen.",
+  "52bd03e5408e8cd3": "Bekräfta den här koden på din dator:"
 }

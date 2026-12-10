@@ -117,7 +117,9 @@ export const layerGateway = isN4Build()
 const failControl = (
   error: N4Gateway.N4ControlError,
 ): Effect.Effect<never, EnvironmentHttpBadRequestError | EnvironmentInternalError> =>
-  error._tag === "N4DeviceNotFoundError" || error._tag === "N4RemotePausedError"
+  error._tag === "N4DeviceNotFoundError" ||
+  error._tag === "N4RemotePausedError" ||
+  error._tag === "N4PairingRequestNotFoundError"
     ? Effect.fail(new EnvironmentHttpBadRequestError({ message: error.message }))
     : AuthHttp.failEnvironmentInternal("internal_error", error);
 
@@ -166,6 +168,26 @@ const layerHandlers = HttpApiBuilder.group(
           yield* Effect.logInfo("N4 pairing code created", { by: session.sessionId });
           return yield* control
             .createPairingCode([...session.scopes])
+            .pipe(Effect.catch(failControl));
+        }),
+      )
+      .handle(
+        "pairingRequests",
+        Effect.fn("n4.pairingRequests")(function* (args) {
+          yield* AuthHttp.requireEnvironmentScope(AuthAccessWriteScope);
+          return yield* control.pairingRequests(args.query.since);
+        }),
+      )
+      .handle(
+        "answerPairingRequest",
+        Effect.fn("n4.answerPairingRequest")(function* (args) {
+          const session = yield* AuthHttp.requireEnvironmentScope(AuthAccessWriteScope);
+          yield* Effect.logInfo("N4 pairing request answered", {
+            by: session.sessionId,
+            allow: args.payload.allow,
+          });
+          return yield* control
+            .answerPairingRequest(args.payload.id, args.payload.allow)
             .pipe(Effect.catch(failControl));
         }),
       );

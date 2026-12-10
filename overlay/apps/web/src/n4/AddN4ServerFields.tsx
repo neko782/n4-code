@@ -5,7 +5,7 @@ import {
 } from "@t3tools/client-runtime/state/runtime";
 import type { EnvironmentId } from "@t3tools/contracts";
 import type { N4PairServerResult } from "@t3tools/n4-gateway/desktop";
-import { T, useGT } from "gt-react";
+import { T, useGT, Var } from "gt-react";
 import { PlusIcon } from "lucide-react";
 import { useState } from "react";
 
@@ -32,6 +32,10 @@ function failureText(gt: ReturnType<typeof useGT>, reason: FailureReason): strin
       return gt`Couldn't reach the server. Check the address and that remote access is on.`;
     case "no-secure-storage":
       return gt`This system has no secure storage for the server's keys.`;
+    case "declined":
+      return gt`Pairing was declined on the server.`;
+    case "timeout":
+      return gt`Pairing timed out because nobody answered on the server. Create a new code and try again.`;
   }
 }
 
@@ -48,6 +52,7 @@ export function AddN4ServerFields(props: {
   const [address, setAddress] = useState("");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [confirmationCode, setConfirmationCode] = useState<string | null>(null);
 
   if (bridge === undefined) {
     return (
@@ -59,10 +64,14 @@ export function AddN4ServerFields(props: {
 
   /** Resolves with an error to show, or null once the environment is saved. */
   const pairAndConnect = async (): Promise<string | null> => {
-    const paired = await bridge.pairServer({
-      code: code.trim(),
-      ...(address.trim() === "" ? {} : { address: address.trim() }),
-    });
+    const paired = await bridge.pairServer(
+      {
+        code: code.trim(),
+        ...(address.trim() === "" ? {} : { address: address.trim() }),
+      },
+      setConfirmationCode,
+    );
+    setConfirmationCode(null);
     if (paired.type === "failed") return failureText(gt, paired.reason);
     const result = await connectPairing({
       host: paired.httpBaseUrl,
@@ -88,6 +97,7 @@ export function AddN4ServerFields(props: {
     setError(null);
     const failure = await pairAndConnect().catch(() => failureText(gt, "unreachable"));
     setPending(false);
+    setConfirmationCode(null);
     setError(failure);
   };
 
@@ -126,6 +136,20 @@ export function AddN4ServerFields(props: {
           </span>
         </label>
       </div>
+      {pending && confirmationCode ? (
+        <Alert variant="info">
+          <AlertDescription>
+            <T>
+              Confirm this code on the other computer:{" "}
+              <Var>
+                <span className="font-mono text-sm font-semibold tabular-nums">
+                  {confirmationCode}
+                </span>
+              </Var>
+            </T>
+          </AlertDescription>
+        </Alert>
+      ) : null}
       {error ? (
         <Alert variant="error">
           <AlertDescription>{error}</AlertDescription>

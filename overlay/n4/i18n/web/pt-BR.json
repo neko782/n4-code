@@ -90,5 +90,31 @@
     ". O log do servidor mostra o motivo."
   ],
   "ce5b07009ca18b9e": "Preparando…",
-  "86e474c9474ee61b": "Este computador ainda não pode ser acessado de outras redes, então só um dispositivo nesta rede o encontra. De outro lugar, digite o endereço deste computador no dispositivo."
+  "86e474c9474ee61b": "Este computador ainda não pode ser acessado de outras redes, então só um dispositivo nesta rede o encontra. De outro lugar, digite o endereço deste computador no dispositivo.",
+  "6861d8b0c0a0c05b": "O pareamento foi recusado no servidor.",
+  "9e4e105d9532e851": "O pareamento expirou porque ninguém respondeu no servidor. Crie um novo código e tente novamente.",
+  "d86066bc2fe27ba3": [
+    "Confirme este código no outro computador:",
+    " ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "5b7757159ed55558": [
+    "Permitir que ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " seja pareado?"
+  ],
+  "b99e56e4f25d183e": [
+    "Permita apenas se o dispositivo mostrar o mesmo código. Depois ele poderá usar ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " de qualquer lugar."
+  ]
 }

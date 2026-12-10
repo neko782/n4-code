@@ -14,6 +14,7 @@ export {
   layerControl,
   N4Control,
   N4DeviceNotFoundError,
+  N4PairingRequestNotFoundError,
   N4RemotePausedError,
   N4UpstreamAuth,
   N4UpstreamAuthError,

@@ -94,5 +94,31 @@
     ". Orsaken finns i serverloggen."
   ],
   "ce5b07009ca18b9e": "Förbereder…",
-  "86e474c9474ee61b": "Den här datorn går ännu inte att nå från andra nätverk, så bara en enhet i det här nätverket hittar den. Ange datorns adress på enheten om du är någon annanstans."
+  "86e474c9474ee61b": "Den här datorn går ännu inte att nå från andra nätverk, så bara en enhet i det här nätverket hittar den. Ange datorns adress på enheten om du är någon annanstans.",
+  "6861d8b0c0a0c05b": "Parkopplingen avböjdes på servern.",
+  "9e4e105d9532e851": "Parkopplingen tog för lång tid eftersom ingen svarade på servern. Skapa en ny kod och försök igen.",
+  "d86066bc2fe27ba3": [
+    "Bekräfta den här koden på den andra datorn:",
+    " ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "5b7757159ed55558": [
+    "Tillåt ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " att parkopplas?"
+  ],
+  "b99e56e4f25d183e": [
+    "Tillåt bara om enheten visar samma kod. Sedan kan den använda ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " var som helst ifrån."
+  ]
 }

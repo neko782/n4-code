@@ -53,10 +53,21 @@ while remote access is not paused. Everything the device learns comes from the s
 2. **Prove the code.** A WebSocket to `/pair/<lookup id>` runs one TLS handshake whose PSK is
    `HKDF-BLAKE2b(secret, "n4code pairing psk")` and whose identity is the lookup id. The first
    device that completes it spends the code, whether or not the rest succeeds.
-3. **Get credentials.** Inside that connection the device sends `{name}`; the server creates a
-   random device id and a fresh 32-byte PSK and replies with them, the n4-meet directory key, and
-   a one-time upstream pairing credential. The device redeems the credential through its first
-   session like any other paired client.
+3. **Confirm on both ends.** Each end turns the session's TLS 1.3 exporter (label
+   `EXPORTER-n4code pairing confirmation`, 8 bytes) into six digits and shows them. The device
+   sends `{name}` and waits while the server asks its owner to allow that name with that code.
+   Someone else holding the secret can relay a device's handshake, but the two TLS sessions then
+   export different codes. Deny, 60 s without an answer, the device disconnecting, or pausing
+   remote access end the request (`{refused}` or a closed connection); nothing is stored.
+4. **Get credentials.** Once allowed, the server creates a random device id and a fresh 32-byte
+   PSK and replies with them, the n4-meet directory key, and a one-time upstream pairing
+   credential. The device redeems the credential through its first session like any other paired
+   client.
+
+Owners answer in the app (a prompt over any screen on web and desktop, the pairing card on
+mobile), with `t3 n4 pair`, which waits for the device and asks y/N, or with
+`t3 n4 pairing list|allow|deny`. There is deliberately no MCP tool: approving a device is the
+human check the code exists for, and an agent that could do it could be talked into it.
 
 Both ends show a device by its fingerprint, the first 8 bytes of BLAKE2b keyed with the PSK over
 `"n4code device fingerprint " ‖ device id`. It needs no key pair, both ends can compute it, it

@@ -36,7 +36,14 @@ export interface RealServer {
    * The same without blocking this process, for commands that wait on a stand-in this process
    * serves (such as n4-meet). `input` is written to the CLI's stdin.
    */
-  readonly cliAsync: (args: ReadonlyArray<string>, input?: string) => Promise<string>;
+  /**
+   * Runs the CLI without blocking this process. `respond` sees stdout as it grows; the first
+   * string it returns is typed in, and stdin is closed then (or at once without `respond`).
+   */
+  readonly cliAsync: (
+    args: ReadonlyArray<string>,
+    respond?: (stdout: string) => string | undefined,
+  ) => Promise<string>;
   readonly close: () => Promise<void>;
 }
 
@@ -112,7 +119,10 @@ export async function startRealServer(options: {
       encoding: "utf8",
     });
 
-  const cliAsync = (args: ReadonlyArray<string>, input?: string) =>
+  const cliAsync = (
+    args: ReadonlyArray<string>,
+    respond?: (stdout: string) => string | undefined,
+  ) =>
     new Promise<string>((resolve, reject) => {
       const run = NodeChildProcess.execFile(
         process.execPath,
@@ -120,7 +130,19 @@ export async function startRealServer(options: {
         { cwd: home, env, encoding: "utf8" },
         (error, stdout) => (error ? reject(error) : resolve(stdout)),
       );
-      run.stdin?.end(input ?? "");
+      if (!respond) {
+        run.stdin?.end();
+        return;
+      }
+      let stdout = "";
+      let answered = false;
+      run.stdout?.on("data", (chunk: string) => {
+        stdout += chunk;
+        const input = answered ? undefined : respond(stdout);
+        if (input === undefined) return;
+        answered = true;
+        run.stdin?.end(input);
+      });
     });
 
   return {

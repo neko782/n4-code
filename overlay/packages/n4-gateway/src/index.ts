@@ -9,11 +9,12 @@ export {
   type AuthorizedPeer,
   type ConnectClientOptions,
   type PairClientOptions,
+  type PairingContext,
 } from "./handshake.ts";
 export { MuxSession, MuxStream, type CarrierSocket } from "./mux.ts";
 export { FrameType, MAX_MESSAGE_LEN } from "./protocol.ts";
 export * from "./pairing.ts";
-export { pairDevice, type PairDeviceOptions } from "./pairDevice.ts";
+export { pairDevice, PairingRefusedError, type PairDeviceOptions } from "./pairDevice.ts";
 export * from "./discovery.ts";
 export {
   bridgeSocket,

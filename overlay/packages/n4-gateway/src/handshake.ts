@@ -1,7 +1,8 @@
-// @effect-diagnostics extendsNativeError:off - Plain runtime shared with the React Native proxy, outside any Effect runtime.
+// @effect-diagnostics extendsNativeError:off globalTimers:off - Plain runtime shared with the React Native proxy, outside any Effect runtime.
 import { acceptTls, connectTls, type TlsBackend, type TlsConnection } from "@t3tools/n4-tls";
 
 import { carrierBytes, MuxSession, type CarrierSocket, type MuxStream } from "./mux.ts";
+import { PAIRING_APPROVAL_TIMEOUT_MS, pairingConfirmationCode } from "./pairing.ts";
 import { CARRIER_CHUNK_LEN, encodeMessage, MessageReader } from "./protocol.ts";
 
 interface Terminable {
@@ -176,7 +177,12 @@ export interface PairClientOptions {
   readonly psk: Uint8Array;
   readonly request: Uint8Array;
   readonly timeoutMs?: number | undefined;
+  /** The connection's confirmation code, for the device to show while the owner decides. */
+  readonly onConfirmationCode?: ((code: string) => void) | undefined;
 }
+
+// The server answers within its approval timeout; this only catches a connection that went silent.
+const PAIRING_REPLY_TIMEOUT_MS = PAIRING_APPROVAL_TIMEOUT_MS + 30_000;
 
 /** Proves the pairing code over TLS, sends one request and resolves with the server's reply. */
 export async function pairClient(options: PairClientOptions): Promise<Uint8Array> {
@@ -196,16 +202,33 @@ export async function pairClient(options: PairClientOptions): Promise<Uint8Array
   await live.secure.catch((error: unknown) => {
     throw new HandshakeFailedError(reasonOf(error));
   });
+  options.onConfirmationCode?.(pairingConfirmationCode(live));
   return new Promise((resolve, reject) => {
+    const silent = setTimeout(() => {
+      live.onClose = undefined;
+      live.close();
+      reject(new HandshakeFailedError("the server did not answer"));
+    }, PAIRING_REPLY_TIMEOUT_MS);
     exchangeOnce(live, (reply) => {
+      clearTimeout(silent);
       live.onClose = undefined;
       live.close();
       resolve(reply);
     });
-    live.onClose = () =>
+    live.onClose = () => {
+      clearTimeout(silent);
       reject(new HandshakeFailedError("the server closed the pairing connection"));
+    };
     live.write(encodeMessage(options.request));
   });
+}
+
+/** What the server knows about a pairing connection while its owner decides. */
+export interface PairingContext {
+  /** The confirmation code the device shows for this connection. */
+  readonly code: string;
+  /** Settles when the device disconnects. */
+  readonly closed: Promise<void>;
 }
 
 export interface AcceptPairingOptions {
@@ -215,7 +238,10 @@ export interface AcceptPairingOptions {
   readonly identity: string;
   readonly psk: Uint8Array;
   /** Called once the device proved it holds the code; undefined drops it without a reply. */
-  readonly handle: (request: Uint8Array) => Promise<Uint8Array | undefined>;
+  readonly handle: (
+    request: Uint8Array,
+    context: PairingContext,
+  ) => Promise<Uint8Array | undefined>;
   readonly timeoutMs?: number | undefined;
 }
 
@@ -233,16 +259,22 @@ export async function acceptPairing(options: AcceptPairingOptions): Promise<bool
     drop(options.socket);
     return false;
   }
+  const code = pairingConfirmationCode(connection);
+  let markClosed = () => undefined as void;
+  const closed = new Promise<void>((resolve) => {
+    markClosed = resolve;
+  });
   return new Promise((resolve) => {
     let handled = false;
     connection.onClose = () => {
+      markClosed();
       if (!handled) resolve(false);
     };
     exchangeOnce(connection, (request) => {
       if (handled) return;
       handled = true;
       options
-        .handle(request)
+        .handle(request, { code, closed })
         .then((reply) => {
           if (!reply) throw new Error("refused");
           connection.write(encodeMessage(reply));

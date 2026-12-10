@@ -65,5 +65,13 @@
     ["port"],
     ". Przyczyna jest w dzienniku serwera."
   ],
-  "98a2882869845e16": "Ten serwer nie jest jeszcze osiągalny z innych sieci, więc znajdzie go tylko urządzenie w jego sieci. Z innego miejsca wpisz na urządzeniu adres serwera."
+  "98a2882869845e16": "Ten serwer nie jest jeszcze osiągalny z innych sieci, więc znajdzie go tylko urządzenie w jego sieci. Z innego miejsca wpisz na urządzeniu adres serwera.",
+  "6861d8b0c0a0c05b": "Parowanie zostało odrzucone na serwerze.",
+  "9e4e105d9532e851": "Upłynął limit czasu parowania, bo nikt nie odpowiedział na serwerze. Utwórz nowy kod i spróbuj ponownie.",
+  "f05af11fb1fe50a6": ["Zezwolić ", ["device"], " na sparowanie?"],
+  "ff3b234d740f8996": "Nie udało się odpowiedzieć na prośbę o parowanie",
+  "c1d6c1a2db62983e": "Sprawdź, czy urządzenie pokazuje ten kod:",
+  "36707b365ab341bd": "Zezwól tylko wtedy, gdy kody się zgadzają. Urządzenie będzie mogło wtedy używać tego serwera z dowolnego miejsca.",
+  "8479756dc15d91b6": "Urządzenie użyło tego kodu, ale nie zostało dopuszczone na czas albo się rozłączyło. Utwórz nowy kod, aby spróbować ponownie.",
+  "52bd03e5408e8cd3": "Potwierdź ten kod na swoim komputerze:"
 }

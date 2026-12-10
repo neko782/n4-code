@@ -52,8 +52,9 @@ when a new version is out.
    ten minutes.
 2. On your phone, open N4 Code, choose **Pair with a server** and scan the code (or paste it). On
    another computer, open the code in its N4 Code.
-3. The device finds the server on your network or through its tunnel and connects. The server shows
-   a notice with the new device's key fingerprint; if it isn't yours, unpair it.
+3. The device finds the server on your network or through its tunnel and shows a six-digit code.
+   The computer asks whether to allow the device and shows its code too. Allow only if the two
+   codes match; a different code means someone else is in the middle.
 
 ## Stable and nightly
 

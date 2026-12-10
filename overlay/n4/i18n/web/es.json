@@ -94,5 +94,31 @@
     ". El registro del servidor indica el motivo."
   ],
   "ce5b07009ca18b9e": "Preparando…",
-  "86e474c9474ee61b": "Este ordenador todavía no es accesible desde otras redes, así que solo lo encuentra un dispositivo de esta red. Desde otro lugar, introduce la dirección de este ordenador en el dispositivo."
+  "86e474c9474ee61b": "Este ordenador todavía no es accesible desde otras redes, así que solo lo encuentra un dispositivo de esta red. Desde otro lugar, introduce la dirección de este ordenador en el dispositivo.",
+  "6861d8b0c0a0c05b": "El emparejamiento se rechazó en el servidor.",
+  "9e4e105d9532e851": "El emparejamiento caducó porque nadie respondió en el servidor. Crea un código nuevo e inténtalo de nuevo.",
+  "d86066bc2fe27ba3": [
+    "Confirma este código en el otro ordenador:",
+    " ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "5b7757159ed55558": [
+    "¿Permitir que ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " se empareje?"
+  ],
+  "b99e56e4f25d183e": [
+    "Permítelo solo si el dispositivo muestra el mismo código. Después podrá usar ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " desde cualquier lugar."
+  ]
 }

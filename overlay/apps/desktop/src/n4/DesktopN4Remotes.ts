@@ -7,6 +7,7 @@ import {
   deviceFingerprint,
   HandshakeFailedError,
   hexToBytes,
+  PairingRefusedError,
   RemoteAddressError,
   type SavedRemote,
 } from "@t3tools/n4-gateway";
@@ -64,7 +65,14 @@ export class DesktopN4RemotesError extends Schema.TaggedError<DesktopN4RemotesEr
 class DesktopN4PairingError extends Schema.TaggedError<DesktopN4PairingError>()(
   "DesktopN4PairingError",
   {
-    reason: Schema.Literals(["not-found", "bad-address", "rejected", "unreachable"]),
+    reason: Schema.Literals([
+      "not-found",
+      "bad-address",
+      "rejected",
+      "unreachable",
+      "declined",
+      "timeout",
+    ]),
     cause: Schema.Defect(),
   },
 ) {}
@@ -72,16 +80,21 @@ class DesktopN4PairingError extends Schema.TaggedError<DesktopN4PairingError>()(
 const failureReason = (cause: unknown) =>
   cause instanceof RemoteAddressError
     ? cause.kind
-    : cause instanceof HandshakeFailedError
-      ? "rejected"
-      : "unreachable";
+    : cause instanceof PairingRefusedError
+      ? cause.reason
+      : cause instanceof HandshakeFailedError
+        ? "rejected"
+        : "unreachable";
 
 export class DesktopN4Remotes extends Context.Service<
   DesktopN4Remotes,
   {
     /** Opens the loopback proxy of every saved server, so saved environments reconnect. */
     readonly startSaved: Effect.Effect<void>;
-    readonly pair: (input: N4PairServerInput) => Effect.Effect<N4PairServerResult>;
+    readonly pair: (
+      input: N4PairServerInput,
+      onConfirmationCode?: (code: string) => void,
+    ) => Effect.Effect<N4PairServerResult>;
     readonly forget: (httpBaseUrl: string) => Effect.Effect<void, DesktopN4RemotesError>;
     /** This desktop's fingerprint on the server behind a saved proxy, as that server lists it. */
     readonly identityFingerprint: (httpBaseUrl: string) => Effect.Effect<string | null>;
@@ -175,7 +188,7 @@ const make = Effect.gen(function* () {
   }).pipe(Effect.ignore({ log: true }), Effect.withSpan("DesktopN4Remotes.startSaved"));
 
   const pair = Effect.fn("DesktopN4Remotes.pair")(
-    function* (input: N4PairServerInput) {
+    function* (input: N4PairServerInput, onConfirmationCode?: (code: string) => void) {
       if (decodePairingCode(input.code) === undefined) {
         return { type: "failed", reason: "invalid-code" } as const;
       }
@@ -189,6 +202,7 @@ const make = Effect.gen(function* () {
             address: input.address,
             name: NodeOS.hostname(),
             lookup,
+            onConfirmationCode,
           }),
         catch: (cause) => new DesktopN4PairingError({ reason: failureReason(cause), cause }),
       }).pipe(Effect.result);

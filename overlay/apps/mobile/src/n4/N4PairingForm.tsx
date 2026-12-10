@@ -32,6 +32,10 @@ function failureText(gt: ReturnType<typeof useGT>, reason: N4PairFailure): strin
       return gt`The server didn't accept this code. It may have expired or been used already.`;
     case "unreachable":
       return gt`Couldn't reach the server. Check the address and that remote access is on.`;
+    case "declined":
+      return gt`Pairing was declined on the server.`;
+    case "timeout":
+      return gt`Pairing timed out because nobody answered on the server. Create a new code and try again.`;
   }
 }
 
@@ -64,6 +68,7 @@ export function N4PairingForm({
   const [scanned, setScanned] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [confirmationCode, setConfirmationCode] = useState<string | null>(null);
 
   const handleScanPress = async () => {
     const permission = await requestCameraPermission();
@@ -92,7 +97,12 @@ export function N4PairingForm({
 
   /** Resolves with an error to show, or null once the environment is saved. */
   const pairAndConnect = async (): Promise<string | null> => {
-    const paired = await pairN4Server({ code: code.trim(), address: address.trim() });
+    const paired = await pairN4Server({
+      code: code.trim(),
+      address: address.trim(),
+      onConfirmationCode: setConfirmationCode,
+    });
+    setConfirmationCode(null);
     if (paired.type === "failed") return failureText(gt, paired.reason);
     const outcome = await onConnectPress(
       buildPairingUrl(paired.httpBaseUrl, paired.credential),
@@ -108,6 +118,7 @@ export function N4PairingForm({
     setError(null);
     const failure = await pairAndConnect().catch(() => failureText(gt, "unreachable"));
     setPending(false);
+    setConfirmationCode(null);
     setError(failure);
     if (!navigation.isFocused()) return;
     void Haptics.notificationAsync(
@@ -150,6 +161,20 @@ export function N4PairingForm({
         }}
       >
         <View collapsable={false} className="gap-6.5">
+          {pending && confirmationCode ? (
+            <View
+              collapsable={false}
+              accessibilityLiveRegion="polite"
+              className="items-center gap-2 rounded-[26px] border-continuous bg-grouped-card px-4 py-5"
+            >
+              <Text className="text-center text-sm text-foreground-muted">
+                <T>Confirm this code on your computer:</T>
+              </Text>
+              <Text selectable className="font-mono text-3xl font-t3-bold text-foreground">
+                {confirmationCode}
+              </Text>
+            </View>
+          ) : null}
           <ScanCard
             cameraActive={cameraPermission?.granted === true && focused && !scanned}
             caption={gt`Scan the code from Settings → Sharing & access or the t3 n4 pair command`}

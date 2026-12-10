@@ -7,6 +7,7 @@ import {
   hexToBytes,
   isDeviceId,
   type LocateGateway,
+  PairingRefusedError,
   pairRemoteWith,
   type ProxiedSocket,
   type ProxySessions,
@@ -235,7 +236,9 @@ export type N4PairFailure =
   | "not-found"
   | "bad-address"
   | "rejected"
-  | "unreachable";
+  | "unreachable"
+  | "declined"
+  | "timeout";
 
 export type N4PairResult =
   | {
@@ -249,14 +252,18 @@ export type N4PairResult =
 const failureReason = (cause: unknown): N4PairFailure =>
   cause instanceof RemoteAddressError
     ? cause.kind
-    : cause instanceof HandshakeFailedError
-      ? "rejected"
-      : "unreachable";
+    : cause instanceof PairingRefusedError
+      ? cause.reason
+      : cause instanceof HandshakeFailedError
+        ? "rejected"
+        : "unreachable";
 
 /** Spends a pairing code, saves the server's keys and opens its loopback proxy. */
 export async function pairN4Server(input: {
   readonly code: string;
   readonly address?: string | undefined;
+  /** Gets the code to confirm on the server while its owner decides. */
+  readonly onConfirmationCode?: ((code: string) => void) | undefined;
 }): Promise<N4PairResult> {
   if (decodePairingCode(input.code) === undefined)
     return { type: "failed", reason: "invalid-code" };
@@ -269,6 +276,7 @@ export async function pairN4Server(input: {
       backend: backend(),
       createSocket,
       locate,
+      onConfirmationCode: input.onConfirmationCode,
     });
     // A server hands every device the same directory key, so it names the server re-paired.
     const remotes = (await readRemotes()).filter(
