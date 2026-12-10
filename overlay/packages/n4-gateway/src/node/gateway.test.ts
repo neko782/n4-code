@@ -59,7 +59,9 @@ describe.each(
     names: `${server.name} ← ${client.name}`,
   })),
 )("gateway ← client proxy: $names", ({ serverBackend, clientBackend }) => {
-  async function setup(options: { readonly allow?: boolean } = {}) {
+  async function setup(
+    options: { readonly allow?: boolean; readonly firstMessageMs?: number } = {},
+  ) {
     const upstreamPort = await startUpstream();
     const psk = new Uint8Array(32).fill(3);
     const confirmed: string[] = [];
@@ -69,6 +71,7 @@ describe.each(
       port: 0,
       upstreamPort,
       backend: serverBackend,
+      firstMessageMs: options.firstMessageMs,
       authorize: (identity) =>
         options.allow !== false && identity === DEVICE_ID
           ? { psk, onConfirmed: () => confirmed.push(identity) }
@@ -156,6 +159,27 @@ describe.each(
       await echoed;
       expect(notices).toEqual([{ directoryKey: "ab".repeat(32) }]);
       socket.close();
+    });
+
+    it("drops a connection that sends no ClientHello", async () => {
+      const { gateway, proxy } = await setup({ firstMessageMs: 100 });
+      const idle = await openWebSocket(`ws://127.0.0.1:${gateway.port}/`);
+      await new Promise((resolve) => idle.once("close", resolve));
+      expect((await fetch(`${proxy.origin}/after`)).status).toBe(200);
+    });
+
+    it("lets a device in past a wall of idle handshakes", async () => {
+      const { gateway, proxy } = await setup();
+      const idle = await Promise.all(
+        Array.from({ length: 70 }, () => openWebSocket(`ws://127.0.0.1:${gateway.port}/`)),
+      );
+      cleanups.push(async () => {
+        for (const socket of idle) socket.terminate();
+      });
+      expect((await fetch(`${proxy.origin}/through`)).status).toBe(200);
+      expect(idle.filter((socket) => socket.readyState !== WebSocket.OPEN).length).toBeGreaterThan(
+        0,
+      );
     });
 
     it("answers plain HTTP to the public port with nothing", async () => {

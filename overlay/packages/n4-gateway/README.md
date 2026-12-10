@@ -29,7 +29,10 @@ app ──TCP──▶ client proxy 127.0.0.1:<port> ══ WebSocket carrying T
 
 - Plain HTTP to the public port gets no response. A WebSocket upgrade gets `101` and then only the
   TLS handshake. The PSK identity is the device id; an unknown or revoked id, a wrong PSK, paused
-  remote access, or any other handshake failure drops the socket without a close frame.
+  remote access, or any other handshake failure ends in the same TLS alert (an unknown id is
+  checked against a random PSK, so it fails exactly like a wrong one), then the socket drops
+  without a close frame. A connection that sends no ClientHello within 3 seconds is dropped, and
+  when too many handshakes are pending the oldest one makes room.
 - The handshake itself proves the device holds its PSK (the client's Finished is checked before
   the server has a session), so the device counts as seen once it completes.
 - Revoking a device deletes its PSK and calls `closeSessions`, so live sessions end immediately and
