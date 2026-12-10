@@ -9,10 +9,10 @@ module, `overlay/packages/n4-build/src/release.ts`, which the workflows (through
 
 ## Channels and versions
 
-| Channel | Follows                              | Version                                     | Release                     |
-| ------- | ------------------------------------ | ------------------------------------------- | --------------------------- |
-| stable  | upstream's latest stable release     | `X.Y.Z-n4.K`, e.g. `0.1.15-n4.2`            | marked **Latest**           |
-| nightly | upstream `main`, daily               | `X.Y.Z-nightly.YYYYMMDD.N`                  | **Pre-release**, not latest |
+| Channel | Follows                          | Version                          | Release                     |
+| ------- | -------------------------------- | -------------------------------- | --------------------------- |
+| stable  | upstream's latest stable release | `X.Y.Z-n4.K`, e.g. `0.1.15-n4.2` | marked **Latest**           |
+| nightly | upstream `main`, daily           | `X.Y.Z-nightly.YYYYMMDD.N`       | **Pre-release**, not latest |
 
 - **Stable.** `X.Y.Z` is upstream's tag; `K` counts N4 releases on that tag, so a fix shipped on
   the same upstream release sorts after the first (`-n4.1` < `-n4.2`) and before the next upstream
@@ -53,11 +53,11 @@ Each release carries the desktop installers with electron-updater metadata (`lat
 `nightly*.yml` plus blockmaps), `N4-Code-<version>.apk`, `N4-Code-<version>.ipa`, `n4-icon.png`,
 `sidestore-<channel>.json` and `SHA256SUMS` over all of them.
 
-| What                    | URL                                                                                       |
-| ----------------------- | ----------------------------------------------------------------------------------------- |
-| Stable SideStore source | `https://github.com/neko782/n4-code/releases/latest/download/sidestore-stable.json`       |
-| Nightly SideStore source| `https://github.com/neko782/n4-code/releases/download/update-feed/sidestore-nightly.json` |
-| Releases API (mobile)   | `https://api.github.com/repos/neko782/n4-code/releases?per_page=30`                       |
+| What                     | URL                                                                                       |
+| ------------------------ | ----------------------------------------------------------------------------------------- |
+| Stable SideStore source  | `https://github.com/neko782/n4-code/releases/latest/download/sidestore-stable.json`       |
+| Nightly SideStore source | `https://github.com/neko782/n4-code/releases/download/update-feed/sidestore-nightly.json` |
+| Releases API (mobile)    | `https://api.github.com/repos/neko782/n4-code/releases?per_page=30`                       |
 
 `releases/latest` never points at a prerelease, so the nightly source and the desktop nightly
 pointer live on a fixed prerelease tagged `update-feed`, refreshed by every nightly. Don't delete
@@ -115,24 +115,29 @@ Android only installs an update over an existing app when both are signed with t
 every build is signed with one long-lived keystore kept in repository secrets. Generate it once,
 offline, and back it up; losing it means every user has to uninstall before updating.
 
+The maintainer's keystore lives outside every repository, at `~/.config/n4code/android-release.jks`
+(alias `n4code`), with its passwords in `~/.config/n4code/android-release.env`. Both files are
+mode 600 and the directory 700. To make a new one:
+
 ```sh
 keytool -genkeypair -v -storetype PKCS12 \
-  -keystore n4-release.jks -alias n4 \
+  -keystore ~/.config/n4code/android-release.jks -alias n4code \
   -keyalg RSA -keysize 4096 -validity 10000 \
   -dname "CN=N4 Code"
-base64 -w0 n4-release.jks > n4-release.jks.b64   # macOS: base64 -i n4-release.jks
 ```
 
 Add these repository secrets (**Settings → Secrets and variables → Actions**):
 
-| Secret                         | Value                                    |
-| ------------------------------ | ---------------------------------------- |
-| `N4_ANDROID_KEYSTORE_BASE64`   | contents of `n4-release.jks.b64`         |
-| `N4_ANDROID_KEYSTORE_PASSWORD` | the keystore password you chose          |
-| `N4_ANDROID_KEY_ALIAS`         | `n4`                                     |
-| `N4_ANDROID_KEY_PASSWORD`      | the key password (PKCS12: same as above) |
+| Secret                         | Value                                                               |
+| ------------------------------ | ------------------------------------------------------------------- |
+| `N4_ANDROID_KEYSTORE_BASE64`   | `base64 -w0 ~/.config/n4code/android-release.jks` (macOS: `-i`)     |
+| `N4_ANDROID_KEYSTORE_PASSWORD` | `N4_ANDROID_KEYSTORE_PASSWORD` from `android-release.env`           |
+| `N4_ANDROID_KEY_ALIAS`         | `n4code`                                                            |
+| `N4_ANDROID_KEY_PASSWORD`      | `N4_ANDROID_KEY_PASSWORD` from `android-release.env` (PKCS12: same) |
 
-Delete `n4-release.jks.b64` afterwards and keep `n4-release.jks` somewhere safe.
+Pipe the base64 straight into the secret (for example
+`base64 -w0 ~/.config/n4code/android-release.jks | gh secret set N4_ANDROID_KEYSTORE_BASE64`)
+instead of leaving a `.b64` copy on disk.
 
 ## When a stable bump fails
 
