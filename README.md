@@ -7,9 +7,10 @@ Claude Code, Cursor, OpenCode and more), rebuilt so you can reach your machine f
 another computer without trusting anyone in between.
 
 - **End-to-end encrypted.** Every byte between your devices and your server travels inside a
-  Noise channel that only the two ends can read. The server itself listens only on your own machine.
-- **Post-quantum.** Sessions combine X448 with ML-KEM-1024, so recorded traffic stays private even
-  against a future quantum computer.
+  TLS 1.3 channel (OpenSSL) that only the two ends can read. The server itself listens only on your
+  own machine.
+- **Post-quantum.** Sessions combine ECDH P-384 with ML-KEM-1024, so recorded traffic stays private
+  even against a future quantum computer.
 - **Pair with a QR code.** Scan a one-time code once; after that the device is known by its key.
   List, rename, pause or unpair devices at any time.
 - **Works anywhere.** Devices find the server on your network, or through a free Cloudflare tunnel
