@@ -29,6 +29,8 @@ const write = (relative: string, contents: string | Buffer) =>
 const T3_NAME = "T3 Code";
 const N4_NAME = N4_BRAND.displayName;
 const { appId, serviceName, urlScheme } = N4_BRAND;
+const REPO_URL = `https://github.com/${N4_BRAND.releaseRepository}`;
+const INSTALL_URL = `${REPO_URL}#install`;
 
 export const ICON_COLORS = { background: "#0E1525", mark: "#7CE0C3" } as const;
 
@@ -67,7 +69,7 @@ export const IDENTITY_REPLACEMENTS: ReadonlyArray<Replacement> = [
       '    name: "t3code",\n    version: appVersion,',
       `    name: "${serviceName}",\n    version: appVersion,`,
     ],
-    ['homepage: "https://t3.codes"', 'homepage: "https://github.com/neko782/t3code"'],
+    ['homepage: "https://t3.codes"', `homepage: "${REPO_URL}"`],
     ['author: "T3 Tools"', 'author: "N4 Code contributors"'],
   ]),
   ...r("apps/desktop/package.json", [
@@ -110,6 +112,39 @@ export const IDENTITY_REPLACEMENTS: ReadonlyArray<Replacement> = [
     ['"com.t3tools.t3code', `"${appId}`],
     ['scheme: "t3code', `scheme: "${urlScheme}`],
     ['appleTeamId: "ARK85ZXQ4Z",\n', ""],
+  ]),
+  // Links: T3's download and install pages offer T3 Code, not N4.
+  ...r("apps/web/src/branding.ts", [
+    [
+      'DESKTOP_DOWNLOAD_URL = "https://t3.codes/download"',
+      `DESKTOP_DOWNLOAD_URL = "${REPO_URL}/releases"`,
+    ],
+    ['MOBILE_APP_URL = "https://t3.codes/mobile"', `MOBILE_APP_URL = "${INSTALL_URL}"`],
+  ]),
+  ...r("apps/web/src/lib/bootError.ts", [
+    ['DOWNLOAD_URL = "https://t3.codes/download"', `DOWNLOAD_URL = "${REPO_URL}/releases"`],
+  ]),
+  ...r("apps/server/src/project/ManagedProjectFolders.ts", [
+    ['"Created in [T3 Code](https://t3.codes)."', `"Created in [${N4_NAME}](${REPO_URL})."`],
+  ]),
+  ...r("apps/server/src/policy/policyTemplates.ts", [
+    ['"Remote: phones, other computers, app.t3.codes"', '"Remote: phones and other computers"'],
+    // macOS managed preferences are per app ID: N4 reads and writes its own domain.
+    ["com.t3tools.t3code", appId],
+    ['namespace="T3Tools.Policies.T3Code"', 'namespace="N4Code.Policies.N4Code"'],
+  ]),
+  ...r("packages/shared/src/managedPolicyFile.ts", [
+    [
+      '"/Library/Managed Preferences/com.t3tools.t3code.plist"',
+      `"/Library/Managed Preferences/${appId}.plist"`,
+    ],
+    ['"SOFTWARE\\\\Policies\\\\T3Tools\\\\T3Code"', '"SOFTWARE\\\\Policies\\\\N4Code\\\\N4Code"'],
+  ]),
+  ...r("apps/server/src/auth/McpOAuth.ts", [
+    [
+      '"Outside MCP clients get app.t3.codes thread links"',
+      `"Outside MCP clients get ${urlScheme}:// thread links"`,
+    ],
   ]),
   ...r("apps/mobile/src/components/T3Wordmark.tsx", [
     ['accessibilityLabel="T3"', 'accessibilityLabel="N4"'],
@@ -378,7 +413,7 @@ function writeLinuxMetainfo(): void {
 <component type="desktop-application">
   <id>${appId}</id>
   <metadata_license>CC0-1.0</metadata_license>
-  <project_license>MIT</project_license>
+  <project_license>MIT AND 0BSD</project_license>
   <name>${N4_NAME}</name>
   <summary>Desktop GUI for coding agents</summary>
   <description>
