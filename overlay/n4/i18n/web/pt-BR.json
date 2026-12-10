@@ -78,5 +78,15 @@
     ", ou de qualquer lugar em ",
     ["url"],
     "."
+  ],
+  "444b452577b069bf": [
+    "O acesso remoto não está disponível: a porta ",
+    ["port"],
+    " já está em uso por outro programa. Libere-a ou defina N4_GATEWAY_PORT e reinicie o N4 Code."
+  ],
+  "ea57f16994d6e8d1": [
+    "O acesso remoto não está disponível: o gateway não conseguiu escutar na porta ",
+    ["port"],
+    ". O log do servidor mostra o motivo."
   ]
 }

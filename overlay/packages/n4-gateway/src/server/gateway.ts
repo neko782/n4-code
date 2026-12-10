@@ -32,6 +32,9 @@ export class N4GatewayStartError extends Schema.TaggedError<N4GatewayStartError>
  * Runs the public TLS gateway in front of the HTTP server's loopback listener until the
  * enclosing scope closes. A gateway that cannot start leaves the server running, local only.
  */
+const isPortInUse = (cause: unknown) =>
+  typeof cause === "object" && cause !== null && "code" in cause && cause.code === "EADDRINUSE";
+
 export const runGateway = Effect.gen(function* () {
   const config = yield* GatewayConfig;
   const address = (yield* HttpServer.HttpServer).address;
@@ -69,6 +72,13 @@ export const runGateway = Effect.gen(function* () {
     }),
     (running) =>
       control.attachGateway(Option.none()).pipe(Effect.andThen(Effect.promise(running.close))),
+  ).pipe(
+    Effect.tapError((error) =>
+      control.gatewayFailed({
+        reason: isPortInUse(error.cause) ? "portInUse" : "failed",
+        port: config.port,
+      }),
+    ),
   );
   yield* control.attachGateway(Option.some(gateway));
   yield* Effect.logInfo("N4 gateway listening", { host: config.host, port: gateway.port });

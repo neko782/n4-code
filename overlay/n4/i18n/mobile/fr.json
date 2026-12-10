@@ -46,5 +46,15 @@
   "68e9135f2f25e3c4": "Mettez-la à jour depuis SideStore ou AltStore, ou téléchargez-la depuis la page de la version.",
   "64ecfabf6bba4a89": "Téléchargez-la depuis la page de la version.",
   "b90f9461fbe36a86": "Ouvrir la page de la version",
-  "017b8a6646aff81c": "Associer à un serveur"
+  "017b8a6646aff81c": "Associer à un serveur",
+  "444b452577b069bf": [
+    "L’accès à distance est indisponible : le port ",
+    ["port"],
+    " est déjà utilisé par un autre programme. Libérez-le ou définissez N4_GATEWAY_PORT, puis redémarrez N4 Code."
+  ],
+  "ea57f16994d6e8d1": [
+    "L’accès à distance est indisponible : la passerelle n’a pas pu écouter sur le port ",
+    ["port"],
+    ". Le journal du serveur en donne la raison."
+  ]
 }

@@ -90,7 +90,11 @@ export function N4DevicesSection({ environmentId }: { readonly environmentId: En
             ? gt`Loading…`
             : snapshot.remotePaused
               ? gt`Paused. No device can connect; paired devices stay paired.`
-              : gt`Paired devices connect through the encrypted gateway.`
+              : snapshot.gatewayUnavailable?.reason === "portInUse"
+                ? gt`Remote access is unavailable: port ${{ port: String(snapshot.gatewayUnavailable.port) }} is already in use by another program. Free it or set N4_GATEWAY_PORT, then restart N4 Code.`
+                : snapshot.gatewayUnavailable
+                  ? gt`Remote access is unavailable: the gateway could not listen on port ${{ port: String(snapshot.gatewayUnavailable.port) }}. The server log has the reason.`
+                  : gt`Paired devices connect through the encrypted gateway.`
         }
         disabled={!canWrite || snapshot === null}
         value={snapshot === null ? false : !snapshot.remotePaused}
@@ -127,7 +131,7 @@ export function N4DevicesSection({ environmentId }: { readonly environmentId: En
         <ListActionRow
           icon="qrcode.viewfinder"
           label={gt`Pair a device`}
-          disabled={snapshot?.remotePaused ?? true}
+          disabled={snapshot === null || snapshot.remotePaused || snapshot.gatewayPort === null}
           onPress={() => setPairingAttempt(Date.now())}
         />
       ) : null}

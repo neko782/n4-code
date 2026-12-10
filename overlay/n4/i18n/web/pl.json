@@ -82,5 +82,15 @@
     " lub z dowolnego miejsca przez ",
     ["url"],
     "."
+  ],
+  "444b452577b069bf": [
+    "Dostęp zdalny jest niedostępny: port ",
+    ["port"],
+    " jest już używany przez inny program. Zwolnij go lub ustaw N4_GATEWAY_PORT, a potem uruchom ponownie N4 Code."
+  ],
+  "ea57f16994d6e8d1": [
+    "Dostęp zdalny jest niedostępny: brama nie mogła nasłuchiwać na porcie ",
+    ["port"],
+    ". Przyczyna jest w dzienniku serwera."
   ]
 }

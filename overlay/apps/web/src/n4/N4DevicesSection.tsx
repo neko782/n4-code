@@ -96,7 +96,11 @@ function DevicesSection({
       : snapshot.remotePaused
         ? gt`Paused. No device can connect; paired devices stay paired.`
         : snapshot.gatewayPort === null
-          ? gt`The gateway is not running, so devices cannot reach this server.`
+          ? snapshot.gatewayUnavailable?.reason === "portInUse"
+            ? gt`Remote access is unavailable: port ${{ port: String(snapshot.gatewayUnavailable.port) }} is already in use by another program. Free it or set N4_GATEWAY_PORT, then restart N4 Code.`
+            : snapshot.gatewayUnavailable
+              ? gt`Remote access is unavailable: the gateway could not listen on port ${{ port: String(snapshot.gatewayUnavailable.port) }}. The server log has the reason.`
+              : gt`The gateway is not running, so devices cannot reach this server.`
           : snapshot.publicUrls.length > 0
             ? gt`Paired devices connect through the encrypted gateway on port ${{ port: String(snapshot.gatewayPort) }}, or from anywhere at ${{ url: snapshot.publicUrls[0]! }}.`
             : gt`Paired devices connect through the encrypted gateway on port ${{ port: String(snapshot.gatewayPort) }}.`;
@@ -111,7 +115,7 @@ function DevicesSection({
           <Button
             size="xs"
             variant="outline"
-            disabled={snapshot?.remotePaused ?? true}
+            disabled={snapshot === null || snapshot.remotePaused || snapshot.gatewayPort === null}
             onClick={() => setPairOpen(true)}
           >
             <QrCodeIcon aria-hidden />

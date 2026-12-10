@@ -46,5 +46,15 @@
   "68e9135f2f25e3c4": "Actualízala desde SideStore o AltStore, o descárgala desde la página de la versión.",
   "64ecfabf6bba4a89": "Descárgala desde la página de la versión.",
   "b90f9461fbe36a86": "Abrir página de la versión",
-  "017b8a6646aff81c": "Vincular con un servidor"
+  "017b8a6646aff81c": "Vincular con un servidor",
+  "444b452577b069bf": [
+    "El acceso remoto no está disponible: otro programa ya usa el puerto ",
+    ["port"],
+    ". Libéralo o define N4_GATEWAY_PORT y reinicia N4 Code."
+  ],
+  "ea57f16994d6e8d1": [
+    "El acceso remoto no está disponible: la pasarela no pudo escuchar en el puerto ",
+    ["port"],
+    ". El registro del servidor indica el motivo."
+  ]
 }

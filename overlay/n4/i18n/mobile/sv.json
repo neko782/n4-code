@@ -46,5 +46,15 @@
   "68e9135f2f25e3c4": "Uppdatera via SideStore eller AltStore, eller ladda ner från versionssidan.",
   "64ecfabf6bba4a89": "Ladda ner från versionssidan.",
   "b90f9461fbe36a86": "Öppna versionssidan",
-  "017b8a6646aff81c": "Parkoppla med en server"
+  "017b8a6646aff81c": "Parkoppla med en server",
+  "444b452577b069bf": [
+    "Fjärråtkomst är inte tillgänglig: port ",
+    ["port"],
+    " används redan av ett annat program. Frigör den eller ange N4_GATEWAY_PORT och starta sedan om N4 Code."
+  ],
+  "ea57f16994d6e8d1": [
+    "Fjärråtkomst är inte tillgänglig: gatewayen kunde inte lyssna på port ",
+    ["port"],
+    ". Orsaken finns i serverloggen."
+  ]
 }

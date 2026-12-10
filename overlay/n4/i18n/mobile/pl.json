@@ -54,5 +54,15 @@
   "68e9135f2f25e3c4": "Zaktualizuj przez SideStore lub AltStore albo pobierz ze strony wydania.",
   "64ecfabf6bba4a89": "Pobierz ze strony wydania.",
   "b90f9461fbe36a86": "Otwórz stronę wydania",
-  "017b8a6646aff81c": "Sparuj z serwerem"
+  "017b8a6646aff81c": "Sparuj z serwerem",
+  "444b452577b069bf": [
+    "Dostęp zdalny jest niedostępny: port ",
+    ["port"],
+    " jest już używany przez inny program. Zwolnij go lub ustaw N4_GATEWAY_PORT, a potem uruchom ponownie N4 Code."
+  ],
+  "ea57f16994d6e8d1": [
+    "Dostęp zdalny jest niedostępny: brama nie mogła nasłuchiwać na porcie ",
+    ["port"],
+    ". Przyczyna jest w dzienniku serwera."
+  ]
 }

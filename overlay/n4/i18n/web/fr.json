@@ -82,5 +82,15 @@
     ", ou de n’importe où via ",
     ["url"],
     "."
+  ],
+  "444b452577b069bf": [
+    "L’accès à distance est indisponible : le port ",
+    ["port"],
+    " est déjà utilisé par un autre programme. Libérez-le ou définissez N4_GATEWAY_PORT, puis redémarrez N4 Code."
+  ],
+  "ea57f16994d6e8d1": [
+    "L’accès à distance est indisponible : la passerelle n’a pas pu écouter sur le port ",
+    ["port"],
+    ". Le journal du serveur en donne la raison."
   ]
 }

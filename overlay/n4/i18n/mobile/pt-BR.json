@@ -46,5 +46,15 @@
   "68e9135f2f25e3c4": "Atualize pelo SideStore ou AltStore, ou baixe na página da versão.",
   "64ecfabf6bba4a89": "Baixe na página da versão.",
   "b90f9461fbe36a86": "Abrir página da versão",
-  "017b8a6646aff81c": "Parear com um servidor"
+  "017b8a6646aff81c": "Parear com um servidor",
+  "444b452577b069bf": [
+    "O acesso remoto não está disponível: a porta ",
+    ["port"],
+    " já está em uso por outro programa. Libere-a ou defina N4_GATEWAY_PORT e reinicie o N4 Code."
+  ],
+  "ea57f16994d6e8d1": [
+    "O acesso remoto não está disponível: o gateway não conseguiu escutar na porta ",
+    ["port"],
+    ". O log do servidor mostra o motivo."
+  ]
 }

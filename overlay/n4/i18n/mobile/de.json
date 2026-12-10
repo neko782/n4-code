@@ -46,5 +46,15 @@
   "68e9135f2f25e3c4": "Aktualisiere sie über SideStore oder AltStore oder lade sie von der Release-Seite herunter.",
   "64ecfabf6bba4a89": "Lade sie von der Release-Seite herunter.",
   "b90f9461fbe36a86": "Release-Seite öffnen",
-  "017b8a6646aff81c": "Mit einem Server koppeln"
+  "017b8a6646aff81c": "Mit einem Server koppeln",
+  "444b452577b069bf": [
+    "Fernzugriff ist nicht verfügbar: Port ",
+    ["port"],
+    " wird bereits von einem anderen Programm verwendet. Gib ihn frei oder setze N4_GATEWAY_PORT und starte N4 Code dann neu."
+  ],
+  "ea57f16994d6e8d1": [
+    "Fernzugriff ist nicht verfügbar: Das Gateway konnte nicht auf Port ",
+    ["port"],
+    " lauschen. Der Grund steht im Serverprotokoll."
+  ]
 }

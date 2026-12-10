@@ -80,5 +80,15 @@
     ", or from anywhere at ",
     ["url"],
     "."
+  ],
+  "444b452577b069bf": [
+    "Remote access is unavailable: port ",
+    ["port"],
+    " is already in use by another program. Free it or set N4_GATEWAY_PORT, then restart N4 Code."
+  ],
+  "ea57f16994d6e8d1": [
+    "Remote access is unavailable: the gateway could not listen on port ",
+    ["port"],
+    ". The server log has the reason."
   ]
 }

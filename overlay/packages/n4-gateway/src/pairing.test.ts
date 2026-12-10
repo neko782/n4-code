@@ -1,6 +1,7 @@
 // @effect-diagnostics globalFetch:off nodeBuiltinImport:off - Drives a real N4 server process over real sockets, beside a stand-in n4-meet directory.
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 import * as NodeHttp from "node:http";
+import * as NodeNet from "node:net";
 
 import { WebSocket } from "ws";
 
@@ -150,6 +151,7 @@ describe("N4 pairing and device control (real server)", () => {
     expect(empty.body).toEqual({
       remotePaused: false,
       gatewayPort: real!.gatewayPort,
+      gatewayUnavailable: null,
       publicUrls: [`ws://127.0.0.1:${real!.gatewayPort}`],
       devices: [],
     });
@@ -341,5 +343,32 @@ describe("N4 pairing and device control (real server)", () => {
     expect(real!.cli(["n4", "remote", "resume"])).toContain("Remote access: on");
     const fromCli = JSON.parse(real!.cli(["n4", "pair", "--json"])) as { code: string };
     expect(decodePairingCode(fromCli.code)).toBeDefined();
+  });
+});
+
+describe("N4 gateway port conflict (real server)", () => {
+  it("reports remote access as unavailable with the reason", async () => {
+    const blocker = NodeNet.createServer();
+    await new Promise<void>((resolve) => blocker.listen(0, "0.0.0.0", resolve));
+    const { port } = blocker.address() as NodeNet.AddressInfo;
+    const real = await startRealServer({
+      env: () => ({ N4_GATEWAY_PORT: String(port) }),
+      readyLine: "N4 gateway did not start",
+    });
+    try {
+      const response = await fetch(`http://127.0.0.1:${real.serverPort}/api/n4/devices`, {
+        headers: { authorization: `Bearer ${real.issueToken()}` },
+      });
+      expect(await response.json()).toMatchObject({
+        gatewayPort: null,
+        gatewayUnavailable: { reason: "portInUse", port },
+      });
+      expect(real.cli(["n4", "devices", "list"])).toContain(
+        `Remote access: unavailable, port ${port} is already in use`,
+      );
+    } finally {
+      await real.close();
+      await new Promise<void>((resolve) => blocker.close(() => resolve()));
+    }
   });
 });

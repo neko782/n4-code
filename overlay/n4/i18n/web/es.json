@@ -82,5 +82,15 @@
     ", o desde cualquier lugar en ",
     ["url"],
     "."
+  ],
+  "444b452577b069bf": [
+    "El acceso remoto no está disponible: otro programa ya usa el puerto ",
+    ["port"],
+    ". Libéralo o define N4_GATEWAY_PORT y reinicia N4 Code."
+  ],
+  "ea57f16994d6e8d1": [
+    "El acceso remoto no está disponible: la pasarela no pudo escuchar en el puerto ",
+    ["port"],
+    ". El registro del servidor indica el motivo."
   ]
 }

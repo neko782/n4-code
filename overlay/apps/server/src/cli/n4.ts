@@ -83,7 +83,9 @@ function formatSnapshot(snapshot: N4DevicesSnapshot): string {
     snapshot.remotePaused
       ? "Remote access: paused"
       : snapshot.gatewayPort === null
-        ? "Remote access: gateway not running"
+        ? snapshot.gatewayUnavailable?.reason === "portInUse"
+          ? `Remote access: unavailable, port ${snapshot.gatewayUnavailable.port} is already in use`
+          : "Remote access: gateway not running"
         : `Remote access: on (gateway port ${snapshot.gatewayPort})`,
   ];
   if (!snapshot.remotePaused && snapshot.publicUrls.length > 0) {

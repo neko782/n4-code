@@ -46,5 +46,15 @@
   "68e9135f2f25e3c4": "Update it from SideStore or AltStore, or download it from the release page.",
   "64ecfabf6bba4a89": "Download it from the release page.",
   "b90f9461fbe36a86": "Open release page",
-  "017b8a6646aff81c": "Pair with a server"
+  "017b8a6646aff81c": "Pair with a server",
+  "444b452577b069bf": [
+    "Remote access is unavailable: port ",
+    ["port"],
+    " is already in use by another program. Free it or set N4_GATEWAY_PORT, then restart N4 Code."
+  ],
+  "ea57f16994d6e8d1": [
+    "Remote access is unavailable: the gateway could not listen on port ",
+    ["port"],
+    ". The server log has the reason."
+  ]
 }

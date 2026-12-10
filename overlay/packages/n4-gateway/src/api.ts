@@ -25,9 +25,16 @@ export const N4DevicesSnapshot = Schema.Struct({
   gatewayPort: Schema.NullOr(Schema.Number),
   /** Public gateway URLs, such as the tunnel's; empty when only the LAN can reach it. */
   publicUrls: Schema.Array(Schema.String),
+  /** Why the gateway is not listening, when it tried and failed. Older servers omit it. */
+  gatewayUnavailable: Schema.optional(
+    Schema.NullOr(
+      Schema.Struct({ reason: Schema.Literals(["portInUse", "failed"]), port: Schema.Number }),
+    ),
+  ),
   devices: Schema.Array(N4DeviceSummary),
 });
 export type N4DevicesSnapshot = typeof N4DevicesSnapshot.Type;
+export type N4GatewayUnavailable = NonNullable<N4DevicesSnapshot["gatewayUnavailable"]>;
 
 export const N4DeviceName = Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(64));
 

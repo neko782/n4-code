@@ -81,5 +81,15 @@
     " oder von überall über ",
     ["url"],
     "."
+  ],
+  "444b452577b069bf": [
+    "Fernzugriff ist nicht verfügbar: Port ",
+    ["port"],
+    " wird bereits von einem anderen Programm verwendet. Gib ihn frei oder setze N4_GATEWAY_PORT und starte N4 Code dann neu."
+  ],
+  "ea57f16994d6e8d1": [
+    "Fernzugriff ist nicht verfügbar: Das Gateway konnte nicht auf Port ",
+    ["port"],
+    " lauschen. Der Grund steht im Serverprotokoll."
   ]
 }

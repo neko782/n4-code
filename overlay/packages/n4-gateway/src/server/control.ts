@@ -12,7 +12,7 @@ import * as Schema from "effect/Schema";
 
 import { randomBytes } from "@noble/hashes/utils.js";
 
-import type { N4DevicesSnapshot, N4PairingCode } from "../api.ts";
+import type { N4DevicesSnapshot, N4GatewayUnavailable, N4PairingCode } from "../api.ts";
 import { discoveryLookupId, type DiscoverySecret } from "../discovery.ts";
 import type { PendingPairing, RunningGateway } from "../node/gateway.ts";
 import {
@@ -135,6 +135,8 @@ export class N4Control extends Context.Service<
       lookupId: string,
     ) => Effect.Effect<Option.Option<DiscoverySecret>>;
     readonly attachGateway: (gateway: Option.Option<RunningGateway>) => Effect.Effect<void>;
+    /** Records why the gateway could not start, for Sharing & access and `n4 devices`. */
+    readonly gatewayFailed: (failure: N4GatewayUnavailable) => Effect.Effect<void>;
     /** The notice every new session gets, so devices offline during a rotation catch up. */
     readonly directoryNotice: Effect.Effect<{ readonly directoryKey: string }>;
     /** Where devices outside the LAN reach the gateway now, as the tunnel or config says. */
@@ -161,6 +163,7 @@ export const layerControl = Layer.effect(
     );
     const upstream = yield* N4UpstreamAuth;
     const gateway = yield* Ref.make(Option.none<RunningGateway>());
+    const gatewayUnavailable = yield* Ref.make<N4GatewayUnavailable | null>(null);
     const pending = yield* Ref.make(new Map<string, PendingCode>());
     const meet = yield* N4Meet;
     const publicUrls = yield* Ref.make<ReadonlyArray<string>>([]);
@@ -195,6 +198,7 @@ export const layerControl = Layer.effect(
         remotePaused: yield* devices.remotePaused,
         publicUrls: yield* Ref.get(publicUrls),
         gatewayPort: Option.match(running, { onNone: () => null, onSome: (live) => live.port }),
+        gatewayUnavailable: Option.isSome(running) ? null : yield* Ref.get(gatewayUnavailable),
         devices: (yield* devices.list).map((device) => ({
           id: device.id,
           name: device.name,
@@ -390,6 +394,10 @@ export const layerControl = Layer.effect(
         running: Option.Option<RunningGateway>,
       ) {
         yield* Ref.set(gateway, running);
+        if (Option.isSome(running)) yield* Ref.set(gatewayUnavailable, null);
+      }),
+      gatewayFailed: Effect.fn("N4Control.gatewayFailed")(function* (failure) {
+        yield* Ref.set(gatewayUnavailable, failure);
       }),
       setPublicUrls: Effect.fn("N4Control.setPublicUrls")(function* (urls: ReadonlyArray<string>) {
         const previous = yield* Ref.getAndSet(publicUrls, urls);

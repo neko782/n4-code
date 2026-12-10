@@ -41,6 +41,8 @@ export async function startRealServer(options: {
   /** Written as the device list instead of `devices`, such as a file from an older build. */
   readonly devicesFile?: unknown;
   readonly env?: (ports: { readonly gatewayPort: number }) => Record<string, string>;
+  /** The log line that means the server is ready; by default the gateway listening. */
+  readonly readyLine?: string;
 }): Promise<RealServer> {
   const home = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "n4-e2e-"));
   const serverPort = await freePort();
@@ -91,7 +93,7 @@ export async function startRealServer(options: {
   await new Promise<void>((resolve, reject) => {
     const onOutput = (chunk: Buffer) => {
       log.push(String(chunk));
-      if (log.join("").includes("N4 gateway listening")) resolve();
+      if (log.join("").includes(options.readyLine ?? "N4 gateway listening")) resolve();
     };
     child.stdout?.on("data", onOutput);
     child.stderr?.on("data", onOutput);

@@ -82,5 +82,15 @@
     " eller var som helst via ",
     ["url"],
     "."
+  ],
+  "444b452577b069bf": [
+    "Fjärråtkomst är inte tillgänglig: port ",
+    ["port"],
+    " används redan av ett annat program. Frigör den eller ange N4_GATEWAY_PORT och starta sedan om N4 Code."
+  ],
+  "ea57f16994d6e8d1": [
+    "Fjärråtkomst är inte tillgänglig: gatewayen kunde inte lyssna på port ",
+    ["port"],
+    ". Orsaken finns i serverloggen."
   ]
 }
