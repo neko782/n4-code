@@ -32,7 +32,7 @@ interface Host {
 }
 
 /** The environments with a device waiting for this owner's answer, in host order. */
-export function usePairingRequests(hosts: ReadonlyArray<Host>) {
+function usePairingRequests(hosts: ReadonlyArray<Host>) {
   const lists = useAtomValue(
     requestsAtom(environmentIdsKey(hosts.map((host) => host.environmentId))),
   );
