@@ -105,9 +105,10 @@ describe("N4 releases through upstream's GitHub updater", () => {
 });
 
 describe("macOS manual update notice", () => {
+  const assets = [{ name: "N4-Code-arm64.dmg", browser_download_url: "https://example.invalid/d" }];
   const releases = [
-    { tag_name: `v${nightlyB}`, prerelease: true, html_url: "https://example.invalid/nb" },
-    { tag_name: `v${stable2}`, prerelease: false, html_url: "https://example.invalid/s2" },
+    { tag_name: `v${nightlyB}`, prerelease: true, html_url: "https://example.invalid/nb", assets },
+    { tag_name: `v${stable2}`, prerelease: false, html_url: "https://example.invalid/s2", assets },
   ];
 
   it("finds the newer release on the running build's channel", async () => {

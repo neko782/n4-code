@@ -27,7 +27,7 @@ export async function findManualUpdate(
 ): Promise<GitHubRelease | undefined> {
   const releases = await fetchJson(n4ReleaseUrls().list);
   return Array.isArray(releases)
-    ? offeredUpdate(currentVersion, releases as GitHubRelease[])
+    ? offeredUpdate(currentVersion, releases as GitHubRelease[], ".dmg")
     : undefined;
 }
 

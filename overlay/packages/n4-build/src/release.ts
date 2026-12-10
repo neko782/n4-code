@@ -127,14 +127,21 @@ export function newestRelease<R extends GitHubRelease>(
   return newest;
 }
 
-/** The newest release on `current`'s channel when it is newer than `current`. */
+/**
+ * The newest release on `current`'s channel when it is newer than `current`. Only releases that
+ * carry a file ending in `extension` count: macOS and iOS files join a release after the others.
+ */
 export function offeredUpdate<R extends GitHubRelease>(
   current: string,
   releases: ReadonlyArray<R>,
+  extension: ".apk" | ".dmg" | ".ipa",
 ): R | undefined {
   const channel = n4ChannelOf(current);
   if (channel === null) return undefined;
-  const newest = newestRelease(releases, channel);
+  const newest = newestRelease(
+    releases.filter((release) => release.assets?.some((asset) => asset.name.endsWith(extension))),
+    channel,
+  );
   return newest !== undefined && compareVersions(newest.tag_name, current) > 0 ? newest : undefined;
 }
 

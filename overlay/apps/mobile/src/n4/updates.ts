@@ -55,7 +55,11 @@ export async function checkForN4Update(
 ): Promise<N4Update | null> {
   const releases = await fetchReleases(n4ReleaseUrls().list);
   if (!Array.isArray(releases)) throw new Error("GitHub returned an unexpected release list.");
-  const release = offeredUpdate(current, releases as GitHubRelease[]);
+  const release = offeredUpdate(
+    current,
+    releases as GitHubRelease[],
+    platform === "ios" ? ".ipa" : ".apk",
+  );
   if (release === undefined) return null;
   const version = release.tag_name.replace(/^v/, "");
   const pageUrl = release.html_url ?? n4ReleaseUrls().page;

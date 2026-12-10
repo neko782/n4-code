@@ -115,10 +115,16 @@ describe("release selection", () => {
   });
 
   it("offers only newer builds on the running build's channel", () => {
-    expect(offeredUpdate(stable1, releases)?.tag_name).toBe(`v${stable2}`);
-    expect(offeredUpdate(stable2, releases)).toBeUndefined();
-    expect(offeredUpdate(nightlyA, releases)?.tag_name).toBe(`v${nightlyB}`);
-    expect(offeredUpdate("0.1.15", releases)).toBeUndefined();
+    const built = releases.map((release) => ({
+      ...release,
+      assets: [{ name: "N4-Code.apk", browser_download_url: "" }],
+    }));
+    expect(offeredUpdate(stable1, built, ".apk")?.tag_name).toBe(`v${stable2}`);
+    expect(offeredUpdate(stable2, built, ".apk")).toBeUndefined();
+    expect(offeredUpdate(nightlyA, built, ".apk")?.tag_name).toBe(`v${nightlyB}`);
+    expect(offeredUpdate("0.1.15", built, ".apk")).toBeUndefined();
+    // The macOS files are not up yet.
+    expect(offeredUpdate(stable1, built, ".dmg")).toBeUndefined();
   });
 });
 
