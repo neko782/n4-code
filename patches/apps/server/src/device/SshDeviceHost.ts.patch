@@ -1,0 +1,18 @@
+diff --git a/apps/server/src/device/SshDeviceHost.ts b/apps/server/src/device/SshDeviceHost.ts
+index 15dfda69b9525e1d3f573fafff207890c01187eb..06a99ddb2dc30ef85623e55473a241f6b0a4ed08 100644
+--- a/apps/server/src/device/SshDeviceHost.ts
++++ b/apps/server/src/device/SshDeviceHost.ts
+@@ -1,3 +1,4 @@
++import { remoteHomeDirName } from "@t3tools/n4-build";
+ import {
+   type DeviceHostSummary,
+   DevicePlatformAvailability,
+@@ -306,7 +307,7 @@ export const make = Effect.fn("SshDeviceHost.make")(function* (
+         preHostArgs: identityArgs(config),
+         // Match the hub cwd so relative executables and PATH entries resolve identically.
+         remoteCommandArgs: commandArgs(
+-          `cd "$HOME/.t3/device/hosts/${owner}" && exec ${[command, ...args].map(quoteRemoteArg).join(" ")}`,
++          `cd "$HOME/${remoteHomeDirName(".t3")}/device/hosts/${owner}" && exec ${[command, ...args].map(quoteRemoteArg).join(" ")}`,
+         ),
+         keepErrorOutputTail: true,
+         ...(options?.stdin === undefined ? {} : { stdin: options.stdin }),

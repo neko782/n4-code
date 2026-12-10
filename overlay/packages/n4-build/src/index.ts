@@ -1,6 +1,7 @@
 import { N4_BUILD_BAKED } from "./baked.ts";
+import { N4_BRAND } from "./brand.ts";
 
-export { N4_BRAND } from "./brand.ts";
+export { N4_BRAND };
 
 type Env = Readonly<Record<string, string | undefined>>;
 
@@ -13,6 +14,10 @@ export function isN4Build(env: Env | undefined = processEnv()): boolean {
 
 export const N4_UNOFFICIAL_NOTICE =
   "N4 Code is an unofficial fork based on the T3 Code source code, not affiliated with T3 Tools, Inc.";
+
+/** The home folder name on machines N4 reaches over SSH: `.n4` in N4 builds, else upstream's. */
+export const remoteHomeDirName = (upstream: string): string =>
+  isN4Build() ? N4_BRAND.homeDirName : upstream;
 
 interface ListenConfig {
   readonly host: string | undefined;
