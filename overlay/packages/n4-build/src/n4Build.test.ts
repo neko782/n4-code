@@ -1,7 +1,8 @@
 // @effect-diagnostics nodeBuiltinImport:off -- tiny dependency-free helper shared with non-Effect entrypoints.
 import * as NodePath from "node:path";
-import { describe, expect, it } from "vite-plus/test";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
+import { buildRemoteLaunchScript } from "../../ssh/src/tunnel.ts";
 import { isN4Build, n4LoopbackConfig } from "./index.ts";
 import { resolveN4Home } from "./node.ts";
 
@@ -29,5 +30,16 @@ describe("n4LoopbackConfig", () => {
         port: 3773,
       }),
     ).toEqual({ host: "127.0.0.1", tailscaleServeEnabled: false, port: 3773 });
+  });
+});
+
+describe("SSH launch script", () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  it("keeps an N4 build out of ~/.t3 on the remote machine", () => {
+    vi.stubEnv("N4_BUILD", "1");
+    const script = buildRemoteLaunchScript({ archiveVersion: "1.2.3" });
+    expect(script).toContain('DEFAULT_SERVER_HOME="$HOME/.n4"');
+    expect(script).not.toMatch(/\.t3\b/);
   });
 });

@@ -1,0 +1,12 @@
+diff --git a/packages/ssh/package.json b/packages/ssh/package.json
+index acd6c85d12019136a5e99bdf74ca8044baa6bb93..528a871a1ffd05ee9dc6afcda0cc4b9ea4d73bee 100644
+--- a/packages/ssh/package.json
++++ b/packages/ssh/package.json
+@@ -30,6 +30,7 @@
+   },
+   "dependencies": {
+     "@t3tools/contracts": "workspace:*",
++    "@t3tools/n4-build": "workspace:*",
+     "@t3tools/shared": "workspace:*",
+     "effect": "catalog:"
+   },
