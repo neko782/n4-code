@@ -61,6 +61,17 @@ The first part is created as a draft and published once its files are up, so upd
 of it. A failure files "N4 nightly/stable: build or release fails", and the issue closes once all
 parts are up. Rerunning a failed run reuses the same version and replaces assets.
 
+**Don't push changes under `.github/workflows/` while a release is building.** The workflow token
+can't create a release on a commit whose workflow files differ from `main`'s, so publishing fails
+with HTTP 403. To recover, create the release as yourself on the built commit, then rerun the failed
+job, which uploads the files and publishes the draft:
+
+```sh
+git push origin <built commit>:refs/tags/v<version>
+gh release create v<version> --verify-tag --draft --title "N4 Code <version>" --notes "..."
+gh run rerun <run> --failed
+```
+
 ## Release assets and URLs
 
 Each release carries the desktop installers with electron-updater metadata (`latest*.yml` or

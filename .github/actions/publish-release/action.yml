@@ -128,7 +128,10 @@ runs:
           if [ "$PART" != main ]; then echo "::error::$tag is not published"; exit 1; fi
           # A draft first, so nobody (and no updater) sees a release with half its assets.
           gh release create "$tag" --repo "$REPO" --draft --target "$REF" \
-            --title "N4 Code $VERSION" --notes-file "$RUNNER_TEMP/notes.md"
+            --title "N4 Code $VERSION" --notes-file "$RUNNER_TEMP/notes.md" || {
+            echo "::error::Could not create $tag. GitHub answers 403 when main's workflow files changed after this run started; see docs/RELEASING.md."
+            exit 1
+          }
           draft=true
         fi
         gh release view "$tag" --repo "$REPO" --json assets --jq '.assets[].name' > "$RUNNER_TEMP/published"
