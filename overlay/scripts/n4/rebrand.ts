@@ -15,10 +15,8 @@ import * as NodePath from "node:path";
 import * as NodeURL from "node:url";
 
 import { N4_BRAND } from "@t3tools/n4-build";
-import sharp from "sharp";
 
-import { BRAND_ASSET_PATHS } from "../lib/brand-assets.ts";
-import { encodePngIco, readPngDimensions, WINDOWS_ICON_SIZES } from "../lib/icon-export.ts";
+import { renderIcons } from "./icons.ts";
 
 const ROOT = NodePath.resolve(NodePath.dirname(NodeURL.fileURLToPath(import.meta.url)), "../..");
 const at = (relative: string) => NodePath.join(ROOT, relative);
@@ -31,8 +29,6 @@ const N4_NAME = N4_BRAND.displayName;
 const { appId, serviceName, urlScheme } = N4_BRAND;
 const REPO_URL = `https://github.com/${N4_BRAND.releaseRepository}`;
 const INSTALL_URL = `${REPO_URL}#install`;
-
-export const ICON_COLORS = { background: "#0E1525", mark: "#7CE0C3" } as const;
 
 // Identity: app IDs, URL schemes, profile directories. Separate IDs keep an N4 install from
 // sharing T3 Code's Electron profile, deep links, launcher entries, or mobile bundle.
@@ -340,70 +336,6 @@ function replaceMarkPaths(markPath: string): void {
     const end = contents.indexOf('"', start);
     write(file, contents.slice(0, start) + markPath + contents.slice(end));
   }
-}
-
-const iconSvg = (
-  markPath: string,
-  options: { inset?: number; background?: boolean; mark?: string } = {},
-) => {
-  const inset = options.inset ?? 0;
-  const body = 1024 - inset * 2;
-  // The mark is 94.39 wide; fill about 60% of the body.
-  const scale = (body * 0.6) / 94.3941;
-  const radius = inset > 0 ? body * 0.2237 : 0;
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">${
-    options.background === false
-      ? ""
-      : `<rect x="${inset}" y="${inset}" width="${body}" height="${body}" rx="${radius}" fill="${ICON_COLORS.background}"/>`
-  }<g transform="translate(512 512) scale(${scale}) translate(-62.728 -65.48)"><path fill="${options.mark ?? ICON_COLORS.mark}" d="${markPath}"/></g></svg>`;
-};
-
-async function renderPng(svg: string, size: number): Promise<Buffer> {
-  return sharp(Buffer.from(svg)).resize(size, size).png().toBuffer();
-}
-
-async function renderIcons(markPath: string): Promise<number> {
-  const full = iconSvg(markPath);
-  const macos = iconSvg(markPath, { inset: 100 });
-  const pngTargets = [
-    ...Object.values(BRAND_ASSET_PATHS).filter((file) => file.endsWith(".png")),
-    "apps/web/public/apple-touch-icon.png",
-    "apps/web/public/favicon-16x16.png",
-    "apps/web/public/favicon-32x32.png",
-    "apps/web/public/icon-192x192.png",
-    "apps/web/public/icon-512x512.png",
-  ];
-  let count = 0;
-  for (const file of pngTargets) {
-    const { width } = readPngDimensions(NodeFS.readFileSync(at(file)));
-    write(file, await renderPng(file.includes("-macos-") ? macos : full, width));
-    count += 1;
-  }
-  const icoTargets = [
-    ...Object.values(BRAND_ASSET_PATHS).filter((file) => file.endsWith(".ico")),
-    "apps/web/public/favicon.ico",
-  ];
-  for (const file of icoTargets) {
-    const sizes = file.includes("windows") ? WINDOWS_ICON_SIZES : [16, 32, 48];
-    const images = await Promise.all(
-      sizes.map(async (size) => ({ size, contents: await renderPng(full, size) })),
-    );
-    write(file, encodePngIco(images));
-    count += 1;
-  }
-  // Android adaptive layers: the foreground keeps the mark inside the 66% safe zone.
-  const foreground = iconSvg(markPath, { inset: 192, background: false });
-  const mono = iconSvg(markPath, { inset: 192, background: false, mark: "#FFFFFF" });
-  for (const [file, svg] of [
-    ["apps/mobile/assets/android-icon-foreground.png", foreground],
-    ["apps/mobile/assets/android-icon-mark.png", mono],
-    ["apps/mobile/assets/android-notification-icon.png", mono],
-  ] as const) {
-    const { width } = readPngDimensions(NodeFS.readFileSync(at(file)));
-    write(file, await renderPng(svg, width));
-    count += 1;
-  }
-  return count;
 }
 
 function writeLinuxMetainfo(): void {
