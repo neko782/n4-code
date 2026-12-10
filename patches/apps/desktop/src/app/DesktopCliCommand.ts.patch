@@ -1,0 +1,17 @@
+diff --git a/apps/desktop/src/app/DesktopCliCommand.ts b/apps/desktop/src/app/DesktopCliCommand.ts
+index b2eec08d5a22ade5a6488ba2fc804bff1632e497..8ea599b7f54d7a363a26fb7181bac9b2e3852805 100644
+--- a/apps/desktop/src/app/DesktopCliCommand.ts
++++ b/apps/desktop/src/app/DesktopCliCommand.ts
+@@ -1,3 +1,4 @@
++import { n4FirstLaunchCliInstall } from "../n4/cliCommand.ts";
+ // @effect-diagnostics-next-line nodeBuiltinImport:off -- FileSystem.access has no execute check.
+ import * as NodeFSP from "node:fs/promises";
+ 
+@@ -489,6 +490,7 @@ export const make = Effect.gen(function* () {
+       }),
+     ),
+     Effect.withSpan("desktop.cliCommand.installOnFirstLaunch"),
++    n4FirstLaunchCliInstall,
+   );
+ 
+   return DesktopCliCommand.of({ state, install, uninstall, addToPath, installOnFirstLaunch });
