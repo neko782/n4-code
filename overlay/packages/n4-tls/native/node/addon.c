@@ -10,20 +10,41 @@ typedef struct {
   n4tls *tls;
   napi_env env;
   napi_ref lookup;
+  /* Set while an n4tls call runs. The server's lookup calls back into JS, which may free or use
+   * this handle: a free then waits for the call to return, and any other call is refused. */
+  int in_call;
+  int free_pending;
 } handle;
+
+/* Marks externals made here, so a foreign external can't be taken for a handle. */
+static const napi_type_tag HANDLE_TAG = {0x6e3474736c48616eULL, 0x646c6520763120ULL};
 
 #define CHECK(call)                                                   \
   do {                                                                \
     if ((call) != napi_ok) {                                          \
-      napi_throw_error(env, NULL, "n4tls: invalid arguments");        \
+      throw_once(env, "n4tls: Node-API call failed");                 \
       return NULL;                                                    \
     }                                                                 \
   } while (0)
 
+/* Throws unless an exception is already pending, so the first error is the one JS sees. */
+static void throw_once(napi_env env, const char *message) {
+  bool pending = false;
+  if (napi_is_exception_pending(env, &pending) == napi_ok && !pending) {
+    napi_throw_error(env, NULL, message);
+  }
+}
+
+static void release(handle *h) {
+  n4tls_free(h->tls);
+  h->tls = NULL;
+  h->free_pending = 0;
+}
+
 static void finalize(napi_env env, void *data, void *hint) {
   (void)hint;
   handle *h = data;
-  n4tls_free(h->tls);
+  release(h);
   if (h->lookup != NULL) napi_delete_reference(env, h->lookup);
   free(h);
 }
@@ -31,7 +52,7 @@ static void finalize(napi_env env, void *data, void *hint) {
 static napi_value args(napi_env env, napi_callback_info info, size_t want, napi_value *argv) {
   size_t argc = want;
   if (napi_get_cb_info(env, info, &argc, argv, NULL, NULL) != napi_ok || argc < want) {
-    napi_throw_error(env, NULL, "n4tls: missing arguments");
+    throw_once(env, "n4tls: missing arguments");
     return NULL;
   }
   return argv[0];
@@ -39,12 +60,32 @@ static napi_value args(napi_env env, napi_callback_info info, size_t want, napi_
 
 static handle *get_handle(napi_env env, napi_value value) {
   void *data = NULL;
-  if (napi_get_value_external(env, value, &data) != napi_ok || data == NULL ||
-      ((handle *)data)->tls == NULL) {
-    napi_throw_error(env, NULL, "n4tls: closed connection");
+  bool tagged = false;
+  if (napi_check_object_type_tag(env, value, &HANDLE_TAG, &tagged) != napi_ok || !tagged ||
+      napi_get_value_external(env, value, &data) != napi_ok || data == NULL) {
+    throw_once(env, "n4tls: not a connection");
     return NULL;
   }
-  return data;
+  handle *h = data;
+  if (h->tls == NULL || h->free_pending) {
+    throw_once(env, "n4tls: closed connection");
+    return NULL;
+  }
+  if (h->in_call) {
+    throw_once(env, "n4tls: connection busy");
+    return NULL;
+  }
+  return h;
+}
+
+static void enter(handle *h) { h->in_call = 1; }
+
+/* Ends an n4tls call; false when the handle was freed during it. */
+static int leave(handle *h) {
+  h->in_call = 0;
+  if (!h->free_pending) return 1;
+  release(h);
+  return 0;
 }
 
 static int get_bytes(napi_env env, napi_value value, unsigned char **data, size_t *len) {
@@ -70,7 +111,7 @@ static napi_value make_bytes(napi_env env, const unsigned char *data, size_t len
   void *raw;
   if (napi_create_arraybuffer(env, len, &raw, &buffer) != napi_ok) return NULL;
   if (len > 0) memcpy(raw, data, len);
-  napi_create_typedarray(env, napi_uint8_array, len, buffer, 0, &array);
+  if (napi_create_typedarray(env, napi_uint8_array, len, buffer, 0, &array) != napi_ok) return NULL;
   return array;
 }
 
@@ -78,7 +119,11 @@ static napi_value wrap(napi_env env, handle *h) {
   napi_value external;
   if (napi_create_external(env, h, finalize, NULL, &external) != napi_ok) {
     finalize(env, h, NULL);
-    napi_throw_error(env, NULL, "n4tls: out of memory");
+    throw_once(env, "n4tls: out of memory");
+    return NULL;
+  }
+  if (napi_type_tag_object(env, external, &HANDLE_TAG) != napi_ok) {
+    throw_once(env, "n4tls: could not tag the connection");
     return NULL;
   }
   return external;
@@ -94,15 +139,18 @@ static napi_value client_new(napi_env env, napi_callback_info info) {
       !get_string(env, argv[1], suite, sizeof suite) ||
       !get_bytes(env, argv[2], &identity, &identity_len) ||
       !get_bytes(env, argv[3], &psk, &psk_len)) {
-    napi_throw_error(env, NULL, "n4tls: invalid arguments");
+    throw_once(env, "n4tls: invalid arguments");
     return NULL;
   }
   handle *h = calloc(1, sizeof *h);
-  if (h == NULL) return NULL;
+  if (h == NULL) {
+    throw_once(env, "n4tls: out of memory");
+    return NULL;
+  }
   h->tls = n4tls_client_new(group, suite, identity, identity_len, psk, psk_len);
   if (h->tls == NULL) {
     free(h);
-    napi_throw_error(env, NULL, "n4tls: OpenSSL rejected the configuration");
+    throw_once(env, "n4tls: OpenSSL rejected the configuration");
     return NULL;
   }
   return wrap(env, h);
@@ -137,28 +185,37 @@ static napi_value server_new(napi_env env, napi_callback_info info) {
   if (!get_string(env, argv[0], group, sizeof group) ||
       !get_string(env, argv[1], suite, sizeof suite) ||
       napi_typeof(env, argv[2], &type) != napi_ok || type != napi_function) {
-    napi_throw_error(env, NULL, "n4tls: invalid arguments");
+    throw_once(env, "n4tls: invalid arguments");
     return NULL;
   }
   handle *h = calloc(1, sizeof *h);
-  if (h == NULL) return NULL;
+  if (h == NULL) {
+    throw_once(env, "n4tls: out of memory");
+    return NULL;
+  }
   h->env = env;
   if (napi_create_reference(env, argv[2], 1, &h->lookup) != napi_ok) {
     free(h);
+    throw_once(env, "n4tls: out of memory");
     return NULL;
   }
   h->tls = n4tls_server_new(group, suite, lookup, h);
   if (h->tls == NULL) {
     napi_delete_reference(env, h->lookup);
     free(h);
-    napi_throw_error(env, NULL, "n4tls: OpenSSL rejected the configuration");
+    throw_once(env, "n4tls: OpenSSL rejected the configuration");
     return NULL;
   }
   return wrap(env, h);
 }
 
 static napi_value fail(napi_env env, handle *h) {
-  napi_throw_error(env, NULL, n4tls_last_error(h->tls));
+  throw_once(env, n4tls_last_error(h->tls));
+  return NULL;
+}
+
+static napi_value closed(napi_env env) {
+  throw_once(env, "n4tls: closed connection");
   return NULL;
 }
 
@@ -169,7 +226,10 @@ static napi_value feed(napi_env env, napi_callback_info info) {
   if (args(env, info, 2, argv) == NULL) return NULL;
   handle *h = get_handle(env, argv[0]);
   if (h == NULL) return NULL;
-  if (!get_bytes(env, argv[1], &data, &len)) CHECK(napi_invalid_arg);
+  if (!get_bytes(env, argv[1], &data, &len)) {
+    throw_once(env, "n4tls: invalid arguments");
+    return NULL;
+  }
   if (n4tls_feed(h->tls, data, len) != 0) return fail(env, h);
   return NULL;
 }
@@ -179,9 +239,11 @@ static napi_value handshake(napi_env env, napi_callback_info info) {
   if (args(env, info, 1, argv) == NULL) return NULL;
   handle *h = get_handle(env, argv[0]);
   if (h == NULL) return NULL;
+  enter(h);
   int state = n4tls_handshake(h->tls);
+  if (!leave(h)) return closed(env);
   if (state == N4TLS_ERROR || state == N4TLS_CLOSED) return fail(env, h);
-  napi_get_boolean(env, state == N4TLS_DONE, &result);
+  CHECK(napi_get_boolean(env, state == N4TLS_DONE, &result));
   return result;
 }
 
@@ -193,11 +255,17 @@ static napi_value read_plain(napi_env env, napi_callback_info info) {
   if (h == NULL) return NULL;
   size_t cap = 16384, len = 0;
   unsigned char *buffer = malloc(cap);
-  if (buffer == NULL) return NULL;
+  if (buffer == NULL) {
+    throw_once(env, "n4tls: out of memory");
+    return NULL;
+  }
   for (;;) {
     if (cap - len < 16384) {
-      unsigned char *grown = realloc(buffer, cap * 2);
+      unsigned char *grown = malloc(cap * 2);
       if (grown == NULL) break;
+      memcpy(grown, buffer, len);
+      n4tls_cleanse(buffer, len);
+      free(buffer);
       buffer = grown;
       cap *= 2;
     }
@@ -207,18 +275,21 @@ static napi_value read_plain(napi_env env, napi_callback_info info) {
       continue;
     }
     if (n == N4TLS_ERROR) {
+      n4tls_cleanse(buffer, len);
       free(buffer);
       return fail(env, h);
     }
     if (n == N4TLS_CLOSED && len == 0) {
       free(buffer);
-      napi_get_null(env, &result);
+      CHECK(napi_get_null(env, &result));
       return result;
     }
     break;
   }
   result = make_bytes(env, buffer, len);
+  n4tls_cleanse(buffer, len);
   free(buffer);
+  if (result == NULL) throw_once(env, "n4tls: out of memory");
   return result;
 }
 
@@ -229,7 +300,10 @@ static napi_value write_plain(napi_env env, napi_callback_info info) {
   if (args(env, info, 2, argv) == NULL) return NULL;
   handle *h = get_handle(env, argv[0]);
   if (h == NULL) return NULL;
-  if (!get_bytes(env, argv[1], &data, &len)) CHECK(napi_invalid_arg);
+  if (!get_bytes(env, argv[1], &data, &len)) {
+    throw_once(env, "n4tls: invalid arguments");
+    return NULL;
+  }
   if (n4tls_write(h->tls, data, len) != 0) return fail(env, h);
   return NULL;
 }
@@ -267,23 +341,30 @@ static napi_value info_of(napi_env env, napi_callback_info info) {
   CHECK(napi_create_string_utf8(env, n4tls_cipher(h->tls), NAPI_AUTO_LENGTH, &cipher));
   if (id_len > 0) {
     identity = make_bytes(env, id, id_len);
+    if (identity == NULL) CHECK(napi_generic_failure);
   } else {
-    napi_get_null(env, &identity);
+    CHECK(napi_get_null(env, &identity));
   }
-  napi_set_named_property(env, result, "group", group);
-  napi_set_named_property(env, result, "cipher", cipher);
-  napi_set_named_property(env, result, "identity", identity);
+  CHECK(napi_set_named_property(env, result, "group", group));
+  CHECK(napi_set_named_property(env, result, "cipher", cipher));
+  CHECK(napi_set_named_property(env, result, "identity", identity));
   return result;
 }
 
 static napi_value free_tls(napi_env env, napi_callback_info info) {
   napi_value argv[1];
   void *data = NULL;
+  bool tagged = false;
   if (args(env, info, 1, argv) == NULL) return NULL;
-  if (napi_get_value_external(env, argv[0], &data) == napi_ok && data != NULL) {
-    handle *h = data;
-    n4tls_free(h->tls);
-    h->tls = NULL;
+  if (napi_check_object_type_tag(env, argv[0], &HANDLE_TAG, &tagged) != napi_ok || !tagged ||
+      napi_get_value_external(env, argv[0], &data) != napi_ok || data == NULL) {
+    return NULL;
+  }
+  handle *h = data;
+  if (h->in_call) {
+    h->free_pending = 1;
+  } else {
+    release(h);
   }
   return NULL;
 }
@@ -309,6 +390,9 @@ NAPI_MODULE_INIT(/* napi_env env, napi_value exports */) {
       {"free", NULL, free_tls, NULL, NULL, NULL, napi_default, NULL},
       {"opensslVersion", NULL, openssl_version, NULL, NULL, NULL, napi_default, NULL},
   };
-  napi_define_properties(env, exports, sizeof properties / sizeof properties[0], properties);
+  if (napi_define_properties(env, exports, sizeof properties / sizeof properties[0],
+                             properties) != napi_ok) {
+    return NULL;
+  }
   return exports;
 }

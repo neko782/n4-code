@@ -4,7 +4,7 @@ import * as NodeModule from "node:module";
 import * as NodeStream from "node:stream";
 import * as NodeTls from "node:tls";
 
-import { N4_TLS } from "./config.ts";
+import { N4_TLS, PSK_LEN } from "./config.ts";
 import {
   checkClientOptions,
   checkNegotiated,
@@ -74,7 +74,7 @@ function nodeEngine(
       cipher: socket.getCipher()?.standardName ?? "",
       identity: identity(),
     };
-    const violation = checkNegotiated(info);
+    const violation = checkNegotiated(info, { groupUnknown: role === "server" });
     if (violation) {
       socket.destroy();
       return finish(violation);
@@ -135,7 +135,9 @@ export const nodeTlsBackend: TlsBackend = {
           secureContext: NodeTls.createSecureContext(contextOptions),
           pskCallback: (_socket, presented) => {
             const psk = isValidIdentity(presented) ? options.lookup(presented) : undefined;
-            if (!psk) return null;
+            // An unknown id gets a random key, so the binder fails exactly like a wrong PSK and
+            // the alert never tells a prober which ids are paired.
+            if (psk?.length !== PSK_LEN) return NodeCrypto.randomBytes(PSK_LEN);
             identity = presented;
             return Buffer.from(psk);
           },

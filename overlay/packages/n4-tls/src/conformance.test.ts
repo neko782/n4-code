@@ -1,12 +1,18 @@
 // @effect-diagnostics nodeBuiltinImport:off - Real sockets, both backends and the openssl CLI.
 import * as NodeFS from "node:fs";
+import * as NodeModule from "node:module";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 
 import { afterEach, describe, expect, it } from "vite-plus/test";
 
 import { N4_TLS } from "./config.ts";
+import { checkNegotiated, type TlsBackend } from "./engine.ts";
+import type { NativeTls } from "./native.ts";
+import { nodeTlsBackend } from "./node.ts";
 import {
+  ADDON,
+  addonBuilt,
   backends,
   clientExchange,
   clientHandshake,
@@ -60,6 +66,82 @@ describe.each(pairs)("interop $name", ({ server, client }) => {
     await clientExchange(client, echo.port);
     echo.keys = new Map();
     await expect(clientExchange(client, echo.port)).rejects.toThrow();
+  });
+});
+
+async function clientHello(identity: string, psk: Uint8Array) {
+  let client: ReturnType<TlsBackend["client"]> | undefined;
+  const hello = await new Promise<Uint8Array>((resolve) => {
+    const ignore = () => undefined;
+    client = nodeTlsBackend.client(
+      { identity, psk },
+      { ciphertext: resolve, plaintext: ignore, secure: ignore, closed: ignore },
+    );
+  });
+  client?.close();
+  return hello;
+}
+
+/** Everything `server` sends back to one ClientHello for `identity` and `psk`, until it gives up. */
+async function serverReply(server: TlsBackend, identity: string, psk: Uint8Array) {
+  const hello = await clientHello(identity, psk);
+  const reply: Uint8Array[] = [];
+  await new Promise<void>((resolve) => {
+    const ignore = () => undefined;
+    const engine = server.server(
+      { lookup: (presented) => (presented === IDENTITY ? PSK : undefined) },
+      {
+        ciphertext: (bytes) => reply.push(bytes.slice()),
+        plaintext: ignore,
+        secure: ignore,
+        closed: () => resolve(),
+      },
+    );
+    engine.receive(hello);
+  });
+  return Buffer.concat(reply);
+}
+
+describe.each(backends())("$name server failure alerts", (server) => {
+  it("look the same for an unknown device and a wrong PSK", async () => {
+    const unknown = await serverReply(server, "stranger", PSK);
+    const wrongPsk = await serverReply(server, IDENTITY, new Uint8Array(32).fill(8));
+    expect(unknown.length).toBeGreaterThan(0);
+    expect(unknown).toEqual(wrongPsk);
+  });
+});
+
+describe.skipIf(!addonBuilt)("addon handles", () => {
+  it("survive being freed from inside their own lookup", async () => {
+    const binding = NodeModule.createRequire(import.meta.url)(ADDON) as NativeTls<object>;
+    const hello = await clientHello(IDENTITY, PSK);
+    let busy: unknown;
+    const handle: object = binding.serverNew!(N4_TLS.group, N4_TLS.ciphersuite, () => {
+      binding.free(handle);
+      try {
+        binding.takeOutput(handle);
+      } catch (error) {
+        busy = error;
+      }
+      return PSK;
+    });
+    binding.feed(handle, hello);
+    expect(() => binding.handshake(handle)).not.toThrow(/busy/);
+    expect(String(busy)).toMatch(/busy|closed/);
+    expect(() => binding.handshake(handle)).toThrow(/closed/);
+    binding.free(handle);
+  });
+});
+
+describe("negotiated policy check", () => {
+  const suite = N4_TLS.ciphersuite;
+  it("refuses a handshake without a group (psk_ke) unless the backend can't report one", () => {
+    expect(checkNegotiated({ group: "", cipher: suite })).toMatch(/no group/);
+    expect(checkNegotiated({ group: "", cipher: suite }, { groupUnknown: true })).toBeUndefined();
+    expect(checkNegotiated({ group: "X25519", cipher: suite }, { groupUnknown: true })).toMatch(
+      /X25519/,
+    );
+    expect(checkNegotiated({ group: N4_TLS.group, cipher: suite })).toBeUndefined();
   });
 });
 

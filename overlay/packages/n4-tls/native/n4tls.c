@@ -10,6 +10,7 @@
 
 #include <openssl/crypto.h>
 #include <openssl/err.h>
+#include <openssl/rand.h>
 #include <openssl/ssl.h>
 
 struct n4tls {
@@ -25,6 +26,7 @@ struct n4tls {
   size_t identity_len;
   unsigned char psk[N4TLS_MAX_PSK];
   size_t psk_len;
+  char group[64]; /* what n4tls_handshake insists was negotiated */
   char suite[64];
   char error[256];
 };
@@ -84,7 +86,12 @@ static int find_psk(SSL *ssl, const unsigned char *identity, size_t identity_len
   const SSL_CIPHER *cipher = configured_cipher(ssl, tls->suite);
   if (cipher == NULL) return 0;
   size_t psk_len = tls->lookup(tls->user, identity, identity_len, tls->psk, sizeof tls->psk);
-  if (psk_len == 0 || psk_len > sizeof tls->psk) return 0;
+  /* An unknown id gets a random key, so its binder fails exactly like a wrong PSK's: the alert
+   * never tells a prober which ids are paired. */
+  if (psk_len != N4TLS_SERVER_PSK_LEN) {
+    if (RAND_bytes(tls->psk, N4TLS_SERVER_PSK_LEN) != 1) return 0;
+    psk_len = N4TLS_SERVER_PSK_LEN;
+  }
   tls->psk_len = psk_len;
   *session = psk_session(tls, cipher);
   OPENSSL_cleanse(tls->psk, sizeof tls->psk);
@@ -96,13 +103,15 @@ static int find_psk(SSL *ssl, const unsigned char *identity, size_t identity_len
 }
 
 static n4tls *create(int is_server, const char *group, const char *ciphersuite) {
-  if (group == NULL || ciphersuite == NULL || strlen(ciphersuite) >= sizeof ((n4tls *)0)->suite) {
+  if (group == NULL || ciphersuite == NULL || strlen(group) >= sizeof ((n4tls *)0)->group ||
+      strlen(ciphersuite) >= sizeof ((n4tls *)0)->suite) {
     return NULL;
   }
   if (!OPENSSL_init_ssl(OPENSSL_INIT_NO_LOAD_CONFIG, NULL)) return NULL;
   n4tls *tls = OPENSSL_zalloc(sizeof *tls);
   if (tls == NULL) return NULL;
   tls->is_server = is_server;
+  snprintf(tls->group, sizeof tls->group, "%s", group);
   snprintf(tls->suite, sizeof tls->suite, "%s", ciphersuite);
 
   SSL_CTX *ctx = SSL_CTX_new(is_server ? TLS_server_method() : TLS_client_method());
@@ -185,9 +194,12 @@ void n4tls_free(n4tls *tls) {
 }
 
 int n4tls_feed(n4tls *tls, const unsigned char *data, size_t len) {
-  if (len > INT_MAX) return N4TLS_ERROR;
   if (len == 0) return 0;
-  return BIO_write(tls->in, data, (int)len) == (int)len ? 0 : N4TLS_ERROR;
+  if (len > INT_MAX || BIO_write(tls->in, data, (int)len) != (int)len) {
+    set_error(tls, "feed failed");
+    return N4TLS_ERROR;
+  }
+  return 0;
 }
 
 static int failed(n4tls *tls, int result, const char *fallback) {
@@ -209,9 +221,19 @@ int n4tls_handshake(n4tls *tls) {
   ERR_clear_error();
   int result = SSL_do_handshake(tls->ssl);
   if (result != 1) return failed(tls, result, "handshake failed");
-  /* Belt and braces: the session must rest on the external PSK, never on a certificate. */
+  /* Belt and braces: the session must rest on the external PSK, never on a certificate, and on
+   * the configured group and suite. psk_ke has no group, so it fails here too. */
   if (!SSL_session_reused(tls->ssl) || SSL_get0_peer_certificate(tls->ssl) != NULL) {
     snprintf(tls->error, sizeof tls->error, "handshake did not use the PSK");
+    return N4TLS_ERROR;
+  }
+  const char *group = SSL_get0_group_name(tls->ssl);
+  const SSL_CIPHER *cipher = SSL_get_current_cipher(tls->ssl);
+  const char *suite = cipher != NULL ? SSL_CIPHER_standard_name(cipher) : NULL;
+  if (group == NULL || strcmp(group, tls->group) != 0 || suite == NULL ||
+      strcmp(suite, tls->suite) != 0) {
+    snprintf(tls->error, sizeof tls->error, "negotiated %s with %s, not the configured policy",
+             group != NULL ? group : "no group", suite != NULL ? suite : "no suite");
     return N4TLS_ERROR;
   }
   tls->done = 1;
@@ -271,3 +293,7 @@ size_t n4tls_peer_identity(n4tls *tls, unsigned char *out, size_t cap) {
 const char *n4tls_openssl_version(void) { return OpenSSL_version(OPENSSL_VERSION); }
 
 const char *n4tls_last_error(n4tls *tls) { return tls->error; }
+
+void n4tls_cleanse(void *data, size_t len) {
+  if (data != NULL) OPENSSL_cleanse(data, len);
+}

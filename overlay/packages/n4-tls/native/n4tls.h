@@ -20,6 +20,8 @@ typedef size_t (*n4tls_psk_lookup)(void *user, const unsigned char *identity, si
 
 #define N4TLS_MAX_PSK 64
 #define N4TLS_MAX_IDENTITY 128
+/* A server's lookup must return exactly this many bytes; anything else counts as unknown. */
+#define N4TLS_SERVER_PSK_LEN 32
 
 /* Results of n4tls_handshake and n4tls_read. */
 #define N4TLS_WANT_INPUT 0
@@ -56,6 +58,8 @@ size_t n4tls_peer_identity(n4tls *tls, unsigned char *out, size_t cap);
 /* OpenSSL's version string, such as "OpenSSL 3.5.10 27 Jan 2026". */
 const char *n4tls_openssl_version(void);
 const char *n4tls_last_error(n4tls *tls);
+/* Zeroes key material in a way the compiler can't drop (OPENSSL_cleanse), for the wrappers. */
+void n4tls_cleanse(void *data, size_t len);
 
 #ifdef __cplusplus
 }

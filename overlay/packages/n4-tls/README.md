@@ -8,18 +8,23 @@ own here; this package configures OpenSSL and moves bytes.
 
 One definition, [`src/config.ts`](src/config.ts), used by every backend:
 
-| Setting        | Value                                        | Why                                                                                              |
-| -------------- | -------------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| Version        | TLS 1.3 only                                 | No legacy handshakes or renegotiation.                                                           |
-| Key exchange   | `psk_dhe_ke` with `SecP384r1MLKEM1024` only  | Forward secrecy that holds if either ECDH P-384 or ML-KEM-1024 holds. Never `psk_ke` (no FS).    |
-| Cipher suite   | `TLS_CHACHA20_POLY1305_SHA256` only          | Node's legacy `pskCallback` binds the PSK to SHA-256, so AES-256-GCM-SHA384 can't be used there. |
-| Authentication | The external PSK alone; no certificates      | Both ends are paired; the PSK proves both. A peer that presents a certificate is refused.        |
-| Tickets        | `SSL_OP_NO_TICKET`, no session cache, 0 sent | A stateless ticket resumes without the PSK, so revoking a device would not lock it out.          |
-| Early data     | Off                                          | No 0-RTT replay surface.                                                                         |
+| Setting        | Value                                       | Why                                                                                              |
+| -------------- | ------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| Version        | TLS 1.3 only                                | No legacy handshakes or renegotiation.                                                           |
+| Key exchange   | `psk_dhe_ke` with `SecP384r1MLKEM1024` only | Forward secrecy that holds if either ECDH P-384 or ML-KEM-1024 holds. Never `psk_ke` (no FS).    |
+| Cipher suite   | `TLS_CHACHA20_POLY1305_SHA256` only         | Node's legacy `pskCallback` binds the PSK to SHA-256, so AES-256-GCM-SHA384 can't be used there. |
+| Authentication | The external PSK alone; no certificates     | Both ends are paired; the PSK proves both. A peer that presents a certificate is refused.        |
+| Tickets        | `SSL_OP_NO_TICKET`, no session cache        | A stateless ticket resumes without the PSK, so revoking a device would not lock it out.          |
+| Early data     | Off                                         | No 0-RTT replay surface.                                                                         |
+
+The native driver sends no tickets. A `node:tls` server still sends one stateful ticket (a session
+id), but with no session cache on either end nothing can resume from it, with or without the PSK.
 
 After every handshake both ends check that the PSK was used, no certificate was seen, and the
-negotiated group and suite are the ones above (a `node:tls` server can't report its group; OpenSSL
-already refuses any other because it is the only one configured).
+negotiated group and suite are the ones above. A handshake with no group is `psk_ke` and fails the
+check. The one exception is a `node:tls` server, which can't report its group; there OpenSSL itself
+refuses `psk_ke` (its default leaves `SSL_OP_ALLOW_NO_DHE_KEX` off) and any other group, because
+only one is configured.
 
 The PSK identity is the device id (a random UUID) and travels in the clear in the ClientHello, so a
 network observer can tell which paired device is connecting, though not to what or with which key.

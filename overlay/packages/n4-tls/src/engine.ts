@@ -58,10 +58,15 @@ export function checkClientOptions(options: TlsClientOptions): void {
  * Every backend reports what it negotiated, and both ends refuse anything but the policy. The
  * backends are configured so nothing else can be negotiated; this catches a backend that isn't.
  */
-export function checkNegotiated(info: TlsInfo): string | undefined {
+export function checkNegotiated(
+  info: TlsInfo,
+  options: { readonly groupUnknown?: boolean } = {},
+): string | undefined {
   if (info.cipher !== N4_TLS.ciphersuite) return `negotiated ${info.cipher || "no suite"}`;
-  // node:tls servers can't report the group; their config allows only this one.
-  if (info.group !== "" && info.group !== N4_TLS.group) return `negotiated ${info.group}`;
+  // Only node:tls servers can't report the group (their config allows only this one). Anywhere
+  // else no group means psk_ke, which has no forward secrecy.
+  if (info.group === "" && options.groupUnknown === true) return undefined;
+  if (info.group !== N4_TLS.group) return `negotiated ${info.group || "no group"}`;
   return undefined;
 }
 
