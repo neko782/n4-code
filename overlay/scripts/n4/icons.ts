@@ -108,11 +108,7 @@ const channelOf = (file: string): Channel =>
       : "production";
 
 const shapeOf = (file: string): Shape =>
-  file.includes("-macos-")
-    ? "macos"
-    : file.includes("-ios-") || file.includes("apple-touch")
-      ? "square"
-      : "rounded";
+  file.includes("-macos-") ? "macos" : file.includes("-ios-") ? "square" : "rounded";
 
 interface Target {
   readonly file: string;
