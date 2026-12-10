@@ -26,7 +26,7 @@ const write = (relative: string, contents: string | Buffer) =>
 
 const T3_NAME = "T3 Code";
 const N4_NAME = N4_BRAND.displayName;
-const { appId, cliName, serviceName, urlScheme } = N4_BRAND;
+const { appId, cliName, homeDirName, serviceName, urlScheme } = N4_BRAND;
 const REPO_URL = `https://github.com/${N4_BRAND.releaseRepository}`;
 const INSTALL_URL = `${REPO_URL}#install`;
 
@@ -73,6 +73,19 @@ export const IDENTITY_REPLACEMENTS: ReadonlyArray<Replacement> = [
   ...r("scripts/smoke-cli-archive.ts", [
     ['"T3CODE_HOME is required"', '"no installed runtime was found"'],
     ['T3CODE_TELEMETRY_ENABLED: "false",', 'N4_TUNNEL: "off",'],
+  ]),
+  // Upstream builds Windows on Linux, where Electron cannot prepare the server's bytecode cache. N4
+  // builds it on Windows, and the cache adds one file per server chunk.
+  ...r("scripts/build-desktop-artifact.ts", [
+    ["WINDOWS_PACKAGED_PAYLOAD_FILE_LIMIT = 80;", "WINDOWS_PACKAGED_PAYLOAD_FILE_LIMIT = 200;"],
+  ]),
+  // The server inside a WSL distro keeps its data in N4's home there, as over SSH.
+  ...r("apps/desktop/src/wsl/DesktopWslEnvironment.ts", [
+    ["$HOME/.t3/wsl-runtime", `$HOME/${homeDirName}/wsl-runtime`],
+    ["${T3CODE_HOME:-}", "${N4CODE_HOME:-}"],
+  ]),
+  ...r("apps/desktop/src/backend/DesktopBackendConfiguration.ts", [
+    ["`T3CODE_HOME=${preflight.t3Home}`", "`N4CODE_HOME=${preflight.t3Home}`"],
   ]),
   ...r("apps/desktop/package.json", [
     ['"productName": "T3 Code (Beta)"', `"productName": "${N4_NAME}"`],
