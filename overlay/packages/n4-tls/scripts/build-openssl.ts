@@ -30,12 +30,12 @@ const TARGETS: Record<string, { configure: string; flags?: string[] }> = {
   "android-x86": { configure: "android-x86", flags: [`-D__ANDROID_API__=${ANDROID_API}`] },
   "ios-arm64": { configure: "ios64-xcrun", flags: ["-mios-version-min=15.1"] },
   "iossim-arm64": {
-    configure: "iossimulator-xcrun",
-    flags: ["-arch", "arm64", "-mios-simulator-version-min=15.1"],
+    configure: "iossimulator-arm64-xcrun",
+    flags: ["-mios-simulator-version-min=15.1"],
   },
   "iossim-x64": {
-    configure: "iossimulator-xcrun",
-    flags: ["-arch", "x86_64", "-mios-simulator-version-min=15.1"],
+    configure: "iossimulator-x86_64-xcrun",
+    flags: ["-mios-simulator-version-min=15.1"],
   },
 };
 
