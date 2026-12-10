@@ -1,0 +1,30 @@
+diff --git a/third-party-licenses.config.json b/third-party-licenses.config.json
+index 4d5b8f6138f5f69b40b42a2186fb2c1682978145..6bde87dda798062b97af9e3de44c35f948a1c956 100644
+--- a/third-party-licenses.config.json
++++ b/third-party-licenses.config.json
+@@ -1,5 +1,25 @@
+ {
+   "customNotices": [
++    {
++      "bundles": ["android", "desktop", "ios", "mobile", "web"],
++      "license": "MIT",
++      "name": "T3 Code",
++      "sourceUrl": "https://github.com/pingdotgg/t3code",
++      "noticeFile": "LICENSE"
++    },
++    {
++      "bundles": ["android", "desktop", "ios", "mobile"],
++      "license": "Apache-2.0",
++      "name": "OpenSSL",
++      "version": "3.5.10",
++      "sourceUrl": "https://github.com/openssl/openssl/tree/openssl-3.5.10",
++      "generatedNotices": [
++        {
++          "licenseId": "Apache-2.0",
++          "copyrights": ["Copyright (c) 1998-2025 The OpenSSL Project Authors"]
++        }
++      ]
++    },
+     {
+       "bundles": ["desktop", "mobile"],
+       "license": "MIT",
