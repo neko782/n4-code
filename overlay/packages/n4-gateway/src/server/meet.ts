@@ -4,13 +4,36 @@ import * as Context from "effect/Context";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
-import * as Ref from "effect/Ref";
+import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
+import * as Semaphore from "effect/Semaphore";
 
 import { N4_BRAND } from "@t3tools/n4-build";
 
 import type { DiscoverySecret } from "../discovery.ts";
 import { meetAnnounce } from "../meet.ts";
+import { N4Secrets } from "./devices.ts";
+
+const SEQ_SECRET = "n4-meet-seq";
+
+/**
+ * The directory keeps only strictly newer writes, so `seq` never goes back: it is the clock when
+ * that is ahead, else one past the last write. A clock that jumps back keeps advancing instead of
+ * stalling until the old record expires.
+ */
+export const nextMeetSeq = (last: number, now: number): number => Math.max(last + 1, now);
+
+const encodeSeq = (seq: number) => {
+  const bytes = new Uint8Array(8);
+  new DataView(bytes.buffer).setBigUint64(0, BigInt(seq));
+  return bytes;
+};
+
+const decodeSeq = (bytes: Uint8Array): number => {
+  if (bytes.length !== 8) return 0;
+  const seq = Number(new DataView(bytes.buffer, bytes.byteOffset).getBigUint64(0));
+  return Number.isSafeInteger(seq) ? seq : 0;
+};
 
 export class N4MeetError extends Schema.TaggedError<N4MeetError>()("N4MeetError", {
   cause: Schema.Defect(),
@@ -46,13 +69,31 @@ export const layerMeet = Layer.effect(
         announce: Effect.fn("N4Meet.announce")(() => Effect.void),
       });
     }
-    // The directory keeps only strictly newer writes, so two in one millisecond still advance.
-    const lastSeq = yield* Ref.make(0);
+    const secrets = yield* N4Secrets;
+    const seqLock = yield* Semaphore.make(1);
+    // Persisted before the write goes out, so a restart never reuses a seq the directory has seen.
+    const takeSeq = seqLock.withPermits(1)(
+      Effect.gen(function* () {
+        const last = Option.match(yield* secrets.get(SEQ_SECRET), {
+          onNone: () => 0,
+          onSome: decodeSeq,
+        });
+        const seq = nextMeetSeq(last, yield* Clock.currentTimeMillis);
+        yield* secrets.set(SEQ_SECRET, encodeSeq(seq));
+        return seq;
+      }),
+    );
     return N4Meet.of({
       enabled: true,
       announce: Effect.fn("N4Meet.announce")(function* (subject, urls, ttl) {
-        const now = yield* Clock.currentTimeMillis;
-        const seq = yield* Ref.updateAndGet(lastSeq, (last) => Math.max(last + 1, now));
+        const seq = yield* takeSeq.pipe(
+          Effect.catch((error) =>
+            Effect.logWarning("N4 directory sequence unavailable", { cause: error }).pipe(
+              Effect.as(undefined),
+            ),
+          ),
+        );
+        if (seq === undefined) return;
         yield* Effect.tryPromise({
           try: () =>
             meetAnnounce(meetUrl, {
