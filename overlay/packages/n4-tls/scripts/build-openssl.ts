@@ -2,6 +2,8 @@
 // @effect-diagnostics nodeBuiltinImport:off globalFetch:off globalConsole:off - A one-shot build step; plain Node keeps it easy to audit.
 // Static OpenSSL from the pinned official release: `node scripts/build-openssl.ts <target>...`
 // into out/openssl/<target>. Android needs ANDROID_NDK_ROOT; Windows runs in a VS developer shell.
+// `cli` builds this host's `openssl` command from the same source into out/openssl-cli/bin, for
+// the s_client/s_server policy tests.
 import * as NodeChildProcess from "node:child_process";
 import * as NodeCrypto from "node:crypto";
 import * as NodeFS from "node:fs";
@@ -89,16 +91,57 @@ function androidEnv(): NodeJS.ProcessEnv {
   };
 }
 
+const isBuilt = (out: string) => {
+  const stamp = NodePath.join(out, "VERSION");
+  return NodeFS.existsSync(stamp) && NodeFS.readFileSync(stamp, "utf8").trim() === OPENSSL_VERSION;
+};
+
 export async function buildOpenssl(target: string): Promise<string> {
+  const out = opensslDir(target);
+  if (isBuilt(out)) return out;
+  await configureAndMake(target, out, OPTIONS, ["build_libs"], (work, env) => {
+    NodeChildProcess.execFileSync(target.startsWith("win32") ? "nmake" : "make", ["install_dev"], {
+      cwd: work,
+      env,
+      stdio: "inherit",
+    });
+    // install_dev uses lib64 on some Linux hosts; callers expect lib.
+    const lib64 = NodePath.join(out, "lib64");
+    if (NodeFS.existsSync(lib64) && !NodeFS.existsSync(NodePath.join(out, "lib"))) {
+      NodeFS.renameSync(lib64, NodePath.join(out, "lib"));
+    }
+  });
+  return out;
+}
+
+export const opensslCliPath = (): string =>
+  NodePath.join(packageDir, "out", "openssl-cli", "bin", "openssl");
+
+/** The `openssl` command for this host, built from the pinned source with N4's options. */
+export async function buildOpensslCli(): Promise<string> {
+  // oxlint-disable-next-line t3code/no-global-process-runtime -- A build script with no Effect runtime.
+  const target = `${process.platform}-${process.arch}`;
+  const out = NodePath.dirname(NodePath.dirname(opensslCliPath()));
+  if (isBuilt(out)) return opensslCliPath();
+  const options = OPTIONS.filter((option) => option !== "no-apps");
+  await configureAndMake(target, out, options, ["build_programs"], (work) => {
+    NodeFS.mkdirSync(NodePath.dirname(opensslCliPath()), { recursive: true });
+    NodeFS.copyFileSync(NodePath.join(work, "apps", "openssl"), opensslCliPath());
+  });
+  return opensslCliPath();
+}
+
+async function configureAndMake(
+  target: string,
+  out: string,
+  options: ReadonlyArray<string>,
+  makeTargets: ReadonlyArray<string>,
+  install: (work: string, env: NodeJS.ProcessEnv) => void,
+): Promise<void> {
   const spec = TARGETS[target];
   if (!spec) throw new Error(`Unknown target ${target}. Known: ${Object.keys(TARGETS).join(" ")}`);
-  const out = opensslDir(target);
-  const stamp = NodePath.join(out, "VERSION");
-  if (NodeFS.existsSync(stamp) && NodeFS.readFileSync(stamp, "utf8").trim() === OPENSSL_VERSION)
-    return out;
-
   const tarball = await source();
-  const work = NodePath.join(packageDir, "out", "openssl-src", target);
+  const work = NodePath.join(packageDir, "out", "openssl-src", NodePath.basename(out), target);
   NodeFS.rmSync(work, { recursive: true, force: true });
   NodeFS.mkdirSync(work, { recursive: true });
   NodeChildProcess.execFileSync("tar", ["-xzf", tarball, "-C", work, "--strip-components=1"], {
@@ -110,28 +153,21 @@ export async function buildOpenssl(target: string): Promise<string> {
   const hidden = windows ? [] : ["-fPIC", "-fvisibility=hidden"];
   NodeChildProcess.execFileSync(
     "perl",
-    ["Configure", spec.configure, ...OPTIONS, ...hidden, ...(spec.flags ?? []), `--prefix=${out}`],
+    ["Configure", spec.configure, ...options, ...hidden, ...(spec.flags ?? []), `--prefix=${out}`],
     { cwd: work, env, stdio: "inherit" },
   );
   const make = windows ? "nmake" : "make";
   const jobs = windows
     ? []
     : [`-j${Math.max(2, (await import("node:os")).availableParallelism())}`];
-  NodeChildProcess.execFileSync(make, [...jobs, "build_libs"], {
+  NodeChildProcess.execFileSync(make, [...jobs, ...makeTargets], {
     cwd: work,
     env,
     stdio: "inherit",
   });
-  NodeChildProcess.execFileSync(make, ["install_dev"], { cwd: work, env, stdio: "inherit" });
-
-  // install_dev uses lib64 on some Linux hosts; callers expect lib.
-  const lib64 = NodePath.join(out, "lib64");
-  if (NodeFS.existsSync(lib64) && !NodeFS.existsSync(NodePath.join(out, "lib"))) {
-    NodeFS.renameSync(lib64, NodePath.join(out, "lib"));
-  }
-  NodeFS.writeFileSync(stamp, `${OPENSSL_VERSION}\n`);
+  install(work, env);
+  NodeFS.writeFileSync(NodePath.join(out, "VERSION"), `${OPENSSL_VERSION}\n`);
   NodeFS.rmSync(work, { recursive: true, force: true });
-  return out;
 }
 
 /**
@@ -184,13 +220,17 @@ if (import.meta.main) {
   const targets = process.argv.slice(2);
   if (targets.length === 0) {
     console.error(
-      `usage: build-openssl.ts <${[...Object.keys(TARGETS), "ios-xcframework"].join("|")}>...`,
+      `usage: build-openssl.ts <${[...Object.keys(TARGETS), "ios-xcframework", "cli"].join("|")}>...`,
     );
     process.exit(2);
   }
   for (const target of targets) {
     console.log(
-      target === "ios-xcframework" ? await buildIosXcframework() : await buildOpenssl(target),
+      target === "ios-xcframework"
+        ? await buildIosXcframework()
+        : target === "cli"
+          ? await buildOpensslCli()
+          : await buildOpenssl(target),
     );
   }
 }

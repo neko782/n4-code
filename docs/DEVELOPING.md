@@ -37,7 +37,9 @@ node tools/bump.ts [<rev>] [--channel nightly|stable] [--dir ../n4-code-bump] [-
   itself; any other conflict is named per patch and left as markers in the tree.
 - **export** writes the tree's whole change against the pin back into `overlay/` and `patches/`,
   deleting what no longer applies. Materialize then export gives no diff.
-- **bump** materializes at a newer upstream, typechecks the packages N4 touches, runs the N4 tests,
+- **bump** materializes at a newer upstream, typechecks the packages N4 touches, runs the N4 tests
+  (after building the pinned OpenSSL's `openssl` command, so the TLS policy tests run against
+  `s_client`/`s_server` 3.5 instead of skipping on a runner's older OpenSSL),
   `vp run i18n:check` and a rebrand dry run, and only then rewrites the lock (and, for nightly,
   `patches/`). A nightly bump also checks that the patches still apply at the stable pin and
   reports it without failing. The stable channel defaults to upstream's newest `vX.Y.Z` tag.

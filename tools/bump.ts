@@ -164,6 +164,9 @@ function affectedPackages(): string[] {
 
 if (checks) {
   for (const pkg of affectedPackages()) check(`typecheck ${pkg}`, NodePath.join(dir, pkg), vp, ["run", "typecheck"]);
+  // The TLS policy tests drive `openssl s_client`/`s_server` 3.5+; runners ship 3.0, so build the
+  // pinned release's CLI (packages/n4-tls/out/openssl-cli), which the tests prefer over PATH's.
+  check("OpenSSL CLI", dir, process.execPath, ["packages/n4-tls/scripts/build-openssl.ts", "cli"]);
   check(
     "N4 tests",
     dir,

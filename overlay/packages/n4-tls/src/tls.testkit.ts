@@ -24,8 +24,17 @@ export function backends(): ReadonlyArray<TlsBackend> {
   return addonBuilt ? [nodeTlsBackend, addonBackend(ADDON)] : [nodeTlsBackend];
 }
 
+/**
+ * The `openssl` command the policy tests drive: N4_OPENSSL_CLI, else the one built from N4's pinned
+ * source (`node scripts/build-openssl.ts cli`), else PATH's. The tests need 3.5 or newer.
+ */
+export const OPENSSL = (() => {
+  const built = NodePath.resolve(import.meta.dirname, "..", "out", "openssl-cli", "bin", "openssl");
+  return process.env.N4_OPENSSL_CLI || (NodeFS.existsSync(built) ? built : "openssl");
+})();
+
 export const opensslCli = (() => {
-  const result = NodeChildProcess.spawnSync("openssl", ["version"], { encoding: "utf8" });
+  const result = NodeChildProcess.spawnSync(OPENSSL, ["version"], { encoding: "utf8" });
   const match = /^OpenSSL (\d+)\.(\d+)/.exec(result.stdout ?? "");
   return match !== null && (Number(match[1]) > 3 || Number(match[2]) >= 5);
 })();
@@ -123,7 +132,7 @@ export interface CliResult {
 export function sClient(port: number, args: ReadonlyArray<string>): Promise<CliResult> {
   return new Promise((resolve) => {
     const child = NodeChildProcess.spawn(
-      "openssl",
+      OPENSSL,
       ["s_client", "-connect", `127.0.0.1:${port}`, "-tls1_3", "-ign_eof", ...args],
       { stdio: ["pipe", "pipe", "pipe"] },
     );
@@ -145,7 +154,7 @@ export interface SServer {
 export function sServer(args: ReadonlyArray<string>): Promise<SServer> {
   return new Promise((resolve, reject) => {
     const child = NodeChildProcess.spawn(
-      "openssl",
+      OPENSSL,
       ["s_server", "-accept", "127.0.0.1:0", "-tls1_3", "-naccept", "1", ...args],
       { stdio: ["pipe", "pipe", "pipe"] },
     );

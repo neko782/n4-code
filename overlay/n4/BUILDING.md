@@ -66,6 +66,9 @@ release, change the version and hash there.
   uses. Nothing to do by hand.
 - **iOS:** on macOS run `node packages/n4-tls/scripts/build-openssl.ts ios-xcframework` before
   `pod install` (or `expo prebuild`); the podspec fails without it.
+- **Policy tests:** `node packages/n4-tls/scripts/build-openssl.ts cli` builds the same release's
+  `openssl` command into `packages/n4-tls/out/openssl-cli/bin`. The `s_client`/`s_server` tests use
+  it (or `N4_OPENSSL_CLI`) before the one on PATH, and skip when none is 3.5 or newer.
 
 ## Building locally
 
