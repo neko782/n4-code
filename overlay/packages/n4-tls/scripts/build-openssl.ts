@@ -39,13 +39,12 @@ const TARGETS: Record<string, { configure: string; flags?: string[] }> = {
   },
 };
 
-// Only what TLS 1.3 needs; providers are linked in and no config file is ever read.
-const OPTIONS = [
+// Providers are linked in and no config file is ever read.
+const BASE_OPTIONS = [
   "no-shared",
   "no-module",
   "no-tests",
   "no-docs",
-  "no-apps",
   "no-legacy",
   "no-engine",
   "no-comp",
@@ -54,7 +53,42 @@ const OPTIONS = [
   "no-tls1_1",
   "no-dtls",
   "no-autoload-config",
+  // Compiled in as a default path; N4 never reads it, and a fixed value keeps builds reproducible.
+  "--openssldir=/nonexistent/n4-openssl",
 ];
+
+// The libraries the apps link: only what a TLS 1.3 PSK channel needs. The CLI keeps BASE_OPTIONS,
+// since s_client/s_server need sockets and the policy tests offer TLS 1.2 to be refused.
+const OPTIONS = [
+  ...BASE_OPTIONS,
+  "no-apps",
+  "no-quic",
+  "no-tls1_2",
+  "no-sock",
+  "no-srp",
+  "no-srtp",
+  "no-ct",
+  "no-ocsp",
+  "no-cms",
+  "no-cmp",
+  "no-ts",
+  "no-http",
+  "no-ui-console",
+  "no-async",
+  "no-dso",
+  "no-ec2m",
+  "no-dsa",
+  "no-dh",
+  "no-sm2",
+  "no-sm3",
+  "no-sm4",
+  "no-deprecated",
+];
+
+const HARDENING = {
+  unix: ["-fstack-protector-strong", "-D_FORTIFY_SOURCE=2"],
+  windows: ["-guard:cf", "-Qspectre"],
+};
 
 const packageDir = NodePath.resolve(import.meta.dirname, "..");
 
@@ -91,14 +125,27 @@ function androidEnv(): NodeJS.ProcessEnv {
   };
 }
 
-const isBuilt = (out: string) => {
-  const stamp = NodePath.join(out, "VERSION");
-  return NodeFS.existsSync(stamp) && NodeFS.readFileSync(stamp, "utf8").trim() === OPENSSL_VERSION;
-};
+/** Everything that shapes a build, so changing any of it rebuilds the cached copy. */
+const buildStamp = (configureArgs: ReadonlyArray<string>, makeTargets: ReadonlyArray<string>) =>
+  NodeCrypto.createHash("sha256")
+    .update(JSON.stringify([OPENSSL_VERSION, OPENSSL_SHA256, configureArgs, makeTargets]))
+    .digest("hex");
+
+const stampFile = (out: string) => NodePath.join(out, "BUILD");
+
+const isBuilt = (out: string, stamp: string) =>
+  NodeFS.existsSync(stampFile(out)) && NodeFS.readFileSync(stampFile(out), "utf8").trim() === stamp;
+
+function configureArgs(target: string, out: string, options: ReadonlyArray<string>): string[] {
+  const spec = TARGETS[target];
+  if (!spec) throw new Error(`Unknown target ${target}. Known: ${Object.keys(TARGETS).join(" ")}`);
+  const windows = target.startsWith("win32");
+  const flags = windows ? HARDENING.windows : ["-fPIC", "-fvisibility=hidden", ...HARDENING.unix];
+  return [spec.configure, ...options, ...flags, ...(spec.flags ?? []), `--prefix=${out}`];
+}
 
 export async function buildOpenssl(target: string): Promise<string> {
   const out = opensslDir(target);
-  if (isBuilt(out)) return out;
   await configureAndMake(target, out, OPTIONS, ["build_libs"], (work, env) => {
     NodeChildProcess.execFileSync(target.startsWith("win32") ? "nmake" : "make", ["install_dev"], {
       cwd: work,
@@ -122,9 +169,7 @@ export async function buildOpensslCli(): Promise<string> {
   // oxlint-disable-next-line t3code/no-global-process-runtime -- A build script with no Effect runtime.
   const target = `${process.platform}-${process.arch}`;
   const out = NodePath.dirname(NodePath.dirname(opensslCliPath()));
-  if (isBuilt(out)) return opensslCliPath();
-  const options = OPTIONS.filter((option) => option !== "no-apps");
-  await configureAndMake(target, out, options, ["build_programs"], (work) => {
+  await configureAndMake(target, out, BASE_OPTIONS, ["build_programs"], (work) => {
     NodeFS.mkdirSync(NodePath.dirname(opensslCliPath()), { recursive: true });
     NodeFS.copyFileSync(NodePath.join(work, "apps", "openssl"), opensslCliPath());
   });
@@ -138,8 +183,10 @@ async function configureAndMake(
   makeTargets: ReadonlyArray<string>,
   install: (work: string, env: NodeJS.ProcessEnv) => void,
 ): Promise<void> {
-  const spec = TARGETS[target];
-  if (!spec) throw new Error(`Unknown target ${target}. Known: ${Object.keys(TARGETS).join(" ")}`);
+  const args = configureArgs(target, out, options);
+  const stamp = buildStamp(args, makeTargets);
+  if (isBuilt(out, stamp)) return;
+  NodeFS.rmSync(out, { recursive: true, force: true });
   const tarball = await source();
   const work = NodePath.join(packageDir, "out", "openssl-src", NodePath.basename(out), target);
   NodeFS.rmSync(work, { recursive: true, force: true });
@@ -150,12 +197,11 @@ async function configureAndMake(
 
   const windows = target.startsWith("win32");
   const env = target.startsWith("android") ? androidEnv() : process.env;
-  const hidden = windows ? [] : ["-fPIC", "-fvisibility=hidden"];
-  NodeChildProcess.execFileSync(
-    "perl",
-    ["Configure", spec.configure, ...options, ...hidden, ...(spec.flags ?? []), `--prefix=${out}`],
-    { cwd: work, env, stdio: "inherit" },
-  );
+  NodeChildProcess.execFileSync("perl", ["Configure", ...args], {
+    cwd: work,
+    env,
+    stdio: "inherit",
+  });
   const make = windows ? "nmake" : "make";
   const jobs = windows
     ? []
@@ -166,49 +212,89 @@ async function configureAndMake(
     stdio: "inherit",
   });
   install(work, env);
-  NodeFS.writeFileSync(NodePath.join(out, "VERSION"), `${OPENSSL_VERSION}\n`);
+  NodeFS.writeFileSync(stampFile(out), `${stamp}\n`);
   NodeFS.rmSync(work, { recursive: true, force: true });
 }
 
 /**
- * OpenSSL.xcframework for the iOS module (N4Tls.podspec): libssl and libcrypto merged into one
- * static library per platform, device and simulator. macOS only.
+ * N4TlsNative.xcframework for the iOS module (N4Tls.podspec): n4tls.c pre-linked with libssl and
+ * libcrypto into one object per slice that exports only `_n4tls_*`, so OpenSSL's symbols can't
+ * clash with another copy in the app. macOS only.
  */
 export async function buildIosXcframework(): Promise<string> {
-  const out = NodePath.join(packageDir, "out", "openssl", "OpenSSL.xcframework");
-  const device = await buildOpenssl("ios-arm64");
-  const simulators = [await buildOpenssl("iossim-arm64"), await buildOpenssl("iossim-x64")];
-  const work = NodePath.join(packageDir, "out", "openssl-xcframework");
+  const out = NodePath.join(packageDir, "out", "openssl", "N4TlsNative.xcframework");
+  const work = NodePath.join(packageDir, "out", "n4tls-xcframework");
   NodeFS.rmSync(work, { recursive: true, force: true });
-  NodeFS.mkdirSync(NodePath.join(work, "simulator"), { recursive: true });
-  const merge = (dir: string, into: string) =>
-    NodeChildProcess.execFileSync("libtool", [
-      "-static",
+  NodeFS.mkdirSync(work, { recursive: true });
+  const nativeDir = NodePath.join(packageDir, "native");
+  const exportsFile = NodePath.join(work, "exports.txt");
+  NodeFS.writeFileSync(exportsFile, "_n4tls_*\n");
+  const headers = NodePath.join(work, "include");
+  NodeFS.mkdirSync(headers);
+  NodeFS.copyFileSync(NodePath.join(nativeDir, "n4tls.h"), NodePath.join(headers, "n4tls.h"));
+
+  const slice = async (target: string, sdk: string, arch: string) => {
+    const openssl = await buildOpenssl(target);
+    const run = (tool: string, args: ReadonlyArray<string>) =>
+      NodeChildProcess.execFileSync("xcrun", ["-sdk", sdk, tool, ...args], { stdio: "inherit" });
+    const object = NodePath.join(work, `${target}-n4tls.o`);
+    const minVersion = (TARGETS[target]?.flags ?? []).filter((flag) => flag.startsWith("-m"));
+    run("clang", [
+      "-arch",
+      arch,
+      ...minVersion,
+      "-O2",
+      "-fstack-protector-strong",
+      "-D_FORTIFY_SOURCE=2",
+      "-Wall",
+      "-Wextra",
+      "-Werror",
+      "-I",
+      NodePath.join(openssl, "include"),
+      "-c",
+      NodePath.join(nativeDir, "n4tls.c"),
       "-o",
-      into,
-      NodePath.join(dir, "lib", "libssl.a"),
-      NodePath.join(dir, "lib", "libcrypto.a"),
+      object,
     ]);
-  const deviceLib = NodePath.join(work, "libopenssl-device.a");
-  merge(device, deviceLib);
-  const simulatorParts = simulators.map((dir, index) => {
-    const part = NodePath.join(work, `libopenssl-sim-${index}.a`);
-    merge(dir, part);
-    return part;
-  });
-  const simulatorLib = NodePath.join(work, "simulator", "libopenssl.a");
-  NodeChildProcess.execFileSync("lipo", ["-create", ...simulatorParts, "-output", simulatorLib]);
+    const linked = NodePath.join(work, `${target}-linked.o`);
+    run("ld", [
+      "-r",
+      "-arch",
+      arch,
+      "-exported_symbols_list",
+      exportsFile,
+      object,
+      NodePath.join(openssl, "lib", "libssl.a"),
+      NodePath.join(openssl, "lib", "libcrypto.a"),
+      "-o",
+      linked,
+    ]);
+    const library = NodePath.join(work, `${target}-libn4tls.a`);
+    run("libtool", ["-static", "-o", library, linked]);
+    return library;
+  };
+
+  const deviceLib = await slice("ios-arm64", "iphoneos", "arm64");
+  const simulatorLib = NodePath.join(work, "simulator", "libn4tls.a");
+  NodeFS.mkdirSync(NodePath.dirname(simulatorLib));
+  NodeChildProcess.execFileSync("lipo", [
+    "-create",
+    await slice("iossim-arm64", "iphonesimulator", "arm64"),
+    await slice("iossim-x64", "iphonesimulator", "x86_64"),
+    "-output",
+    simulatorLib,
+  ]);
   NodeFS.rmSync(out, { recursive: true, force: true });
   NodeChildProcess.execFileSync("xcodebuild", [
     "-create-xcframework",
     "-library",
     deviceLib,
     "-headers",
-    NodePath.join(device, "include"),
+    headers,
     "-library",
     simulatorLib,
     "-headers",
-    NodePath.join(simulators[0]!, "include"),
+    headers,
     "-output",
     out,
   ]);
