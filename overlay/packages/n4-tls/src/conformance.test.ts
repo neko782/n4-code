@@ -1,0 +1,185 @@
+// @effect-diagnostics nodeBuiltinImport:off - Real sockets, both backends and the openssl CLI.
+import * as NodeFS from "node:fs";
+import * as NodeOS from "node:os";
+import * as NodePath from "node:path";
+
+import { afterEach, describe, expect, it } from "vite-plus/test";
+
+import { N4_TLS } from "./config.ts";
+import {
+  backends,
+  clientExchange,
+  clientHandshake,
+  IDENTITY,
+  opensslCli,
+  PSK,
+  PSK_HEX,
+  sClient,
+  sServer,
+  startEchoServer,
+  type EchoServer,
+} from "./tls.testkit.ts";
+
+const cleanups: Array<() => unknown> = [];
+afterEach(async () => {
+  for (const cleanup of cleanups.splice(0).reverse()) await cleanup();
+});
+
+async function echoServer(backend: Parameters<typeof startEchoServer>[0]): Promise<EchoServer> {
+  const server = await startEchoServer(backend);
+  cleanups.push(server.close);
+  return server;
+}
+
+const pairs = backends().flatMap((server) =>
+  backends().map((client) => ({ server, client, name: `${client.name} → ${server.name}` })),
+);
+
+describe.each(pairs)("interop $name", ({ server, client }) => {
+  it("negotiates the hybrid group and ChaCha20-Poly1305 with the PSK", async () => {
+    const echo = await echoServer(server);
+    const { info, reply } = await clientExchange(client, echo.port, { text: "ping" });
+    expect(info).toMatchObject({ group: N4_TLS.group, cipher: N4_TLS.ciphersuite });
+    expect(reply).toBe("echo:ping");
+    expect(echo.accepted).toEqual([
+      expect.objectContaining({ cipher: N4_TLS.ciphersuite, identity: IDENTITY }),
+    ]);
+  });
+
+  it("fails on a wrong PSK and on an unknown identity", async () => {
+    const echo = await echoServer(server);
+    await expect(
+      clientExchange(client, echo.port, { psk: new Uint8Array(32).fill(8) }),
+    ).rejects.toThrow();
+    await expect(clientExchange(client, echo.port, { identity: "stranger" })).rejects.toThrow();
+    expect(echo.received).toEqual([]);
+  });
+
+  it("locks out a device as soon as its PSK is removed", async () => {
+    const echo = await echoServer(server);
+    await clientExchange(client, echo.port);
+    echo.keys = new Map();
+    await expect(clientExchange(client, echo.port)).rejects.toThrow();
+  });
+});
+
+const sessionFile = () => {
+  const dir = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "n4-tls-"));
+  cleanups.push(() => NodeFS.rmSync(dir, { recursive: true, force: true }));
+  return NodePath.join(dir, "session.pem");
+};
+
+const psk = ["-psk_identity", IDENTITY, "-psk", PSK_HEX];
+
+describe.runIf(opensslCli).each(backends())("$name server against openssl s_client", (backend) => {
+  it("accepts the policy", async () => {
+    const echo = await echoServer(backend);
+    const result = await sClient(echo.port, [...psk, "-groups", N4_TLS.group]);
+    expect(result.output).toContain(`Negotiated TLS1.3 group: ${N4_TLS.group}`);
+    expect(result.output).toContain(`Cipher is ${N4_TLS.ciphersuite}`);
+    expect(result.output).toContain("echo:hi");
+  });
+
+  it.each([
+    ["another group", ["-groups", "X25519:secp384r1:X25519MLKEM768"]],
+    ["psk_ke with no shared group", ["-groups", "X25519", "-allow_no_dhe_kex"]],
+    ["an AES-256-only peer", ["-groups", N4_TLS.group, "-ciphersuites", "TLS_AES_256_GCM_SHA384"]],
+    ["TLS 1.2", ["-groups", N4_TLS.group, "-no_tls1_3"]],
+  ])("refuses %s", async (_name, args) => {
+    const echo = await echoServer(backend);
+    const result = await sClient(echo.port, [...psk, ...args]);
+    expect(result.code).not.toBe(0);
+    expect(result.output).not.toContain("echo:");
+    expect(echo.received).toEqual([]);
+  });
+
+  it("refuses a wrong PSK and an unknown identity", async () => {
+    const echo = await echoServer(backend);
+    const wrong = await sClient(echo.port, ["-psk_identity", IDENTITY, "-psk", "aa".repeat(32)]);
+    const unknown = await sClient(echo.port, ["-psk_identity", "stranger", "-psk", PSK_HEX]);
+    for (const result of [wrong, unknown]) {
+      expect(result.code).not.toBe(0);
+      expect(result.output).not.toContain("echo:");
+    }
+    expect(echo.received).toEqual([]);
+  });
+
+  it("never resumes from a ticket, so a revoked device can't get back in", async () => {
+    const echo = await echoServer(backend);
+    const file = sessionFile();
+    const first = await sClient(echo.port, [...psk, "-groups", N4_TLS.group, "-sess_out", file]);
+    expect(first.output).toContain("echo:hi");
+    echo.keys = new Map();
+    if (NodeFS.existsSync(file)) {
+      const resumed = await sClient(echo.port, ["-groups", N4_TLS.group, "-sess_in", file]);
+      expect(resumed.output).not.toContain("Reused, TLSv1.3");
+      expect(resumed.output).not.toContain("echo:");
+    }
+    expect(echo.received).toEqual(["hi\n"]);
+  });
+
+  it("accepts no early data", async () => {
+    const echo = await echoServer(backend);
+    const file = sessionFile();
+    const early = sessionFile().replace("session.pem", "early.txt");
+    NodeFS.writeFileSync(early, "early\n");
+    await sClient(echo.port, [...psk, "-groups", N4_TLS.group, "-sess_out", file]);
+    const results = [
+      await sClient(echo.port, [...psk, "-groups", N4_TLS.group, "-early_data", early]),
+    ];
+    if (NodeFS.existsSync(file)) {
+      results.push(
+        await sClient(echo.port, ["-groups", N4_TLS.group, "-sess_in", file, "-early_data", early]),
+      );
+    }
+    for (const result of results) expect(result.output).not.toContain("Early data was accepted");
+    expect(echo.received.some((text) => text.includes("early"))).toBe(false);
+  });
+});
+
+describe.runIf(opensslCli).each(backends())("$name client against openssl s_server", (backend) => {
+  const serve = async (args: ReadonlyArray<string>) => {
+    const server = await sServer(args);
+    cleanups.push(server.close);
+    return server;
+  };
+
+  it("completes with the policy", async () => {
+    const server = await serve([...psk, "-nocert", "-groups", N4_TLS.group]);
+    await expect(clientHandshake(backend, server.port)).resolves.toMatchObject({
+      group: N4_TLS.group,
+      cipher: N4_TLS.ciphersuite,
+    });
+  });
+
+  it.each([
+    ["only offers another group", [...psk, "-nocert", "-groups", "X25519"]],
+    ["only offers AES-256", [...psk, "-nocert", "-ciphersuites", "TLS_AES_256_GCM_SHA384"]],
+    ["has a different PSK", ["-psk_identity", IDENTITY, "-psk", "bb".repeat(32), "-nocert"]],
+    ["presents a certificate instead of the PSK", ["-groups", N4_TLS.group]],
+  ])("fails when the server %s", async (_name, args) => {
+    const extra = args.includes("-nocert") ? [] : certificateArgs();
+    const server = await serve([...args, ...extra]);
+    await expect(clientHandshake(backend, server.port)).rejects.toThrow();
+  });
+});
+
+function certificateArgs(): string[] {
+  const dir = NodePath.join(import.meta.dirname, "fixtures");
+  return ["-cert", NodePath.join(dir, "cert.pem"), "-key", NodePath.join(dir, "key.pem")];
+}
+
+it("uses the same PSK identity rules on both ends", async () => {
+  const [first] = backends();
+  expect(() =>
+    first!.client(
+      { identity: "bad identity", psk: PSK },
+      {
+        ciphertext: () => undefined,
+        plaintext: () => undefined,
+        secure: () => undefined,
+        closed: () => undefined,
+      },
+    ),
+  ).toThrow("bad PSK identity");
+});

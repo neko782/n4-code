@@ -1,0 +1,52 @@
+plugins {
+  id 'com.android.library'
+  // Applies Kotlin, expo-modules-core and the Pika compiler plugin Expo's typed returns need.
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'com.n4code.tls'
+version = '0.0.0'
+
+// OpenSSL per ABI, from the pinned official source (scripts/build-openssl.ts).
+def abiTargets = [
+  'arm64-v8a': 'android-arm64',
+  'armeabi-v7a': 'android-arm',
+  'x86_64': 'android-x64',
+  'x86': 'android-x86',
+]
+def requestedArchitectures = project.findProperty('reactNativeArchitectures')
+def abis = requestedArchitectures ? requestedArchitectures.split(',') as List : abiTargets.keySet() as List
+
+android {
+  namespace 'expo.modules.n4tls'
+
+  defaultConfig {
+    ndk {
+      abiFilters(*abis)
+    }
+    externalNativeBuild {
+      cmake {
+        arguments "-DN4_OPENSSL_ROOT=${file('../out/openssl').absolutePath}"
+      }
+    }
+  }
+
+  externalNativeBuild {
+    cmake {
+      path 'src/main/cpp/CMakeLists.txt'
+      version '3.22.1'
+    }
+  }
+}
+
+def buildOpenssl = tasks.register('n4BuildOpenssl', Exec) {
+  workingDir file('..')
+  environment 'ANDROID_NDK_ROOT', android.ndkDirectory.absolutePath
+  commandLine(['node', 'scripts/build-openssl.ts'] + abis.collect { abiTargets[it] })
+}
+
+tasks.configureEach { task ->
+  if (task.name.startsWith('configureCMake') || task.name.startsWith('buildCMake')) {
+    task.dependsOn(buildOpenssl)
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "platforms": ["apple", "android"],
+  "apple": {
+    "modules": ["N4TlsModule"],
+    "podspecPath": "N4Tls.podspec"
+  },
+  "android": {
+    "modules": ["expo.modules.n4tls.N4TlsModule"]
+  }
+}

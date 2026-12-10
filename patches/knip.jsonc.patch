@@ -1,8 +1,8 @@
 diff --git a/knip.jsonc b/knip.jsonc
-index 063b4e8e95bfa49fbfeff21fb6fd63ca97aedb82..75cffb7d584c7c1f10aa46ff5b1ff4eda7be2d35 100644
+index 063b4e8e95bfa49fbfeff21fb6fd63ca97aedb82..9921775f94a769fb73ca76e3e88ecca567846027 100644
 --- a/knip.jsonc
 +++ b/knip.jsonc
-@@ -165,6 +165,11 @@
+@@ -165,6 +165,16 @@
          "src/preload.mjs",
        ],
      },
@@ -10,6 +10,11 @@ index 063b4e8e95bfa49fbfeff21fb6fd63ca97aedb82..75cffb7d584c7c1f10aa46ff5b1ff4ed
 +      // Wrangler deploys src/worker.ts as the Worker entry (wrangler.jsonc).
 +      "entry": ["src/worker.ts!"],
 +      "ignoreDependencies": ["@cloudflare/workers-types"],
++    },
++    "packages/n4-tls": {
++      "includeEntryExports": true,
++      // electron.test.ts spawns Electron on the entry by path; the build scripts run by hand and in CI.
++      "entry": ["src/electron.entry.mjs", "scripts/*.ts"],
 +    },
      "infra/relay": {
        // Alchemy loads src/worker.ts as the Worker entry and reads its default export.

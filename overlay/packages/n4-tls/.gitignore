@@ -1,0 +1,4 @@
+out/
+native/node/build/
+android/build/
+android/.cxx/

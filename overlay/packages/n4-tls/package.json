@@ -1,0 +1,30 @@
+{
+  "name": "@t3tools/n4-tls",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "import": "./src/index.ts"
+    },
+    "./node": {
+      "types": "./src/node.ts",
+      "import": "./src/node.ts"
+    },
+    "./testkit": {
+      "types": "./src/tls.testkit.ts",
+      "import": "./src/tls.testkit.ts"
+    }
+  },
+  "scripts": {
+    "typecheck": "effect-tsgo tsrs --noEmit",
+    "test": "vp test run --config ../../vite.config.ts --dir .",
+    "build:addon": "node scripts/build-addon.ts",
+    "build:openssl": "node scripts/build-openssl.ts"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "node-gyp": "12.4.0",
+    "vite-plus": "catalog:"
+  }
+}
