@@ -269,15 +269,16 @@ export async function buildIosXcframework(): Promise<string> {
       "-o",
       linked,
     ]);
-    // CocoaPods wants the same file name in every slice.
-    const library = NodePath.join(work, target, "libn4tls.a");
+    // CocoaPods wants the same file name in every slice. Not libn4tls.a: macOS ignores case, so
+    // the linker would find the pod's own libN4Tls.a instead.
+    const library = NodePath.join(work, target, "libn4tls_native.a");
     NodeFS.mkdirSync(NodePath.dirname(library));
     run("libtool", ["-static", "-o", library, linked]);
     return library;
   };
 
   const deviceLib = await slice("ios-arm64", "iphoneos", "arm64");
-  const simulatorLib = NodePath.join(work, "simulator", "libn4tls.a");
+  const simulatorLib = NodePath.join(work, "simulator", "libn4tls_native.a");
   NodeFS.mkdirSync(NodePath.dirname(simulatorLib));
   NodeChildProcess.execFileSync("lipo", [
     "-create",
