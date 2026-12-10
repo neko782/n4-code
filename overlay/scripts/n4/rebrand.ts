@@ -231,24 +231,32 @@ export const IDENTITY_REPLACEMENTS: ReadonlyArray<Replacement> = [
       `"/Library/Managed Preferences/${appId}.plist"`,
     ],
     ['"SOFTWARE\\\\Policies\\\\T3Tools\\\\T3Code"', '"SOFTWARE\\\\Policies\\\\N4Code\\\\N4Code"'],
+    ["/Library/Application Support/T3Code/", "/Library/Application Support/N4Code/"],
+    ["Program Files\\\\T3Code\\\\", "Program Files\\\\N4Code\\\\"],
+    ['"/etc/t3code/policy.json"', `"/etc/${serviceName}/policy.json"`],
+  ]),
+  // The committer of stack rebases. `.invalid` can never be somebody's address or GitHub account.
+  ...r("packages/source-control-github/src/server/githubStackRebase.ts", [
+    ['"noreply@t3.codes"', `"noreply@${serviceName}.invalid"`],
+  ]),
+  // N4 has no T3 Connect, so nothing may suggest it.
+  ...r("packages/client-runtime/src/webhookAddress.ts", [
+    ['resolve(msg("Link this environment to T3 Connect for a public URL."))', "null"],
+  ]),
+  ...r("apps/server/src/cli/environment.ts", [
+    ["its T3 Connect, Tailscale, LAN", "its Tailscale, LAN"],
+  ]),
+  ...r("apps/server/src/cli/auth.ts", [
+    [
+      " A T3 Connect device's session takes the device's trust and other sessions with it; if approval for new devices is off, the device can connect again on its own.",
+      "",
+    ],
   ]),
   ...r("apps/server/src/auth/McpOAuth.ts", [
     [
       '"Outside MCP clients get app.t3.codes thread links"',
       `"Outside MCP clients get ${urlScheme}:// thread links"`,
     ],
-  ]),
-  ...r("apps/mobile/src/components/T3Wordmark.tsx", [
-    ['accessibilityLabel="T3"', 'accessibilityLabel="N4"'],
-  ]),
-  ...r("apps/web/src/components/sidebar/SidebarChrome.tsx", [
-    ['<T3Wordmark aria-label="T3"', '<T3Wordmark aria-label="N4"'],
-  ]),
-  ...r("apps/mobile/src/widgets/subscriptionUsageSnapshot.ts", [
-    ['{ app: "T3" }', '{ app: "N4" }'],
-  ]),
-  ...r("apps/mobile/src/features/settings/SettingsThreadRowsRouteScreen.tsx", [
-    ['text: "T3", color', 'text: "N4", color'],
   ]),
 ];
 
@@ -322,7 +330,7 @@ function rewriteCommandFiles(): number {
   return changed;
 }
 
-// Display name: user-visible "T3 Code" in every client and server source tree.
+// Display name: user-visible "T3 Code" and "T3" in everything a build ships.
 
 const DISPLAY_ROOTS = [
   "apps/web/src",
@@ -334,25 +342,61 @@ const DISPLAY_ROOTS = [
   "apps/desktop/scripts",
   "apps/desktop/gnome-extension",
   "apps/mobile/src",
+  "apps/mobile/modules",
   "apps/mobile/app.config.ts",
+  // The mobile app's catalogs hold this one's messages too.
+  "apps/mobile-nitro/src",
   "apps/desktop/src",
   "apps/server/src",
-  "packages/shared/src",
-  "packages/client-runtime/src",
-  "packages/contracts/src",
-  "packages/provider-core/src",
-  "packages/ssh/src",
+  "native/browser-secret",
+  "native/hyprland-snap-shot/src",
+  "native/kde-snap-shot/src",
   "scripts/build-desktop-artifact.ts",
 ];
+// Every package, so a provider or Git host upstream adds later is covered too.
+const displayRoots = () => [
+  ...DISPLAY_ROOTS,
+  ...NodeFS.readdirSync(at("packages"))
+    .filter((name) => !name.startsWith("n4-") && NodeFS.existsSync(at(`packages/${name}/src`)))
+    .map((name) => `packages/${name}/src`),
+];
+// Where checkNoT3Name looks: wider than the roots above, to catch what they miss.
+const SHIPPED_ROOTS = [
+  "apps/desktop",
+  "apps/mobile",
+  "apps/server/src",
+  "apps/web",
+  "native",
+  "packages",
+];
 const DISPLAY_EXTENSIONS = new Set([
+  ".c",
+  ".cjs",
+  ".html",
+  ".js",
+  ".json",
+  ".kt",
+  ".mjs",
+  ".nsh",
+  ".plist",
+  ".qml",
+  ".rs",
+  ".strings",
+  ".svg",
+  ".swift",
   ".ts",
   ".tsx",
-  ".mjs",
-  ".html",
   ".webmanifest",
-  ".json",
-  ".svg",
-  ".nsh",
+  ".xml",
+]);
+const NATIVE_EXTENSIONS = new Set([".c", ".kt", ".qml", ".rs", ".swift"]);
+const SKIPPED_DIRECTORIES = new Set([
+  "build",
+  "dist",
+  "node_modules",
+  "out",
+  "target",
+  "translations",
 ]);
 
 function* walk(relative: string): Generator<string> {
@@ -362,7 +406,7 @@ function* walk(relative: string): Generator<string> {
     return;
   }
   for (const entry of NodeFS.readdirSync(at(relative), { withFileTypes: true })) {
-    if (entry.name === "node_modules" || entry.name === "translations") continue;
+    if (SKIPPED_DIRECTORIES.has(entry.name)) continue;
     const child = NodePath.posix.join(relative, entry.name);
     if (entry.isDirectory()) yield* walk(child);
     else if (DISPLAY_EXTENSIONS.has(NodePath.extname(entry.name)) && !/\.test\./.test(entry.name))
@@ -382,32 +426,74 @@ const COMMAND_IN_SOURCE = new RegExp(
   "g",
 );
 
+// The product name, wrapped across JSX lines or URL-encoded too. T3's GitHub app keeps its name.
+const PRODUCT_NAME = /\bT3(\s+|%20)Code\b(?! for GitHub)/g;
+
+// T3's own services and people, and the `t3_*` agent tools, which keep their names.
+const NOT_N4 =
+  "(?:Code for GitHub|Connect|Chat|Tools|[Tt]eam|[Aa]ccount|relay|feedback|capability|(?:MCP )?tools?)\\b";
+
+// "T3" alone, for the app: "a T3 thread", "T3's browser", "Open T3", `"T3"`, <span>T3</span>.
+// Workflow files' `T3` global (`T3.step`, `= T3;`, `T3: {`) and PowerShell's `-Namespace T3 -Name` stay.
+const BARE_NAME = new RegExp(
+  [
+    `(?<![\\w.$@!/[\\\\-])T3(?=['’]s\\b|\\s+(?!${NOT_N4})[A-Za-z(]|[.,?]?["'\`](?!\\w))`,
+    "(?<=[A-Za-z] )T3(?=[.,?:](?:\\s|$))",
+    "(?<=>)T3(?=<)",
+  ].join("|"),
+  "g",
+);
+
+// Prose that tells the user what to set; the code's own `T3CODE_HOME` is set from it at startup.
+const HOME_VARIABLE_IN_PROSE = /\bT3CODE_HOME(?= and pair| \(or --base-dir\)|\)\.)/g;
+
+const CONNECT_HINT = " Link T3 Connect for a public URL.";
+
+/** The app's name alone, for native code: there `t3` is a type or a variable, never the command. */
+export const renameProduct = (text: string) =>
+  text.replaceAll(PRODUCT_NAME, "N4$1Code").replaceAll(BARE_NAME, "N4");
+
 export const renameDisplay = (text: string) =>
-  text
-    .split(T3_NAME)
-    .join(N4_NAME)
-    .replaceAll("T3 home", "N4 home")
+  renameProduct(text.replaceAll(CONNECT_HINT, ""))
+    .replaceAll(HOME_VARIABLE_IN_PROSE, "N4CODE_HOME")
+    .replaceAll("(~/.t3 by default)", `(~/${homeDirName} by default)`)
     .replaceAll("npx t3 ", `${cliName} `)
     // `up` sets up T3 Connect and LAN access; N4 pairs devices through its gateway instead.
     .replaceAll("`t3 up`", `\`${cliName} pair\``)
     .replaceAll(COMMAND_IN_SOURCE, cliName)
-    .replaceAll(/\b([Aa]) (?=`?(?:N4 |n4 |n4\.))/g, "$1n ");
+    .replaceAll(/(?<=\\n|\b)([Aa])(\s+)(?=`?(?:N4 |n4 |n4\.))/g, "$1n$2");
 
 // Translations glue their own words to the command ("t3-Befehl"), and hold no code.
 const COMMAND_IN_TRANSLATION = /(?<![\w./@:$-])t3(?![\w/:]|\.\w| chat| team)/g;
 
-export const renameTranslation = (text: string) => {
-  const renamed = text.split(T3_NAME).join(N4_NAME).replaceAll("npx t3 ", `${cliName} `);
+const PRODUCT_IN_TRANSLATION = /\bT3([ -])Code\b(?! for GitHub)/g;
+// "T3-Threads", "T3 スレッド", "T3s": the app, whatever word follows it.
+const BARE_IN_TRANSLATION = /\bT3(?=s?\b)(?![ -](?:Code for GitHub|Connect|Chat|Tools))/g;
+const T3_OWN = new RegExp(`\\bT3 (?!Connect|Chat|Tools)${NOT_N4}`);
+
+/** `english` is the message's renamed English: where it still names T3's team, so does the rest. */
+export const renameTranslation = (text: string, english = "") => {
+  const named = text
+    .replaceAll(PRODUCT_IN_TRANSLATION, "N4$1Code")
+    .replaceAll("T3CODE_HOME", "N4CODE_HOME")
+    .replaceAll("npx t3 ", `${cliName} `);
+  const renamed = T3_OWN.test(english) ? named : named.replaceAll(BARE_IN_TRANSLATION, "N4");
   // The branch prefix setting's example ("t3 or t3/ gives t3/add-search") is not the command.
   return renamed.includes("t3/") ? renamed : renamed.replaceAll(COMMAND_IN_TRANSLATION, cliName);
 };
 
+/** Drops the sentence that translates CONNECT_HINT, always the last one. */
+const withoutConnectHint = (text: string) =>
+  text.replace(/(?<=[.。])\s*[^.。]*T3 Connect[^.。]*[.。]?\s*$/, "");
+
 function rewriteDisplayNames(): number {
   let changed = 0;
-  for (const root of DISPLAY_ROOTS) {
+  for (const root of displayRoots()) {
     for (const file of walk(root)) {
       const before = read(file);
-      const after = renameDisplay(before);
+      const after = NATIVE_EXTENSIONS.has(NodePath.extname(file))
+        ? renameProduct(before)
+        : renameDisplay(before);
       if (after !== before) {
         write(file, after);
         changed += 1;
@@ -446,7 +532,12 @@ export function rekeyCatalog(input: {
     if (translation === undefined || JSON.stringify(translation) === JSON.stringify(english))
       continue;
     if (!translatedByRenamedEnglish.has(renamed))
-      translatedByRenamedEnglish.set(renamed, translation);
+      translatedByRenamedEnglish.set(
+        renamed,
+        JSON.stringify(english).includes(CONNECT_HINT)
+          ? renameDeep(translation, withoutConnectHint)
+          : translation,
+      );
   }
   const result: Catalog = {};
   for (const [key, english] of Object.entries(input.englishAfter)) {
@@ -454,7 +545,11 @@ export function rekeyCatalog(input: {
       key in input.localeBefore
         ? input.localeBefore[key]
         : translatedByRenamedEnglish.get(JSON.stringify(english));
-    result[key] = translation === undefined ? english : renameDeep(translation, renameTranslation);
+    const englishText = JSON.stringify(english);
+    result[key] =
+      translation === undefined
+        ? english
+        : renameDeep(translation, (text) => renameTranslation(text, englishText));
   }
   return result;
 }
@@ -488,6 +583,47 @@ function rekeyCatalogs(before: Map<string, Map<string, Catalog>>): void {
         `${JSON.stringify(catalog, null, 2)}\n`,
       );
     }
+  }
+}
+
+// Last check: a file type, folder or wording the rules above miss fails the build by name.
+
+const PRODUCT_LEFT = /\bT3(?:\s+|%20|-)Code\b(?! for GitHub)/;
+const COMMENT = /^\s*(?:\/\/|\/?\*|#|<!--)/;
+const BARE_LEFT = new RegExp(`\\bT3\\b(?![ -]${NOT_N4})`);
+// Written by writeLinuxMetainfo, and naming T3 Code on purpose.
+const NAMES_T3_CODE = /^packages\/n4-|\/src\/n4\/|\.metainfo\.xml$/;
+
+export function findT3Names(text: string, what: "source" | "catalog"): ReadonlyArray<string> {
+  return text
+    .split("\n")
+    .filter(
+      (line) =>
+        !COMMENT.test(line) &&
+        (PRODUCT_LEFT.test(line) || (what === "catalog" && BARE_LEFT.test(line))),
+    )
+    .map((line) => line.trim().slice(0, 160));
+}
+
+function checkNoT3Name(): void {
+  const left: string[] = [];
+  for (const root of SHIPPED_ROOTS) {
+    for (const file of walk(root)) {
+      if (NAMES_T3_CODE.test(file)) continue;
+      for (const line of findT3Names(read(file), "source")) left.push(`${file}: ${line}`);
+    }
+  }
+  for (const app of CATALOG_APPS) {
+    for (const [name, catalog] of readCatalogs(app)) {
+      const text = JSON.stringify(catalog, null, 2);
+      for (const line of findT3Names(text, name === "en.json" ? "catalog" : "source"))
+        left.push(`${app} ${name}: ${line}`);
+    }
+  }
+  if (left.length > 0) {
+    throw new Error(
+      `rebrand: T3's name is left in ${left.length} places:\n  ${left.slice(0, 40).join("\n  ")}`,
+    );
   }
 }
 
@@ -570,6 +706,7 @@ async function main(): Promise<void> {
   replaceMarkPaths(markPath);
   console.log(`rebrand: rendered ${await renderIcons(markPath)} icons`);
   writeLinuxMetainfo();
+  checkNoT3Name();
 }
 
 if (import.meta.main) await main();
