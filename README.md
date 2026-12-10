@@ -56,6 +56,16 @@ when a new version is out.
    The computer asks whether to allow the device and shows its code too. Allow only if the two
    codes match; a different code means someone else is in the middle.
 
+## Work on another machine over SSH
+
+In the desktop app, add an environment and choose SSH. N4 Code downloads its server to that machine's
+`~/.n4` and starts it; Linux (x64, arm64) and Apple silicon Macs work, and need only `tar` and `curl`
+or `wget`.
+
+To run the server yourself, unpack `n4-<version>-<platform>-<arch>.tar.gz` from the release and run
+`./n4 serve`, then `./n4 pair` in a second terminal to pair a device. `./n4 devices list` and
+`./n4 remote pause` control access.
+
 ## Stable and nightly
 
 - **Stable** follows T3 Code's stable releases, with N4's changes on top. Versions look like

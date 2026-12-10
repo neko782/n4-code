@@ -1,0 +1,71 @@
+name: Build N4 CLI archive
+description: >-
+  Rebrands the materialized ./t3code, stamps the release version, and builds and smoke-tests the
+  self-contained `n4` archive for this runner's platform. The desktop app downloads it onto machines
+  it reaches over SSH. Uploads it as the workflow artifact n4-cli-<platform>-<arch>.
+inputs:
+  version:
+    description: The N4 version (tools/release.ts)
+    required: true
+  platform:
+    description: linux or mac
+    required: true
+  arch:
+    description: x64 or arm64; must be the runner's own
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Setup Rust
+      uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master
+      with:
+        toolchain: stable
+
+    - name: Install patchelf
+      if: inputs.platform == 'linux'
+      shell: bash
+      run: command -v patchelf || { sudo apt-get update && sudo apt-get install -y patchelf; }
+
+    - name: Rebrand and stamp the version
+      shell: bash
+      working-directory: t3code
+      env:
+        VERSION: ${{ inputs.version }}
+      run: |
+        set -euo pipefail
+        node scripts/n4/rebrand.ts
+        node scripts/update-release-package-versions.ts "$VERSION"
+
+    # As upstream's release-desktop.yml, without its signing.
+    - name: Build the archive
+      shell: bash
+      working-directory: t3code
+      env:
+        VERSION: ${{ inputs.version }}
+        PLATFORM: ${{ inputs.platform }}
+        ARCH: ${{ inputs.arch }}
+      run: |
+        set -euo pipefail
+        vp run --filter t3 build
+        brand=production
+        if [[ "$VERSION" == *-nightly.* ]]; then brand=nightly; fi
+        node scripts/apply-web-brand-assets.ts "$brand" apps/server/dist/client
+        vp run build:resource-monitor
+        os="$PLATFORM"
+        if [ "$os" = mac ]; then os=darwin; fi
+        mkdir -p "apps/server/dist/resource-monitor/$os-$ARCH"
+        cp native/resource-monitor/target/release/t3-resource-monitor "apps/server/dist/resource-monitor/$os-$ARCH/"
+        node apps/server/scripts/cli.ts build-exe --verbose
+        rm -rf n4-cli
+        node scripts/build-cli-archive.ts --platform "$PLATFORM" --arch "$ARCH" --version "$VERSION" --output-dir n4-cli
+        node scripts/smoke-cli-archive.ts --archive n4-cli/* --expect-version "$VERSION"
+        ls -la n4-cli
+
+    - name: Upload
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        name: n4-cli-${{ inputs.platform }}-${{ inputs.arch }}
+        path: t3code/n4-cli/*.tar.gz
+        if-no-files-found: error
+        retention-days: 14
+        compression-level: 0

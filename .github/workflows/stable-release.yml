@@ -108,6 +108,48 @@ jobs:
           body: "A stable build or release step failed. Nothing was published; the last good stable release stays the latest."
           github-token: ${{ github.token }}
 
+  cli:
+    name: CLI ${{ matrix.label }}
+    needs: prepare
+    if: ${{ !github.event.repository.private }}
+    permissions:
+      contents: read
+      issues: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { label: Linux x64, os: ubuntu-24.04, platform: linux, arch: x64 }
+          - { label: Linux arm64, os: ubuntu-24.04-arm, platform: linux, arch: arm64 }
+          - { label: macOS arm64, os: macos-15, platform: mac, arch: arm64 }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          ref: ${{ needs.prepare.outputs.ref }}
+      - name: Materialize the stable pin
+        uses: ./.github/actions/materialize
+        with:
+          channel: stable
+      - name: Build
+        uses: ./.github/actions/build-cli
+        with:
+          version: ${{ needs.prepare.outputs.version }}
+          platform: ${{ matrix.platform }}
+          arch: ${{ matrix.arch }}
+      - name: Report the failure
+        if: failure()
+        uses: ./.github/actions/report-failure
+        with:
+          title: "N4 stable: build or release fails"
+          body: "A stable build or release step failed. Nothing was published; the last good stable release stays the latest."
+          github-token: ${{ github.token }}
+
   android:
     name: Android APK
     needs: prepare
@@ -176,7 +218,7 @@ jobs:
 
   release:
     name: Publish stable release
-    needs: [prepare, desktop, android, ios]
+    needs: [prepare, desktop, cli, android, ios]
     if: ${{ !github.event.repository.private }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30

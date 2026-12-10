@@ -33,8 +33,8 @@ that way. They use the workflow's own `GITHUB_TOKEN`.
 - **N4 nightly** (`nightly.yml`, daily): bumps `upstream.lock` to upstream `main` with
   `tools/bump.ts` and pushes it, or files "N4 nightly: …" and builds the last good pin. It also
   checks the patches at the stable pin and keeps one issue open while they don't apply. Then it
-  builds desktop (Linux AppImage, Windows NSIS, macOS dmg), Android and iOS, and publishes a
-  prerelease.
+  builds desktop (Linux AppImage, Windows NSIS, macOS dmg), the CLI archives (Linux x64 and arm64,
+  macOS arm64), Android and iOS, and publishes a prerelease.
 - **N4 stable** (`stable.yml`, daily): when upstream's latest release is newer than
   `upstream-stable.lock`, runs `tools/bump.ts --channel stable`. On success it commits the lock and
   starts **N4 stable release**; on failure it keeps one issue open and the previous stable stays
@@ -50,7 +50,7 @@ release. Rerunning a failed run reuses the same version and replaces assets.
 ## Release assets and URLs
 
 Each release carries the desktop installers with electron-updater metadata (`latest*.yml` or
-`nightly*.yml` plus blockmaps), `N4-Code-<version>.apk`, `N4-Code-<version>.ipa`, `n4-icon.png`,
+`nightly*.yml` plus blockmaps), `n4-<version>-<platform>-<arch>.tar.gz`, `N4-Code-<version>.apk`, `N4-Code-<version>.ipa`, `n4-icon.png`,
 `sidestore-<channel>.json` and `SHA256SUMS` over all of them.
 
 | What                     | URL                                                                                       |
@@ -77,8 +77,9 @@ it. Nightlies are pruned to the newest 10; stable releases are kept.
   installer. It installs over the old app only because every build is signed with the same key.
 - **iOS:** SideStore/AltStore update from the source. The app also shows a one-time notice per
   version with the release link.
-- **Server CLI:** the N4 build produces no CLI archive, so none is attached; npm self-update stays
-  off.
+- **Server CLI:** the desktop app installs the archive of its own version on machines it reaches over
+  SSH, so a release without the CLI archives breaks SSH there. `n4 update` follows the same
+  releases. npm self-update stays off.
 
 ## n4-meet directory
 
