@@ -18,6 +18,11 @@ runs:
       working-directory: t3code
       run: node scripts/n4/rebrand.ts
 
+    - name: Build OpenSSL for the N4 TLS module
+      shell: bash
+      working-directory: t3code
+      run: node packages/n4-tls/scripts/build-openssl.ts ios-xcframework
+
     - name: Prebuild
       shell: bash
       working-directory: t3code/apps/mobile

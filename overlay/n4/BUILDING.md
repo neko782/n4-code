@@ -50,10 +50,26 @@ To add N4 strings: run `vp run i18n:generate` in the app, translate the new keys
 run `node scripts/n4/i18n.ts collect` to copy them into `n4/i18n`, then export. Export skips the
 catalogs, so only `n4/i18n` reaches `n4-code`.
 
+## OpenSSL
+
+The gateway channel is OpenSSL's TLS 1.3 (`packages/n4-tls`). Every native build uses OpenSSL 3.5
+LTS from the official tarball, pinned by version and SHA-256 in
+`packages/n4-tls/scripts/build-openssl.ts`, built static with `perl` and `make` (`nmake` under a
+Visual Studio developer prompt on Windows) into `packages/n4-tls/out/`. To move to a new 3.5.x
+release, change the version and hash there.
+
+- **Desktop:** `node packages/n4-tls/scripts/build-addon.ts <platform>-<arch>` builds OpenSSL and
+  the Electron addon; the desktop build refuses to package without it.
+- **Android:** the module's Gradle build runs `build-openssl.ts` for each ABI with the NDK Gradle
+  uses. Nothing to do by hand.
+- **iOS:** on macOS run `node packages/n4-tls/scripts/build-openssl.ts ios-xcframework` before
+  `pod install` (or `expo prebuild`); the podspec fails without it.
+
 ## Building locally
 
 ```sh
 N4_BUILD=1 node scripts/n4/rebrand.ts     # rewrites this checkout; run it in a throwaway tree
+node packages/n4-tls/scripts/build-addon.ts linux-x64
 vp run dist:desktop:linux
 ```
 

@@ -45,6 +45,24 @@ runs:
         node scripts/n4/rebrand.ts
         node scripts/update-release-package-versions.ts "$VERSION"
 
+    # OpenSSL (pinned source) and the Electron addon the desktop's TLS runs on; packaging needs it.
+    - name: Build the N4 TLS addon
+      if: inputs.platform != 'win'
+      shell: bash
+      working-directory: t3code
+      env:
+        TARGET: ${{ inputs.platform == 'mac' && 'darwin' || 'linux' }}-${{ inputs.arch }}
+      run: node packages/n4-tls/scripts/build-addon.ts "$TARGET"
+
+    - name: Build the N4 TLS addon (Windows)
+      if: inputs.platform == 'win'
+      shell: cmd
+      working-directory: t3code
+      run: |
+        for /f "usebackq delims=" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath`) do set "VS=%%i"
+        call "%VS%\VC\Auxiliary\Build\vcvars64.bat" || exit /b 1
+        node packages\n4-tls\scripts\build-addon.ts win32-${{ inputs.arch }} || exit /b 1
+
     - name: Build unsigned desktop artifact
       shell: bash
       working-directory: t3code
