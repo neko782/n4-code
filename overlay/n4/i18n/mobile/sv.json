@@ -29,6 +29,7 @@
   "54012076139dd46f": "Det gick inte att lägga till backend.",
   "855574f363bac0fa": "Skanna koden från Inställningar → Delning och åtkomst eller kommandot t3 n4 pair",
   "e2308f51e089a1a7": "Valfritt",
+  "7272ddd9c2b1b7e7": "Letar efter servern. En server som precis har slagit på fjärråtkomst kan ta upp till en minut att dyka upp.",
   "02e7ab2a48381c25": "Anslutningen är end-to-end-krypterad. Ange serverns adress, till exempel LAN-adressen eller tunnel-URL:en, bara när den inte hittas av sig själv.",
   "29a07c4351753f34": "Det är ingen N4-parkopplingskod. Den börjar med n4pair:.",
   "a8aa0743a9571e3a": "Hittade ingen server för koden. Ange dess adress.",

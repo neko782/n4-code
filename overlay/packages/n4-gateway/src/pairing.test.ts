@@ -16,7 +16,13 @@ import type { CarrierSocket } from "./mux.ts";
 import { encodeMeetRecord, meetId, meetLocator, verifyMeetAnnounce } from "./meet.ts";
 import { discoverOnLan } from "./node/discovery.ts";
 import { pairRemote, startRemoteProxy } from "./node/remote.ts";
-import { gatewayUrlFromAddress } from "./remote.ts";
+import {
+  gatewayUrlFromAddress,
+  PAIR_LOCATE_INTERVAL_MS,
+  PAIR_LOCATE_WINDOW_MS,
+  pairRemoteWith,
+  RemoteAddressError,
+} from "./remote.ts";
 import { pairDevice } from "./pairDevice.ts";
 import { nodeTlsBackend } from "@t3tools/n4-tls/node";
 import {
@@ -51,6 +57,49 @@ describe("pairing codes", () => {
       "wss://a.trycloudflare.com/",
     );
     expect(() => gatewayUrlFromAddress("ftp://box")).toThrow();
+  });
+});
+
+describe("locating a server to pair with", () => {
+  const pairWith = (answers: ReadonlyArray<ReadonlyArray<string> | Error>) => {
+    let clock = 0;
+    const lookups: number[] = [];
+    const dialed: string[] = [];
+    const result = pairRemoteWith({
+      code: encodePairingCode(new Uint8Array(32).fill(3)),
+      name: "Phone",
+      backend: nodeTlsBackend,
+      createSocket: (url) => {
+        dialed.push(url);
+        throw new Error("dialed");
+      },
+      locate: async () => {
+        const answer = answers[Math.min(lookups.push(clock) - 1, answers.length - 1)]!;
+        if (answer instanceof Error) throw answer;
+        return answer;
+      },
+      now: () => clock,
+      sleep: async (ms) => {
+        clock += ms;
+      },
+    });
+    return { result, lookups, dialed };
+  };
+
+  it("keeps asking until a server that just came online announces the code", async () => {
+    const { result, lookups, dialed } = pairWith([[], new Error("offline"), ["wss://x.test/"]]);
+    await expect(result).rejects.toThrow("dialed");
+    expect(lookups).toEqual([0, PAIR_LOCATE_INTERVAL_MS, 2 * PAIR_LOCATE_INTERVAL_MS]);
+    expect(dialed).toHaveLength(1);
+    expect(dialed[0]).toMatch(/^wss:\/\/x\.test\//);
+  });
+
+  it("asks for an address once the search window has passed", async () => {
+    const { result, lookups, dialed } = pairWith([[]]);
+    await expect(result).rejects.toBeInstanceOf(RemoteAddressError);
+    expect(lookups.at(-1)).toBeLessThanOrEqual(PAIR_LOCATE_WINDOW_MS);
+    expect(lookups.at(-1)! + PAIR_LOCATE_INTERVAL_MS).toBeGreaterThan(PAIR_LOCATE_WINDOW_MS);
+    expect(dialed).toEqual([]);
   });
 });
 

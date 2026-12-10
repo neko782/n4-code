@@ -29,6 +29,7 @@
   "54012076139dd46f": "Échec de l’ajout du backend.",
   "855574f363bac0fa": "Scannez le code depuis Réglages → Partage et accès ou la commande t3 n4 pair",
   "e2308f51e089a1a7": "Facultatif",
+  "7272ddd9c2b1b7e7": "Recherche du serveur. Un serveur qui vient d'activer l'accès à distance peut mettre jusqu'à une minute à apparaître.",
   "02e7ab2a48381c25": "La connexion est chiffrée de bout en bout. Saisissez l’adresse du serveur, comme son adresse LAN ou son URL de tunnel, seulement s’il n’est pas trouvé automatiquement.",
   "29a07c4351753f34": "Ce n’est pas un code d’association N4. Il commence par n4pair:.",
   "a8aa0743a9571e3a": "Serveur introuvable pour ce code. Saisissez son adresse.",
