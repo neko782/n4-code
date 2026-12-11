@@ -1,0 +1,18 @@
+diff --git a/apps/server/src/cli/install.ts b/apps/server/src/cli/install.ts
+index 72c82480a28bf05a3e54f3d0e747a28d28fe467a..2cbcbe03da4383a403f0a1c0c8c4b85d1be8e25d 100644
+--- a/apps/server/src/cli/install.ts
++++ b/apps/server/src/cli/install.ts
+@@ -1,3 +1,4 @@
++import { n4InstalledRuntime } from "./n4Install.ts";
+ import * as HostProcess from "@t3tools/shared/HostProcess";
+ import { pathSetupCommand, resolveCommandPath } from "@t3tools/shared/shell";
+ import * as Console from "effect/Console";
+@@ -55,7 +56,7 @@ export const installCli = Effect.fn("cli.install.install")(function* () {
+   const platform = yield* HostProcess.Platform;
+   const environment = yield* HostProcess.Environment;
+   const home = yield* HostProcess.HomeDirectory;
+-  const runtime = yield* standaloneRuntime;
++  const runtime = yield* standaloneRuntime.pipe(Effect.flatMap(n4InstalledRuntime));
+   const windows = platform === "win32";
+   if (Option.isNone(runtime)) {
+     const script = windows

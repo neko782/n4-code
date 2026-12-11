@@ -176,6 +176,10 @@ export const IDENTITY_REPLACEMENTS: ReadonlyArray<Replacement> = [
     ["Keep using npx t3.", "Run it by that path instead."],
     ['"irm https://t3.codes/install.ps1 | iex"', `"${REPO_URL}/releases"`],
     ['"curl -fsSL https://t3.codes/install.sh | sh"', `"${REPO_URL}/releases"`],
+    [
+      "Only the standalone t3 can install itself.",
+      "Run this from the unpacked release folder, n4-${packageJson.version}-<platform>-<arch>.",
+    ],
     ["Use \\`${script}\\`, or", "Get it from ${script}, or"],
   ]),
   ...r("apps/server/src/cli/update.ts", [

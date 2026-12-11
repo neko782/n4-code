@@ -62,9 +62,11 @@ In the desktop app, add an environment and choose SSH. N4 Code downloads its ser
 `~/.n4` and starts it; Linux (x64, arm64) and Apple silicon Macs work, and need only `tar` and `curl`
 or `wget`.
 
-To run the server yourself, unpack `n4-<version>-<platform>-<arch>.tar.gz` from the release and run
-`./n4 serve`, then `./n4 pair` in a second terminal to pair a device. `./n4 devices list` and
-`./n4 remote pause` control access.
+To set up the server yourself, unpack `n4-<version>-<platform>-<arch>.tar.gz` from the release and run
+`./n4 install` in its folder. That copies it to `~/.n4` and adds the `n4` command, so you can delete
+the folder. Then run `n4 service install` to keep the server running in the background, and `n4 pair`
+to pair a device. `n4 devices list` and `n4 remote pause` control access. To try it without
+installing, run `./n4 serve`, then `./n4 pair` in a second terminal.
 
 ## Stable and nightly
 
