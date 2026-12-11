@@ -1,5 +1,5 @@
 diff --git a/apps/desktop/src/main.ts b/apps/desktop/src/main.ts
-index 740dd3c0822ee5a4f81ab8eac022bd92b1efb21e..f04d237b6319e851109a664c1b87231d06bdcec4 100644
+index 7e406a7b4090b3a28f3f979be1c331c15c84647b..f51e24fb73780763290007591f2a094a422904fd 100644
 --- a/apps/desktop/src/main.ts
 +++ b/apps/desktop/src/main.ts
 @@ -1,9 +1,11 @@
@@ -14,7 +14,7 @@ index 740dd3c0822ee5a4f81ab8eac022bd92b1efb21e..f04d237b6319e851109a664c1b87231d
  
  import * as NodeHttpClient from "@effect/platform-node/NodeHttpClient";
  import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
-@@ -63,6 +65,7 @@ import * as DesktopPreReadyFileSystem from "./app/DesktopPreReadyFileSystem.ts";
+@@ -64,6 +66,7 @@ import * as DesktopPreReadyFileSystem from "./app/DesktopPreReadyFileSystem.ts";
  import * as DesktopPreReadyPlatform from "./app/DesktopPreReadyPlatform.ts";
  import * as DesktopShellEnvironment from "./shell/DesktopShellEnvironment.ts";
  import * as DesktopSshEnvironment from "./ssh/DesktopSshEnvironment.ts";
@@ -22,11 +22,11 @@ index 740dd3c0822ee5a4f81ab8eac022bd92b1efb21e..f04d237b6319e851109a664c1b87231d
  import * as DesktopSshPasswordPrompts from "./ssh/DesktopSshPasswordPrompts.ts";
  import * as DesktopState from "./app/DesktopState.ts";
  import * as DesktopLegacyLocalStorage from "./app/DesktopLegacyLocalStorage.ts";
-@@ -154,6 +157,7 @@ const layerDesktopFoundation = Layer.mergeAll(
+@@ -155,6 +158,7 @@ const layerDesktopFoundation = Layer.mergeAll(
    DesktopAppSettings.layer,
    DesktopClientSettings.layer,
    DesktopConnectionCatalogStore.layer.pipe(Layer.provideMerge(DesktopSavedEnvironments.layer)),
 +  DesktopN4Remotes.layer,
    DesktopAssets.layer,
    DesktopPrimaryPaste.layer,
-   DesktopObservability.layer,
+   DesktopClockFormat.layer,
