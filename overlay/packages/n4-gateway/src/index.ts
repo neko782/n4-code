@@ -27,14 +27,22 @@ export {
 } from "./proxyCore.ts";
 export {
   gatewayUrlFromAddress,
+  listenForRemote,
+  loopbackOrigin,
+  movedRemote,
   pairRemoteFailure,
   pairRemoteWith,
+  pendingProxyMoves,
   RemoteAddressError,
+  remoteAnswersAt,
   remoteSessionOptions,
+  settleProxyMoves,
   type LocateGateway,
   type PairedRemote,
   type PairRemoteFailure,
   type PairRemoteWithOptions,
+  type ProxyListenOptions,
+  type ProxyMove,
   type RemoteSessionOptions,
   type SavedRemote,
 } from "./remote.ts";

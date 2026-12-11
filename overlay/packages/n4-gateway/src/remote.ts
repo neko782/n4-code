@@ -1,4 +1,4 @@
-// @effect-diagnostics extendsNativeError:off - Plain runtime shared with React Native, outside any Effect runtime.
+// @effect-diagnostics extendsNativeError:off globalTimers:off - Plain runtime shared with React Native, outside any Effect runtime.
 import type { TlsBackend } from "@t3tools/n4-tls";
 
 import type { DiscoverySecret } from "./discovery.ts";
@@ -24,6 +24,11 @@ export interface SavedRemote {
   readonly gatewayUrl: string;
   /** The loopback port the app reaches this server on; kept so saved environments stay valid. */
   readonly port: number;
+  /**
+   * Ports the proxy had to leave because another program held them, until the app's saved
+   * environment names `port` instead. Nothing may reach these.
+   */
+  readonly formerPorts?: ReadonlyArray<number>;
 }
 
 export class RemoteAddressError extends Error {
@@ -154,7 +159,7 @@ export interface RemoteSessionOptions {
   readonly backend: TlsBackend;
   readonly createSocket: (url: string) => CarrierSocket;
   readonly locate: LocateGateway;
-  /** The server was found at a new address; persist it. */
+  /** The server answered at a new address (its handshake succeeded there); persist it. */
   readonly onMoved?: ((gatewayUrl: string) => void) | undefined;
   /** The server rotated its directory key (after revoking another device); persist it. */
   readonly onDirectoryKey?: ((directoryKey: string) => void) | undefined;
@@ -162,7 +167,8 @@ export interface RemoteSessionOptions {
 
 /**
  * Session options for one saved server. A failed connect asks where the server is now and
- * retries there, so a changed address or tunnel hostname heals itself.
+ * retries there, so a changed address or tunnel hostname heals itself once a handshake there
+ * succeeds.
  */
 export function remoteSessionOptions(options: RemoteSessionOptions): ProxySessionOptions {
   let gatewayUrl = options.remote.gatewayUrl;
@@ -174,11 +180,14 @@ export function remoteSessionOptions(options: RemoteSessionOptions): ProxySessio
         kind: "directory",
         secret: hexToBytes(directoryKey),
       });
-      const moved = found.find((url) => url !== failedUrl);
-      if (moved === undefined) return undefined;
+      return found.find((url) => url !== failedUrl);
+    },
+    // Only an address the server proved itself at replaces the saved one: a discovery answer
+    // alone could be stale or replayed.
+    onRelocated: (moved) => {
+      if (moved === gatewayUrl) return;
       gatewayUrl = moved;
       options.onMoved?.(moved);
-      return moved;
     },
     createSocket: options.createSocket,
     backend: options.backend,
@@ -191,4 +200,82 @@ export function remoteSessionOptions(options: RemoteSessionOptions): ProxySessio
       options.onDirectoryKey?.(rotated);
     },
   };
+}
+
+export interface ProxyListenOptions {
+  /** Tries at the saved port before giving it up; a restarting app may still hold it briefly. */
+  readonly attempts?: number | undefined;
+  readonly retryDelayMs?: number | undefined;
+}
+
+/**
+ * Opens a saved server's loopback proxy on its saved port, or on a fresh one when something else
+ * holds that port. `moved` then says the app's saved address now reaches whatever holds the old
+ * port, not this app: the caller must point the saved environment at the new port, and must not
+ * let the app use the old one meanwhile.
+ */
+export async function listenForRemote<T extends { readonly port: number }>(
+  listen: (port: number) => Promise<T>,
+  savedPort: number,
+  options: ProxyListenOptions = {},
+): Promise<{ readonly proxy: T; readonly moved: boolean }> {
+  if (savedPort === 0) return { proxy: await listen(0), moved: false };
+  const attempts = Math.max(1, options.attempts ?? 4);
+  for (let attempt = 1; attempt <= attempts; attempt++) {
+    try {
+      return { proxy: await listen(savedPort), moved: false };
+    } catch {
+      if (attempt < attempts) {
+        await new Promise((resolve) => setTimeout(resolve, options.retryDelayMs ?? 250));
+      }
+    }
+  }
+  const proxy = await listen(0);
+  return { proxy, moved: proxy.port !== savedPort };
+}
+
+/** A move off a taken loopback port, as two loopback origins. Same shape as `N4ProxyMove`. */
+export interface ProxyMove {
+  readonly from: string;
+  readonly to: string;
+}
+
+export const loopbackOrigin = (port: number): string => `http://127.0.0.1:${port}`;
+
+/** Whether an environment address on loopback `port` names this saved server, moved or not. */
+export const remoteAnswersAt = (remote: SavedRemote, port: number): boolean =>
+  remote.port === port || (remote.formerPorts ?? []).includes(port);
+
+/** The moves saved environments may still need, oldest port first. */
+export const pendingProxyMoves = (remotes: ReadonlyArray<SavedRemote>): ProxyMove[] =>
+  remotes.flatMap((remote) =>
+    (remote.formerPorts ?? []).map((port) => ({
+      from: loopbackOrigin(port),
+      to: loopbackOrigin(remote.port),
+    })),
+  );
+
+/** `remote` after its proxy moved from its saved port to `port`. */
+export function movedRemote<R extends SavedRemote>(remote: R, port: number): R {
+  return {
+    ...remote,
+    port,
+    formerPorts: [...new Set([...(remote.formerPorts ?? []), remote.port])],
+  };
+}
+
+/** `remote` without the former ports `settled` moved its environment off. */
+export function settleProxyMoves<R extends SavedRemote>(
+  remote: R,
+  settled: ReadonlyArray<ProxyMove>,
+): R {
+  if (remote.formerPorts === undefined) return remote;
+  const done = new Set(settled.map((move) => `${move.from} ${move.to}`));
+  const to = loopbackOrigin(remote.port);
+  const formerPorts = remote.formerPorts.filter(
+    (port) => !done.has(`${loopbackOrigin(port)} ${to}`),
+  );
+  if (formerPorts.length === remote.formerPorts.length) return remote;
+  const { formerPorts: _dropped, ...rest } = remote;
+  return (formerPorts.length === 0 ? rest : { ...rest, formerPorts }) as R;
 }

@@ -15,6 +15,7 @@ import { useEnvironments } from "~/state/environments";
 import { useEnvironmentsWithScope } from "~/state/session";
 
 import { N4PairingApprovals } from "./N4PairingApprovals";
+import { repointMovedN4Servers } from "./proxyMoves";
 import { n4Environment } from "./state";
 
 const devicesAtom = environmentAtomList("web-n4-new-device", (environmentId) =>
@@ -25,6 +26,11 @@ const SEEN_KEY = "n4code:devices-seen-through";
 const SeenThrough = Schema.Record(Schema.String, Schema.Number);
 
 export function N4NewDeviceNotice() {
+  // Rides on this always-mounted N4 component so __root keeps a single N4 hook.
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- one-time startup repair of saved N4 addresses, outside React state
+  useEffect(() => {
+    if (isN4Build()) repointMovedN4Servers();
+  }, []);
   return isN4Build() ? <NewDeviceNotice /> : null;
 }
 

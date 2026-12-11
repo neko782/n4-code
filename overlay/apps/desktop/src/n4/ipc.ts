@@ -2,8 +2,9 @@ import {
   N4ForgetServerInput,
   N4PairServerInput,
   N4PairServerResult,
+  N4ProxyMove,
 } from "@t3tools/n4-gateway/desktop";
-import { webContents } from "electron";
+import { session, webContents } from "electron";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
@@ -14,6 +15,8 @@ import {
   N4_IDENTITY_FINGERPRINT_CHANNEL,
   N4_PAIR_SERVER_CHANNEL,
   N4_PAIRING_CODE_CHANNEL,
+  N4_PROXY_MOVES_CHANNEL,
+  N4_SETTLE_PROXY_MOVES_CHANNEL,
 } from "./channels.ts";
 import * as DesktopN4Remotes from "./DesktopN4Remotes.ts";
 
@@ -61,5 +64,33 @@ export const installN4Desktop = Effect.fn("desktop.n4.install")(function* () {
       }),
     }),
   );
+  yield* ipc.handle(
+    DesktopIpc.makeIpcMethod({
+      channel: N4_PROXY_MOVES_CHANNEL,
+      payload: Schema.Struct({}),
+      result: Schema.Array(N4ProxyMove),
+      handler: Effect.fn("desktop.ipc.n4.proxyMoves")(function* () {
+        return yield* remotes.proxyMoves;
+      }),
+    }),
+  );
+  yield* ipc.handle(
+    DesktopIpc.makeIpcMethod({
+      channel: N4_SETTLE_PROXY_MOVES_CHANNEL,
+      payload: Schema.Struct({ moves: Schema.Array(N4ProxyMove) }),
+      result: Schema.Void,
+      handler: Effect.fn("desktop.ipc.n4.settleProxyMoves")(function* ({ moves }) {
+        yield* remotes.settleProxyMoves(moves);
+      }),
+    }),
+  );
+  // Before any window loads: the app's saved address for a server must never reach a loopback
+  // port whose proxy this app doesn't run. Upstream registers no onBeforeRequest on this session.
+  session.defaultSession.webRequest.onBeforeRequest((details, callback) => {
+    void remotes.blocksRequest(details.url).then(
+      (cancel) => callback({ cancel }),
+      () => callback({ cancel: true }),
+    );
+  });
   yield* remotes.startSaved.pipe(Effect.forkDetach);
 });

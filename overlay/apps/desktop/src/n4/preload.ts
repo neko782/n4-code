@@ -6,6 +6,8 @@ import {
   N4_IDENTITY_FINGERPRINT_CHANNEL,
   N4_PAIR_SERVER_CHANNEL,
   N4_PAIRING_CODE_CHANNEL,
+  N4_PROXY_MOVES_CHANNEL,
+  N4_SETTLE_PROXY_MOVES_CHANNEL,
 } from "./channels.ts";
 
 let nextPairing = 0;
@@ -26,4 +28,6 @@ export const n4DesktopBridge: N4DesktopBridge = {
   identityFingerprint: (httpBaseUrl) =>
     ipcRenderer.invoke(N4_IDENTITY_FINGERPRINT_CHANNEL, { httpBaseUrl }),
   forgetServer: (httpBaseUrl) => ipcRenderer.invoke(N4_FORGET_SERVER_CHANNEL, { httpBaseUrl }),
+  proxyMoves: () => ipcRenderer.invoke(N4_PROXY_MOVES_CHANNEL, {}),
+  settleProxyMoves: (moves) => ipcRenderer.invoke(N4_SETTLE_PROXY_MOVES_CHANNEL, { moves }),
 };

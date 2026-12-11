@@ -22,6 +22,8 @@ import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http";
 import * as HttpApiClient from "effect/http-api/HttpApiClient";
 import type { Atom, AtomRegistry } from "effect/reactivity";
 
+export { repointN4Environments, type N4ProxyMove, type RepointN4Options } from "./proxyMoves.ts";
+
 const REQUEST_TIMEOUT_MS = 8_000;
 // The server holds a new pairing code for up to PAIRING_READY_WAIT (100 s) while its tunnel starts.
 const PAIRING_CODE_TIMEOUT_MS = 120_000;

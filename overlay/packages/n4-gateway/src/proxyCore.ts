@@ -78,6 +78,8 @@ export interface ProxySessionOptions {
   readonly onSessionClosed?: ((reason: string) => void) | undefined;
   /** After a failed connect: where the gateway is now, or undefined to give up. */
   readonly relocate?: ((failedUrl: string) => Promise<string | undefined>) | undefined;
+  /** The session opened at the address `relocate` gave: persist it only now. */
+  readonly onRelocated?: ((url: string) => void) | undefined;
 }
 
 export interface ProxySessions {
@@ -114,7 +116,9 @@ export function createProxySessions(options: ProxySessionOptions): ProxySessions
       connect(url).catch(async (error: unknown) => {
         const moved = await options.relocate?.(url).catch(() => undefined);
         if (moved === undefined || moved === url) throw error;
-        return connect(moved);
+        const live = await connect(moved);
+        options.onRelocated?.(moved);
+        return live;
       }),
     );
     opened.catch(() => {

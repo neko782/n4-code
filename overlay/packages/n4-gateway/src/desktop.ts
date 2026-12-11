@@ -45,6 +45,13 @@ export type N4PairServerResult = typeof N4PairServerResult.Type;
 /** Names a saved server by its loopback proxy address. */
 export const N4ForgetServerInput = Schema.Struct({ httpBaseUrl: Schema.String });
 
+/**
+ * A saved server's loopback proxy left its saved port because another program holds it. Both are
+ * loopback origins; the renderer repoints the environment from `from` to `to`.
+ */
+export const N4ProxyMove = Schema.Struct({ from: Schema.String, to: Schema.String });
+export type N4ProxyMove = typeof N4ProxyMove.Type;
+
 export interface N4DesktopBridge {
   /**
    * Pairs with a server and starts its loopback proxy. `onConfirmationCode` gets the code to
@@ -58,6 +65,10 @@ export interface N4DesktopBridge {
   readonly identityFingerprint: (httpBaseUrl: string) => Promise<string | null>;
   /** Stops the proxy behind a saved environment and drops its keys. */
   readonly forgetServer: (httpBaseUrl: string) => Promise<void>;
+  /** Saved addresses whose proxy had to move; the main process blocks the old ones meanwhile. */
+  readonly proxyMoves: () => Promise<ReadonlyArray<N4ProxyMove>>;
+  /** Tells the main process these moves' environments now use the new address. */
+  readonly settleProxyMoves: (moves: ReadonlyArray<N4ProxyMove>) => Promise<void>;
 }
 
 declare module "@t3tools/contracts" {

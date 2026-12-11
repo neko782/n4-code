@@ -20,4 +20,5 @@ export {
   startRemoteProxy,
   type PairRemoteOptions,
   type RemoteProxyOptions,
+  type RunningRemoteProxy,
 } from "./remote.ts";

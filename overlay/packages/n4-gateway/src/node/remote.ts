@@ -6,7 +6,9 @@ import type { DiscoverySecret } from "../discovery.ts";
 import type { CarrierSocket } from "../mux.ts";
 import {
   gatewayUrlFromAddress,
+  listenForRemote,
   pairRemoteWith,
+  type ProxyListenOptions,
   remoteSessionOptions,
   type PairRemoteWithOptions,
   type SavedRemote,
@@ -51,7 +53,7 @@ export function pairRemote(options: PairRemoteOptions) {
   });
 }
 
-export interface RemoteProxyOptions {
+export interface RemoteProxyOptions extends ProxyListenOptions {
   readonly remote: SavedRemote;
   readonly onMoved?: ((gatewayUrl: string) => void) | undefined;
   readonly onDirectoryKey?: ((directoryKey: string) => void) | undefined;
@@ -59,17 +61,25 @@ export interface RemoteProxyOptions {
   readonly lookup?: ((subject: DiscoverySecret) => Promise<ReadonlyArray<string>>) | undefined;
 }
 
-/** The loopback proxy for one saved server, on the port the app saved it under. */
-export function startRemoteProxy(options: RemoteProxyOptions): Promise<RunningClientProxy> {
-  return startClientProxy({
-    ...remoteSessionOptions({
-      remote: options.remote,
-      backend: defaultNodeBackend(),
-      createSocket,
-      locate: locateWith(options.discoveryPort, options.lookup),
-      onMoved: options.onMoved,
-      onDirectoryKey: options.onDirectoryKey,
-    }),
-    port: options.remote.port,
+export interface RunningRemoteProxy extends RunningClientProxy {
+  /** Something else held the saved port, so this proxy listens elsewhere; see `listenForRemote`. */
+  readonly moved: boolean;
+}
+
+/** The loopback proxy for one saved server, on the port the app saved it under if it can. */
+export async function startRemoteProxy(options: RemoteProxyOptions): Promise<RunningRemoteProxy> {
+  const sessionOptions = remoteSessionOptions({
+    remote: options.remote,
+    backend: defaultNodeBackend(),
+    createSocket,
+    locate: locateWith(options.discoveryPort, options.lookup),
+    onMoved: options.onMoved,
+    onDirectoryKey: options.onDirectoryKey,
   });
+  const { proxy, moved } = await listenForRemote(
+    (port) => startClientProxy({ ...sessionOptions, port }),
+    options.remote.port,
+    options,
+  );
+  return { ...proxy, moved };
 }

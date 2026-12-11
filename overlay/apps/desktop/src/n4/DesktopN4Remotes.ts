@@ -1,12 +1,20 @@
-// @effect-diagnostics nodeBuiltinImport:off - The device name comes from the OS hostname.
+// @effect-diagnostics nodeBuiltinImport:off globalTimers:off - The device name comes from the OS hostname; a loopback request waits a bounded time for the proxies.
 import * as NodeOS from "node:os";
 
-import type { N4PairServerInput, N4PairServerResult } from "@t3tools/n4-gateway/desktop";
+import type {
+  N4PairServerInput,
+  N4PairServerResult,
+  N4ProxyMove,
+} from "@t3tools/n4-gateway/desktop";
 import {
   decodePairingCode,
   deviceFingerprint,
   hexToBytes,
+  movedRemote,
   pairRemoteFailure,
+  pendingProxyMoves,
+  remoteAnswersAt,
+  settleProxyMoves as withoutSettledMoves,
   type PairedRemote,
   type SavedRemote,
 } from "@t3tools/n4-gateway";
@@ -33,6 +41,8 @@ const SavedRemoteSchema = Schema.Struct({
   directoryKey: Schema.String,
   gatewayUrl: Schema.String,
   port: Schema.Number,
+  /** Ports the proxy left because something else held them, until the renderer moves off them. */
+  formerPorts: Schema.optionalKey(Schema.Array(Schema.Number)),
 });
 
 const RemotesDocument = Schema.Struct({
@@ -48,6 +58,9 @@ const encodeDocument = Schema.encodeEffect(RemotesDocumentJson);
 const isLegacyDocument = Schema.is(
   Schema.fromJsonString(Schema.Struct({ identitySecret: Schema.String })),
 );
+
+// How long a loopback request waits for the saved proxies to start before it's decided anyway.
+const START_WAIT_MS = 10_000;
 
 export class DesktopN4RemotesError extends Schema.TaggedError<DesktopN4RemotesError>()(
   "DesktopN4RemotesError",
@@ -89,6 +102,18 @@ export class DesktopN4Remotes extends Context.Service<
     readonly forget: (httpBaseUrl: string) => Effect.Effect<void, DesktopN4RemotesError>;
     /** This desktop's fingerprint on the server behind a saved proxy, as that server lists it. */
     readonly identityFingerprint: (httpBaseUrl: string) => Effect.Effect<string | null>;
+    /** Saved addresses whose proxy now listens elsewhere, for the renderer to repoint. */
+    readonly proxyMoves: Effect.Effect<ReadonlyArray<N4ProxyMove>>;
+    /** The renderer no longer uses these moves' old addresses. */
+    readonly settleProxyMoves: (
+      moves: ReadonlyArray<N4ProxyMove>,
+    ) => Effect.Effect<void, DesktopN4RemotesError>;
+    /**
+     * Whether the app must not send `url`: a loopback port a saved server's proxy should own but
+     * doesn't, so whatever listens there would get its requests and credential. Waits (briefly)
+     * until the saved proxies have started.
+     */
+    readonly blocksRequest: (url: string) => Promise<boolean>;
   }
 >()("@t3tools/desktop/n4/DesktopN4Remotes") {}
 
@@ -103,7 +128,14 @@ const make = Effect.gen(function* () {
   const documentPath = environment.path.join(environment.stateDir, "n4-remotes.bin");
   const lock = yield* Semaphore.make(1);
   const runFork = Effect.runForkWith(yield* Effect.context());
-  const proxies = new Map<number, { readonly close: () => Promise<void> }>();
+  // By device id: a proxy may listen on a port other than the one its environment names.
+  const proxies = new Map<string, { readonly port: number; readonly close: () => Promise<void> }>();
+  // Saved servers' loopback ports whose proxy this app doesn't run; nothing may reach them.
+  const blockedPorts = new Set<number>();
+  let markStarted!: () => void;
+  const started = new Promise<void>((resolve) => {
+    markStarted = resolve;
+  });
 
   const read: Effect.Effect<RemotesDocument, DesktopN4RemotesError> = Effect.gen(function* () {
     if (!(yield* fileSystem.exists(documentPath))) return EMPTY;
@@ -142,7 +174,9 @@ const make = Effect.gen(function* () {
       })).pipe(Effect.ignore({ log: true })),
     );
 
-  const startProxy = Effect.fn("DesktopN4Remotes.startProxy")(function* (remote: SavedRemote) {
+  const startProxy = Effect.fn("DesktopN4Remotes.startProxy")(function* (
+    remote: typeof SavedRemoteSchema.Type,
+  ) {
     const running = yield* Effect.tryPromise({
       try: () =>
         startRemoteProxy({
@@ -153,14 +187,27 @@ const make = Effect.gen(function* () {
         }),
       catch: (cause) => new DesktopN4RemotesError({ operation: "start-proxy", cause }),
     });
-    proxies.set(running.port, running);
+    proxies.set(remote.deviceId, running);
+    if (!running.moved) return running;
+    // Something else holds the saved port. Never let the app use it: the proxy moves to a fresh
+    // port, and the environment keeps the old address until the renderer repoints it.
+    blockedPorts.add(remote.port);
+    yield* Effect.logWarning(
+      `N4: loopback port ${remote.port} for "${remote.serverName}" is held by another program; its proxy moved to port ${running.port}`,
+    );
+    yield* update((document) => ({
+      ...document,
+      remotes: document.remotes.map((saved) =>
+        saved.deviceId === remote.deviceId ? movedRemote(saved, running.port) : saved,
+      ),
+    })).pipe(Effect.tapError(() => closeProxy(remote.deviceId)));
     return running;
   });
 
-  const closeProxy = (port: number) =>
+  const closeProxy = (deviceId: string) =>
     Effect.promise(async () => {
-      const running = proxies.get(port);
-      proxies.delete(port);
+      const running = proxies.get(deviceId);
+      proxies.delete(deviceId);
       await running?.close();
     });
 
@@ -171,15 +218,26 @@ const make = Effect.gen(function* () {
   const startSaved = Effect.gen(function* () {
     if (!(yield* fileSystem.exists(documentPath))) return;
     const document = yield* read;
+    for (const remote of document.remotes) {
+      for (const port of remote.formerPorts ?? []) blockedPorts.add(port);
+    }
     yield* Effect.forEach(
-      document.remotes.filter((remote) => !proxies.has(remote.port)),
-      (remote) => startProxy(remote).pipe(Effect.ignore({ log: true })),
+      document.remotes.filter((remote) => !proxies.has(remote.deviceId)),
+      (remote) =>
+        startProxy(remote).pipe(
+          Effect.tapError(() => Effect.sync(() => blockedPorts.add(remote.port))),
+          Effect.ignore({ log: true }),
+        ),
       { discard: true },
     );
-  }).pipe(Effect.ignore({ log: true }), Effect.withSpan("DesktopN4Remotes.startSaved"));
+  }).pipe(
+    Effect.ignore({ log: true }),
+    Effect.ensuring(Effect.sync(() => markStarted())),
+    Effect.withSpan("DesktopN4Remotes.startSaved"),
+  );
 
   const unsave = (remote: SavedRemote) =>
-    closeProxy(remote.port).pipe(
+    closeProxy(remote.deviceId).pipe(
       Effect.andThen(
         update((document) => ({
           ...document,
@@ -215,7 +273,7 @@ const make = Effect.gen(function* () {
             yield* update((current) => ({
               ...current,
               remotes: [...current.remotes, remote],
-            })).pipe(Effect.tapError(() => closeProxy(running.port)));
+            })).pipe(Effect.tapError(() => closeProxy(draft.deviceId)));
             saved = { remote, origin: running.origin };
           }),
         );
@@ -267,10 +325,11 @@ const make = Effect.gen(function* () {
   const forget = Effect.fn("DesktopN4Remotes.forget")(function* (httpBaseUrl: string) {
     const port = Number(new URL(httpBaseUrl).port);
     if (!(yield* fileSystem.exists(documentPath).pipe(Effect.orElseSucceed(() => false)))) return;
-    yield* closeProxy(port);
+    const gone = (yield* read).remotes.filter((remote) => remoteAnswersAt(remote, port));
+    yield* Effect.forEach(gone, (remote) => closeProxy(remote.deviceId), { discard: true });
     yield* update((document) => ({
       ...document,
-      remotes: document.remotes.filter((remote) => remote.port !== port),
+      remotes: document.remotes.filter((remote) => !remoteAnswersAt(remote, port)),
     }));
   });
 
@@ -278,13 +337,42 @@ const make = Effect.gen(function* () {
     function* (httpBaseUrl: string) {
       if (!URL.canParse(httpBaseUrl)) return null;
       const port = Number(new URL(httpBaseUrl).port);
-      const remote = (yield* read).remotes.find((saved) => saved.port === port);
+      const remote = (yield* read).remotes.find((saved) => remoteAnswersAt(saved, port));
       return remote ? deviceFingerprint(remote.deviceId, hexToBytes(remote.psk)) : null;
     },
     Effect.orElseSucceed(() => null),
   );
 
-  return DesktopN4Remotes.of({ startSaved, pair, forget, identityFingerprint });
+  const proxyMoves = read.pipe(
+    Effect.map((document): ReadonlyArray<N4ProxyMove> => pendingProxyMoves(document.remotes)),
+    Effect.orElseSucceed((): ReadonlyArray<N4ProxyMove> => []),
+  );
+
+  // The old ports stay blocked until restart: whatever holds them may still be there.
+  const settleProxyMoves = (moves: ReadonlyArray<N4ProxyMove>) =>
+    update((document) => ({
+      ...document,
+      remotes: document.remotes.map((remote) => withoutSettledMoves(remote, moves)),
+    }));
+
+  const blocksRequest = async (url: string): Promise<boolean> => {
+    const parsed = URL.parse(url);
+    if (parsed === null || parsed.hostname !== "127.0.0.1") return false;
+    await Promise.race([started, new Promise((resolve) => setTimeout(resolve, START_WAIT_MS))]);
+    const secure = parsed.protocol === "https:" || parsed.protocol === "wss:";
+    const port = Number(parsed.port || (secure ? 443 : 80));
+    return blockedPorts.has(port);
+  };
+
+  return DesktopN4Remotes.of({
+    startSaved,
+    pair,
+    forget,
+    identityFingerprint,
+    proxyMoves,
+    settleProxyMoves,
+    blocksRequest,
+  });
 });
 
 // The macOS update notice rides along so main.ts keeps a single N4 layer hook.

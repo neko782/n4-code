@@ -5,14 +5,19 @@ import {
   deviceFingerprint,
   hexToBytes,
   isDeviceId,
+  listenForRemote,
   type LocateGateway,
+  movedRemote,
   pairRemoteFailure,
   type PairRemoteFailure,
   pairRemoteWith,
+  pendingProxyMoves,
   type ProxiedSocket,
   type ProxySessions,
+  remoteAnswersAt,
   remoteSessionOptions,
   type SavedRemote,
+  settleProxyMoves,
 } from "@t3tools/n4-gateway";
 import { N4_BRAND } from "@t3tools/n4-build";
 import { meetLocator } from "@t3tools/n4-gateway/meet";
@@ -48,6 +53,9 @@ const isSavedRemote = (value: unknown): value is SavedRemote => {
     typeof remote.gatewayUrl === "string" &&
     typeof remote.serverName === "string" &&
     typeof remote.port === "number" &&
+    (remote.formerPorts === undefined ||
+      (Array.isArray(remote.formerPorts) &&
+        remote.formerPorts.every((port) => typeof port === "number"))) &&
     !("serverPublicKey" in remote)
   );
 };
@@ -88,7 +96,7 @@ async function writeRemote(remote: SavedRemote, all: ReadonlyArray<SavedRemote>)
 export async function n4IdentityFingerprint(httpBaseUrl: string): Promise<string | null> {
   const port = loopbackPort(httpBaseUrl);
   if (port === undefined) return null;
-  const remote = (await readRemotes()).find((saved) => saved.port === port);
+  const remote = (await readRemotes()).find((saved) => remoteAnswersAt(saved, port));
   return remote ? deviceFingerprint(remote.deviceId, hexToBytes(remote.psk)) : null;
 }
 
@@ -121,12 +129,14 @@ const proxied = (socket: TcpConnection): ProxiedSocket => ({
 });
 
 interface RunningProxy {
-  readonly remote: SavedRemote;
+  readonly deviceId: string;
+  port: number;
   readonly sessions: ProxySessions;
   server: TcpServer | null;
 }
 
-const proxies = new Map<number, RunningProxy>();
+// By device id: a proxy may listen on a port other than the one its environment names.
+const proxies = new Map<string, RunningProxy>();
 
 function listen(
   port: number,
@@ -145,6 +155,42 @@ function listen(
   });
 }
 
+/** Listens for a saved server on its saved port, or elsewhere if another app holds that port. */
+async function listenFor(remote: SavedRemote, sessions: ProxySessions) {
+  const { proxy, moved } = await listenForRemote((port) => listen(port, sessions), remote.port);
+  if (moved) {
+    console.error(
+      `[n4] loopback port ${remote.port} is held by another app; the proxy moved to ${proxy.port}`,
+    );
+    try {
+      await update(remote.deviceId, (saved) => movedRemote(saved, proxy.port));
+    } catch (error) {
+      proxy.server.close();
+      throw error;
+    }
+    void repointMoved();
+  }
+  return proxy;
+}
+
+/** Repoints saved environments still naming a port their proxy had to leave. */
+async function repointMoved(): Promise<void> {
+  const moves = pendingProxyMoves(await readRemotes());
+  if (moves.length === 0) return;
+  try {
+    const { repointMovedN4Servers } = await import("./proxyMoves");
+    const settled = await repointMovedN4Servers(moves);
+    for (const remote of await readRemotes()) {
+      await update(remote.deviceId, (saved) => settleProxyMoves(saved, settled));
+    }
+    if (settled.length < moves.length) {
+      console.error("[n4] a saved server's loopback port is taken; its environment was disabled");
+    }
+  } catch (error) {
+    console.error("[n4] could not repoint moved servers", error);
+  }
+}
+
 async function startProxy(remote: SavedRemote): Promise<number> {
   const sessions = createProxySessions(
     remoteSessionOptions({
@@ -160,19 +206,25 @@ async function startProxy(remote: SavedRemote): Promise<number> {
       },
     }),
   );
-  const { server, port } = await listen(remote.port, sessions);
-  const running: RunningProxy = { remote: { ...remote, port }, sessions, server };
+  const { server, port } = await listenFor(remote, sessions);
+  const running: RunningProxy = { deviceId: remote.deviceId, port, sessions, server };
   server.on("close", () => {
     running.server = null;
   });
-  proxies.set(port, running);
+  proxies.set(remote.deviceId, running);
   return port;
 }
 
-async function persist(deviceId: string, change: Partial<SavedRemote>): Promise<void> {
+async function update(deviceId: string, change: (remote: SavedRemote) => SavedRemote) {
   const remotes = await readRemotes();
   const remote = remotes.find((entry) => entry.deviceId === deviceId);
-  if (remote) await writeRemote({ ...remote, ...change }, remotes);
+  if (remote === undefined) return;
+  const changed = change(remote);
+  if (changed !== remote) await writeRemote(changed, remotes);
+}
+
+async function persist(deviceId: string, change: Partial<SavedRemote>): Promise<void> {
+  await update(deviceId, (remote) => ({ ...remote, ...change }));
 }
 
 /**
@@ -180,17 +232,27 @@ async function persist(deviceId: string, change: Partial<SavedRemote>): Promise<
  * WebSocket is likely dead) and relisten where the OS closed the loopback listener.
  */
 function handleResume(): void {
-  for (const [port, running] of proxies) {
-    running.sessions.reset("app resumed");
-    if (running.server === null) {
-      void listen(port, running.sessions).then(({ server }) => {
-        running.server = server;
-        server.on("close", () => {
-          running.server = null;
-        });
+  void (async () => {
+    const remotes = await readRemotes();
+    for (const running of proxies.values()) {
+      running.sessions.reset("app resumed");
+      const remote = remotes.find((saved) => saved.deviceId === running.deviceId);
+      if (running.server !== null || remote === undefined) continue;
+      // Another app may have taken the port while this one was suspended.
+      const { server, port } = await listenFor(
+        { ...remote, port: running.port },
+        running.sessions,
+      ).catch((error: unknown) => {
+        console.error("[n4] could not reopen a loopback proxy", error);
+        return { server: null, port: running.port };
+      });
+      running.port = port;
+      running.server = server;
+      server?.on("close", () => {
+        running.server = null;
       });
     }
-  }
+  })();
 }
 
 /** Reopens the proxy of every saved server so saved environments reconnect; returns a disposer. */
@@ -207,8 +269,13 @@ export function installN4Proxies(): () => void {
     await whenProtectedDataAvailable();
     await dropLegacyRemotes();
     for (const remote of await readRemotes()) {
-      if (!proxies.has(remote.port)) await startProxy(remote).catch(() => undefined);
+      if (proxies.has(remote.deviceId)) continue;
+      await startProxy(remote).catch((error: unknown) => {
+        console.error(`[n4] could not open the loopback proxy for "${remote.serverName}"`, error);
+      });
     }
+    // A move a previous run didn't finish repointing.
+    await repointMoved();
   })();
   return () => {
     subscription.remove();
@@ -268,7 +335,7 @@ export async function pairN4Server(input: {
         try {
           await writeRemote(remote, [...(await readRemotes()), remote]);
         } catch (error) {
-          await closeProxy(port);
+          await closeProxy(remote.deviceId);
           throw error;
         }
         saved = remote;
@@ -297,9 +364,9 @@ export async function pairN4Server(input: {
   }
 }
 
-async function closeProxy(port: number): Promise<void> {
-  const running = proxies.get(port);
-  proxies.delete(port);
+async function closeProxy(deviceId: string): Promise<void> {
+  const running = proxies.get(deviceId);
+  proxies.delete(deviceId);
   running?.sessions.reset("proxy stopped");
   running?.server?.close();
 }
@@ -308,10 +375,10 @@ async function closeProxy(port: number): Promise<void> {
 export async function forgetN4Server(httpBaseUrl: string): Promise<void> {
   const port = loopbackPort(httpBaseUrl);
   if (port === undefined) return;
-  await closeProxy(port);
   const remotes = await readRemotes();
-  const gone = remotes.find((remote) => remote.port === port);
+  const gone = remotes.find((remote) => remoteAnswersAt(remote, port));
   if (!gone) return;
+  await closeProxy(gone.deviceId);
   const kept = remotes.filter((remote) => remote !== gone);
   await SecureStore.deleteItemAsync(remoteKey(gone.deviceId), STORE_OPTIONS);
   await SecureStore.setItemAsync(
