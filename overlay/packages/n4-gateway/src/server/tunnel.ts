@@ -1,6 +1,7 @@
 import * as Clock from "effect/Clock";
 import * as Config from "effect/Config";
 import * as Context from "effect/Context";
+import * as Deferred from "effect/Deferred";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as FiberHandle from "effect/FiberHandle";
@@ -52,6 +53,10 @@ const QUICK_TUNNEL_EDGE = "trycloudflare.com";
 const PROBE_INTERVAL = Duration.seconds(2);
 // Once new codes no longer wait, the probe only keeps the status honest.
 const LATE_PROBE_INTERVAL = Duration.seconds(30);
+// cloudflared can stay up after losing the edge (say, across a VPN reconnect) while its quick
+// tunnel's hostname stops existing. A confirmed tunnel that fails this many probes in a row is
+// restarted. Only a confirmed one: if the probe never worked here, it proves nothing.
+const STALLED_AFTER_FAILURES = 3;
 const REGISTERED = /\bRegistered tunnel connection\b/i;
 const FORCE_KILL_AFTER = Duration.seconds(5);
 // A connector that stayed up this long was healthy, so its next crash restarts without delay.
@@ -152,14 +157,25 @@ export const runTunnel = Effect.fn("N4Tunnel.run")(function* (gatewayPort: numbe
     : ["tunnel", "--no-autoupdate", "--url", `http://127.0.0.1:${gatewayPort}`];
   const namedUrl = Option.map(config.hostname, gatewayUrlForHost);
 
-  const confirm = Effect.fn("N4Tunnel.confirm")(function* (url: string) {
-    while (!(yield* probe(url, named ? undefined : QUICK_TUNNEL_EDGE))) {
+  const connectHost = named ? undefined : QUICK_TUNNEL_EDGE;
+  const confirm = Effect.fn("N4Tunnel.confirm")(function* (
+    url: string,
+    stalled: Deferred.Deferred<void>,
+  ) {
+    while (!(yield* probe(url, connectHost))) {
       const { status } = yield* Ref.get(reach);
       yield* Effect.sleep(isReachPending(status) ? PROBE_INTERVAL : LATE_PROBE_INTERVAL);
     }
     yield* FiberHandle.clear(readyWindow);
     yield* Ref.set(reach, { url, status: "ready" });
     yield* publish;
+    let failures = 0;
+    while (failures < STALLED_AFTER_FAILURES) {
+      yield* Effect.sleep(LATE_PROBE_INTERVAL);
+      failures = (yield* probe(url, connectHost)) ? 0 : failures + 1;
+    }
+    yield* Effect.logWarning("N4 tunnel stopped answering; restarting cloudflared", { url });
+    yield* Deferred.succeed(stalled, undefined);
   });
 
   const runOnce = Effect.scoped(
@@ -177,6 +193,7 @@ export const runTunnel = Effect.fn("N4Tunnel.run")(function* (gatewayPort: numbe
       yield* Effect.logInfo("N4 tunnel starting", { pid: Number(child.pid), named });
       // Scoped to this process, so its probe ends with it; a new URL replaces the old one's.
       const confirming = yield* FiberHandle.make();
+      const stalled = yield* Deferred.make<void>();
       const announced = Effect.fn("N4Tunnel.announced")(function* (url: string) {
         const previous = yield* Ref.getAndUpdate(reach, (current) => ({
           url,
@@ -184,9 +201,9 @@ export const runTunnel = Effect.fn("N4Tunnel.run")(function* (gatewayPort: numbe
         }));
         if (previous.url === url) return;
         yield* previous.status === "ready" ? openReadyWindow : publish;
-        yield* FiberHandle.run(confirming, confirm(url));
+        yield* FiberHandle.run(confirming, confirm(url, stalled));
       });
-      yield* child.all.pipe(
+      const exited = child.all.pipe(
         Stream.decodeText(),
         Stream.splitLines,
         Stream.runForEach((line) => {
@@ -197,8 +214,13 @@ export const runTunnel = Effect.fn("N4Tunnel.run")(function* (gatewayPort: numbe
           }
           return Effect.void;
         }),
+        Effect.andThen(child.exitCode),
       );
-      return yield* child.exitCode;
+      // Closing the scope stops a stalled cloudflared.
+      return yield* Effect.raceFirst(
+        exited,
+        Deferred.await(stalled).pipe(Effect.as("stalled" as const)),
+      );
     }),
   );
 
@@ -214,10 +236,12 @@ export const runTunnel = Effect.fn("N4Tunnel.run")(function* (gatewayPort: numbe
       }));
       yield* before.status === "ready" ? openReadyWindow : publish;
       const uptimeMillis = (yield* Clock.currentTimeMillis) - started;
+      // A stalled connector wasn't healthy however long it ran, so stalls keep backing off.
+      const healthy =
+        uptimeMillis >= Duration.toMillis(STABLE_UPTIME) &&
+        !(exit._tag === "Success" && exit.success === "stalled");
       const delay = yield* Ref.updateAndGet(restartDelay, (current) =>
-        uptimeMillis >= Duration.toMillis(STABLE_UPTIME)
-          ? 0
-          : Math.min(Math.max(current * 2, 1000), Duration.toMillis(MAX_RESTART_DELAY)),
+        healthy ? 0 : Math.min(Math.max(current * 2, 1000), Duration.toMillis(MAX_RESTART_DELAY)),
       );
       yield* Effect.logWarning("N4 tunnel exited; restarting", { exit, uptimeMillis, delay });
       yield* Effect.sleep(Duration.millis(delay));

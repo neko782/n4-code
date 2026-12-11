@@ -292,10 +292,40 @@ describe("N4Control pairing codes behind a quick tunnel", () => {
       expect((yield* Fiber.join(issuing)).nearbyOnly).toBe(false);
       expect((yield* control.pairingRequests()).reach).toBe("ready");
       expect(announced.map(({ urls }) => urls)).toEqual([[PUBLIC_URL]]);
+      // A healthy tunnel is only rechecked now and then.
       const probes = probed.length;
       yield* TestClock.adjust("5 minutes");
-      expect(probed).toHaveLength(probes);
+      expect(probed.length - probes).toBe(10);
       expect((yield* control.snapshot).publicUrls).toEqual([PUBLIC_URL]);
+    }),
+  );
+
+  it.effect("restarts cloudflared once a confirmed tunnel stops answering", () =>
+    Effect.gen(function* () {
+      const { control, tunnel, cloudflared, spawned } = yield* startTunnel;
+      yield* cloudflared.prints(URL_LINE);
+      tunnel.live = true;
+      yield* TestClock.adjust("5 seconds");
+      expect((yield* control.snapshot).publicUrls).toEqual([PUBLIC_URL]);
+
+      // A probe that fails now and then doesn't count against it.
+      tunnel.live = false;
+      yield* TestClock.adjust("1 minute");
+      tunnel.live = true;
+      yield* TestClock.adjust("30 seconds");
+      expect(yield* Queue.size(spawned)).toBe(0);
+
+      // cloudflared stays up but its tunnel is gone.
+      tunnel.live = false;
+      yield* TestClock.adjust("90 seconds");
+      expect((yield* control.snapshot).publicUrls).toEqual([]);
+      expect((yield* control.pairingRequests()).reach).toBe("connecting");
+      const next = yield* Queue.take(spawned);
+
+      tunnel.live = true;
+      yield* next.prints("INF |  https://other-words.trycloudflare.com  |");
+      yield* TestClock.adjust("1 second");
+      expect((yield* control.snapshot).publicUrls).toEqual(["wss://other-words.trycloudflare.com"]);
     }),
   );
 
