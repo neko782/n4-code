@@ -55,13 +55,23 @@ export const N4Device = Schema.Struct({
   psk: Schema.String,
   pairedAt: Schema.String,
   lastSeenAt: Schema.optional(Schema.String),
+  /**
+   * The paired devices whose sessions created or allowed this device's pairing code. Revoking
+   * any of them revokes this device too.
+   */
+  parentIds: Schema.optional(Schema.Array(Schema.String)),
 });
 export type N4Device = typeof N4Device.Type;
+
+/** A revoked device whose upstream sessions may still exist, kept until they are revoked. */
+export const N4Revocation = Schema.Struct({ id: Schema.String, fingerprint: Schema.String });
+export type N4Revocation = typeof N4Revocation.Type;
 
 const DeviceFile = Schema.Struct({
   version: Schema.Literal(2),
   remotePaused: Schema.Boolean,
   devices: Schema.Array(N4Device),
+  revoked: Schema.optional(Schema.Array(N4Revocation)),
 });
 type DeviceFile = typeof DeviceFile.Type;
 
@@ -107,6 +117,16 @@ export class N4Devices extends Context.Service<
     readonly remove: (
       deviceId: string,
     ) => Effect.Effect<Option.Option<N4Device>, N4DeviceStoreError>;
+    /**
+     * Stops authorizing these devices at once, even when saving fails, then forgets them and
+     * records each as a pending revocation until `clearRevocation`.
+     */
+    readonly revoke: (
+      revocations: ReadonlyArray<N4Revocation>,
+    ) => Effect.Effect<void, N4DeviceStoreError>;
+    /** Revoked devices whose upstream sessions are not known to be revoked yet. */
+    readonly pendingRevocations: Effect.Effect<ReadonlyArray<N4Revocation>>;
+    readonly clearRevocation: (deviceId: string) => Effect.Effect<void, N4DeviceStoreError>;
     readonly setRemotePaused: (paused: boolean) => Effect.Effect<void, N4DeviceStoreError>;
     readonly list: Effect.Effect<ReadonlyArray<N4Device>>;
     readonly remotePaused: Effect.Effect<boolean>;
@@ -133,6 +153,9 @@ export const layerDevices = Layer.effect(
       Effect.mapError((cause) => new N4DeviceStoreError({ operation: "read", cause })),
     );
     const state = yield* Ref.make<DeviceFile>(stored);
+    // Revoked in this process. Checked before the file, so a revocation holds even if saving it
+    // failed; device ids are random and never reused.
+    const denied = yield* Ref.make<ReadonlySet<string>>(new Set());
     const writeLock = yield* Semaphore.make(1);
 
     const update = (change: (file: DeviceFile) => DeviceFile) =>
@@ -149,7 +172,7 @@ export const layerDevices = Layer.effect(
 
     const authorize = Effect.fn("N4Devices.authorize")(function* (deviceId: string) {
       const file = yield* Ref.get(state);
-      if (file.remotePaused) return Option.none();
+      if (file.remotePaused || (yield* Ref.get(denied)).has(deviceId)) return Option.none();
       const device = file.devices.find((candidate) => candidate.id === deviceId);
       return device ? Option.some(decodeKey(device.psk)) : Option.none();
     });
@@ -193,6 +216,31 @@ export const layerDevices = Layer.effect(
       return Option.some(device);
     });
 
+    const revoke = Effect.fn("N4Devices.revoke")(function* (
+      revocations: ReadonlyArray<N4Revocation>,
+    ) {
+      const ids = new Set(revocations.map((revocation) => revocation.id));
+      yield* Ref.update(denied, (current) => new Set([...current, ...ids]));
+      yield* update((file) => ({
+        ...file,
+        devices: file.devices.filter((device) => !ids.has(device.id)),
+        revoked: [
+          ...(file.revoked ?? []).filter((revocation) => !ids.has(revocation.id)),
+          ...revocations,
+        ],
+      }));
+    });
+
+    const clearRevocation = Effect.fn("N4Devices.clearRevocation")(function* (deviceId: string) {
+      if (!(yield* Ref.get(state)).revoked?.some((revocation) => revocation.id === deviceId)) {
+        return;
+      }
+      yield* update((file) => ({
+        ...file,
+        revoked: (file.revoked ?? []).filter((revocation) => revocation.id !== deviceId),
+      }));
+    });
+
     const setRemotePaused = Effect.fn("N4Devices.setRemotePaused")(function* (paused: boolean) {
       yield* update((file) => ({ ...file, remotePaused: paused }));
     });
@@ -203,6 +251,9 @@ export const layerDevices = Layer.effect(
       add,
       rename,
       remove,
+      revoke,
+      pendingRevocations: Effect.map(Ref.get(state), (file) => file.revoked ?? []),
+      clearRevocation,
       setRemotePaused,
       list: Effect.map(Ref.get(state), (file) => file.devices),
       remotePaused: Effect.map(Ref.get(state), (file) => file.remotePaused),

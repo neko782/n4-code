@@ -1,0 +1,17 @@
+diff --git a/apps/server/src/auth/http.ts b/apps/server/src/auth/http.ts
+index 6a797d224dbc69ea1cfe16a237288b0f9b614e5f..6d2ac727eec30b0382ac7b84827b0a6d40b57d44 100644
+--- a/apps/server/src/auth/http.ts
++++ b/apps/server/src/auth/http.ts
+@@ -1,3 +1,4 @@
++import { refuseN4DevicePairingCredential } from "../n4/devicePairing.ts";
+ import {
+   authScopeRequiredResponse,
+   AuthAccessTokenType,
+@@ -510,6 +511,7 @@ export const layer = HttpApiBuilder.group(
+           function* (args) {
+             yield* annotateEnvironmentRequest(args.endpoint.identifier);
+             const session = yield* requireEnvironmentScope(AuthAccessWriteScope);
++            yield* refuseN4DevicePairingCredential(serverAuth, session, args.payload.label);
+             const delegatedScopes = args.payload.access
+               ? mcpClientScopes(args.payload.access)
+               : (args.payload.scopes ?? AuthStandardClientScopes);

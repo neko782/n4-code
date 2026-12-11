@@ -38,6 +38,7 @@ import {
   deviceFingerprint,
   encodePairingCode,
   n4SessionLabel,
+  parseN4SessionLabel,
   PAIRING_APPROVAL_TIMEOUT_MS,
   PAIRING_SECRET_LEN,
   pairingIdentity,
@@ -52,6 +53,7 @@ import {
   encodeKey,
   N4Devices,
   N4DeviceStoreError,
+  type N4Revocation,
   N4Secrets,
   N4SecretsError,
 } from "./devices.ts";
@@ -99,20 +101,31 @@ export class N4UpstreamAuth extends Context.Service<
     readonly issueCredential: (input: {
       readonly label: string;
       readonly scopes: ReadonlyArray<AuthEnvironmentScope>;
-    }) => Effect.Effect<string, N4UpstreamAuthError>;
+    }) => Effect.Effect<{ readonly id: string; readonly credential: string }, N4UpstreamAuthError>;
+    /** Revokes an issued credential that was not redeemed yet; a spent one is left alone. */
+    readonly revokeCredential: (id: string) => Effect.Effect<void, N4UpstreamAuthError>;
     /** Revokes the upstream sessions whose client label names this device fingerprint. */
     readonly revokeSessions: (fingerprint: string) => Effect.Effect<number, N4UpstreamAuthError>;
+    /** The client label of an upstream session, if it still exists. */
+    readonly sessionLabel: (
+      sessionId: string,
+    ) => Effect.Effect<Option.Option<string>, N4UpstreamAuthError>;
   }
 >()("@t3tools/n4-gateway/server/control/N4UpstreamAuth") {}
 
 export class N4UpstreamAuthError extends Schema.TaggedError<N4UpstreamAuthError>()(
   "N4UpstreamAuthError",
-  { operation: Schema.Literals(["issue", "revoke"]), cause: Schema.Defect() },
+  { operation: Schema.Literals(["issue", "revoke", "lookup"]), cause: Schema.Defect() },
 ) {
   override get message(): string {
-    return this.operation === "issue"
-      ? "Failed to issue an upstream pairing credential."
-      : "Failed to revoke the device's upstream sessions.";
+    switch (this.operation) {
+      case "issue":
+        return "Failed to issue an upstream pairing credential.";
+      case "revoke":
+        return "Failed to revoke the device's upstream sessions.";
+      case "lookup":
+        return "Failed to look up the caller's upstream session.";
+    }
   }
 }
 
@@ -159,11 +172,20 @@ interface PendingCode {
   readonly secret: Uint8Array;
   readonly expiresAt: DateTime.Utc;
   readonly scopes: ReadonlyArray<AuthEnvironmentScope>;
+  /** The paired device whose session created the code, if one did. */
+  readonly parentIds: ReadonlyArray<string>;
+}
+
+interface PairingAnswer {
+  readonly allow: boolean;
+  /** The paired device whose session allowed the pairing, if one did. */
+  readonly parentIds: ReadonlyArray<string>;
 }
 
 interface PendingApproval {
   readonly request: N4PairingRequest;
-  readonly answer: Deferred.Deferred<boolean>;
+  readonly code: PendingCode;
+  readonly answer: Deferred.Deferred<PairingAnswer>;
   /** How the pairing ended, once the device confirmed it saved its keys or it didn't. */
   readonly outcome: Deferred.Deferred<N4PairingOutcome>;
 }
@@ -177,15 +199,20 @@ export class N4Control extends Context.Service<
       name: string,
     ) => Effect.Effect<N4DevicesSnapshot, N4ControlError>;
     /**
-     * Forgets the device and its PSK, drops its live sessions, revokes its upstream sessions,
-     * and rotates the directory key so it can no longer find the server through n4-meet.
+     * Forgets the device, the devices it paired, their PSKs and sessions, and rotates the
+     * directory key. Every step runs even when one fails, and the device is refused at once; a
+     * failed step is retried on the next revocation, on startup, or by revoking the id again.
      */
     readonly revokeDevice: (deviceId: string) => Effect.Effect<N4DevicesSnapshot, N4ControlError>;
     /** Pausing closes every live session; paired devices stay paired. */
     readonly setRemotePaused: (paused: boolean) => Effect.Effect<N4DevicesSnapshot, N4ControlError>;
-    /** A single-use code; the paired device gets the caller's scopes, within `pairedDeviceScopes`. */
+    /**
+     * A single-use code; the paired device gets the caller's scopes, within `pairedDeviceScopes`.
+     * When the caller's upstream session belongs to a paired device, the new device is its child.
+     */
     readonly createPairingCode: (
       scopes: ReadonlyArray<AuthEnvironmentScope>,
+      callerSessionId?: string,
     ) => Effect.Effect<N4PairingCode, N4ControlError>;
     /**
      * Devices waiting for the owner to allow them, and how far the tunnel is. With `since`, waits until the list's version
@@ -199,7 +226,8 @@ export class N4Control extends Context.Service<
     readonly answerPairingRequest: (
       requestId: string,
       allow: boolean,
-    ) => Effect.Effect<N4PairingAnswer, N4PairingRequestNotFoundError>;
+      callerSessionId?: string,
+    ) => Effect.Effect<N4PairingAnswer, N4ControlError>;
     /**
      * The gateway's view of a pending code, consumed by the first device that proves it. The
      * device is stored only once the owner allows it, within about 60 s, while it stays connected.
@@ -340,14 +368,119 @@ export const layerControl = Layer.effect(
       return yield* snapshot;
     });
 
+    // A revocation whose upstream sessions and key rotation are done; until then it stays pending
+    // in the device file and every later revocation, and startup, finish it.
+    const finishPendingRevocations = Effect.fn("N4Control.finishPendingRevocations")(function* (
+      extra: ReadonlyArray<N4Revocation>,
+    ) {
+      const stored = yield* devices.pendingRevocations;
+      const todo = [...new Map([...stored, ...extra].map((entry) => [entry.id, entry])).values()];
+      if (todo.length === 0) return [];
+      const failures: Array<N4ControlError> = [];
+      const done: string[] = [];
+      for (const revocation of todo) {
+        const exit = yield* Effect.result(upstream.revokeSessions(revocation.fingerprint));
+        if (exit._tag === "Success") done.push(revocation.id);
+        else failures.push(exit.failure);
+      }
+      // Rotated whatever happened upstream: the revoked devices hold the current key.
+      const rotated = yield* Effect.result(rotateDirectoryKey);
+      if (rotated._tag === "Failure") failures.push(rotated.failure);
+      else {
+        for (const id of done) {
+          const cleared = yield* Effect.result(devices.clearRevocation(id));
+          if (cleared._tag === "Failure") failures.push(cleared.failure);
+        }
+      }
+      return failures;
+    });
+
+    // These devices and every device they paired, transitively.
+    const withDescendants = (
+      roots: ReadonlyArray<string>,
+      all: ReadonlyArray<{
+        readonly id: string;
+        readonly parentIds?: ReadonlyArray<string> | undefined;
+      }>,
+    ) => {
+      const found = new Set(roots);
+      for (let grew = true; grew;) {
+        grew = false;
+        for (const device of all) {
+          if (!found.has(device.id) && device.parentIds?.some((parent) => found.has(parent))) {
+            found.add(device.id);
+            grew = true;
+          }
+        }
+      }
+      return found;
+    };
+
+    const revokeDevices = Effect.fn("N4Control.revokeDevices")(function* (
+      targets: ReadonlyArray<N4Revocation>,
+    ) {
+      const failures: Array<N4ControlError> = [];
+      const ids = new Set(targets.map((target) => target.id));
+      // Stops authorizing them first, in memory, even if the file can't be written.
+      const stored = yield* Effect.result(devices.revoke(targets));
+      if (stored._tag === "Failure") failures.push(stored.failure);
+      yield* closeSessions((id) => ids.has(id));
+      // Codes they created, and requests they would complete, die with them.
+      yield* Ref.update(
+        pending,
+        (codes) =>
+          new Map([...codes].filter(([, code]) => !code.parentIds.some((id) => ids.has(id)))),
+      );
+      const waiting = (yield* SubscriptionRef.get(approvals)).pending;
+      yield* Effect.forEach(
+        waiting.filter((approval) => approval.code.parentIds.some((id) => ids.has(id))),
+        (approval) => Deferred.succeed(approval.answer, { allow: false, parentIds: [] }),
+        { discard: true },
+      );
+      failures.push(...(yield* finishPendingRevocations(targets)));
+      return failures;
+    });
+
     const revokeDevice = Effect.fn("N4Control.revokeDevice")(function* (deviceId: string) {
-      const removed = yield* devices.remove(deviceId);
-      if (Option.isNone(removed)) return yield* new N4DeviceNotFoundError({ deviceId });
-      yield* closeSessions((id) => id === deviceId);
-      yield* upstream.revokeSessions(deviceFingerprint(deviceId, decodeKey(removed.value.psk)));
-      yield* rotateDirectoryKey;
-      yield* Effect.logInfo("N4 device revoked", { deviceId });
+      const all = yield* devices.list;
+      const pendingIds = (yield* devices.pendingRevocations).map((revocation) => revocation.id);
+      if (!all.some((device) => device.id === deviceId) && !pendingIds.includes(deviceId)) {
+        return yield* new N4DeviceNotFoundError({ deviceId });
+      }
+      const ids = withDescendants([deviceId], all);
+      const targets = all
+        .filter((device) => ids.has(device.id))
+        .map((device) => ({
+          id: device.id,
+          fingerprint: deviceFingerprint(device.id, decodeKey(device.psk)),
+        }));
+      const failures = yield* revokeDevices(targets);
+      if (failures.length > 0) {
+        yield* Effect.logWarning("N4 device revocation is incomplete; it will be retried", {
+          deviceId,
+          failures,
+        });
+        return yield* failures[0]!;
+      }
+      yield* Effect.logInfo("N4 device revoked", { deviceId, descendants: ids.size - 1 });
       return yield* snapshot;
+    });
+
+    // The paired device an upstream session belongs to, by the fingerprint in its label.
+    const callerDevice = Effect.fn("N4Control.callerDevice")(function* (
+      callerSessionId: string | undefined,
+    ) {
+      if (callerSessionId === undefined) return [];
+      const label = yield* upstream.sessionLabel(callerSessionId);
+      const parsed = parseN4SessionLabel(Option.getOrUndefined(label));
+      if (!parsed) return [];
+      const device = (yield* devices.list).find(
+        (candidate) =>
+          deviceFingerprint(candidate.id, decodeKey(candidate.psk)) === parsed.fingerprint,
+      );
+      // A device session whose device is gone (revoked, or pairing undone) may not pair others.
+      if (!device) return yield* new N4DeviceNotFoundError({ deviceId: parsed.fingerprint });
+      return [device.id];
     });
 
     const setRemotePaused = Effect.fn("N4Control.setRemotePaused")(function* (paused: boolean) {
@@ -356,9 +489,11 @@ export const layerControl = Layer.effect(
         yield* closeSessions(() => true);
         yield* Ref.set(pending, new Map());
         const waiting = (yield* SubscriptionRef.get(approvals)).pending;
-        yield* Effect.forEach(waiting, (approval) => Deferred.succeed(approval.answer, false), {
-          discard: true,
-        });
+        yield* Effect.forEach(
+          waiting,
+          (approval) => Deferred.succeed(approval.answer, { allow: false, parentIds: [] }),
+          { discard: true },
+        );
       }
       yield* Effect.logInfo(paused ? "N4 remote access paused" : "N4 remote access resumed");
       yield* Effect.forkIn(announceDirectory, scope);
@@ -391,8 +526,10 @@ export const layerControl = Layer.effect(
 
     const createPairingCode = Effect.fn("N4Control.createPairingCode")(function* (
       scopes: ReadonlyArray<AuthEnvironmentScope>,
+      callerSessionId?: string,
     ) {
       if (yield* devices.remotePaused) return yield* new N4RemotePausedError({});
+      const parentIds = yield* callerDevice(callerSessionId);
       const secret = randomBytes(PAIRING_SECRET_LEN);
       const expiresAt = DateTime.addDuration(yield* DateTime.now, PAIRING_TTL);
       const codes = yield* livePending;
@@ -402,7 +539,10 @@ export const layerControl = Layer.effect(
         pending,
         new Map([
           ...kept,
-          [pairingLookupId(secret), { secret, expiresAt, scopes: pairedDeviceScopes(scopes) }],
+          [
+            pairingLookupId(secret),
+            { secret, expiresAt, scopes: pairedDeviceScopes(scopes), parentIds },
+          ],
         ]),
       );
       const announced = meet.enabled
@@ -419,42 +559,89 @@ export const layerControl = Layer.effect(
       };
     });
 
+    // Paused, or a device that made or allowed the code was revoked meanwhile.
+    const pairingBlocked = Effect.fn("N4Control.pairingBlocked")(function* (
+      parentIds: ReadonlyArray<string>,
+    ) {
+      if (yield* devices.remotePaused) return "paused" as const;
+      const present = new Set((yield* devices.list).map((device) => device.id));
+      return parentIds.every((id) => present.has(id)) ? undefined : ("parentRevoked" as const);
+    });
+
+    const refuseBlocked = Effect.fn("N4Control.refuseBlocked")(function* (
+      context: PairingContext,
+      reason: "paused" | "parentRevoked",
+    ) {
+      context.refuse(encodeJson({ refused: "declined" satisfies PairingRefusal }));
+      yield* Effect.logWarning("N4 pairing refused", { reason });
+      return "failed" as const;
+    });
+
     const completePairing = Effect.fn("N4Control.completePairing")(function* (
       code: PendingCode,
+      answer: PairingAnswer,
       request: PairingRequest,
       context: PairingContext,
     ) {
+      const parentIds = [...new Set([...code.parentIds, ...answer.parentIds])];
+      const blockedEarly = yield* pairingBlocked(parentIds);
+      if (blockedEarly) return yield* refuseBlocked(context, blockedEarly);
       const deviceId = SecureRandom.uuidV4Unsafe();
       const psk = randomBytes(DEVICE_PSK_LEN);
       const fingerprint = deviceFingerprint(deviceId, psk);
-      const credential = yield* upstream.issueCredential({
+      const issued = yield* upstream.issueCredential({
         label: n4SessionLabel(request.name, fingerprint),
         scopes: code.scopes,
       });
-      yield* devices.add({
-        id: deviceId,
-        name: request.name,
-        psk: encodeKey(psk),
-        pairedAt: DateTime.formatIso(yield* DateTime.now),
+      // Anything short of a confirmed pairing takes back the credential and whatever session the
+      // device may already have made from it, and revokes the device like any other.
+      const undo = Effect.gen(function* () {
+        const revokedCredential = yield* Effect.result(upstream.revokeCredential(issued.id));
+        const failures = yield* revokeDevices([{ id: deviceId, fingerprint }]);
+        if (revokedCredential._tag === "Failure" || failures.length > 0) {
+          yield* Effect.logWarning("N4 failed pairing was not fully undone; it will be retried", {
+            deviceId,
+            failures,
+          });
+        }
       });
-      const response: PairingResponse = {
-        deviceId,
-        serverName: yield* upstream.serverName,
-        psk: bytesToHex(psk),
-        directoryKey: bytesToHex(yield* Ref.get(directoryKey)),
-        credential,
-      };
-      // Stored first, so the device can connect as soon as it confirms. Without its confirmation
-      // nobody holds these keys: forget the device again.
-      const confirmed = yield* Effect.promise(() => context.deliver(encodeJson(response)));
-      if (!confirmed) {
-        yield* devices.remove(deviceId);
-        yield* closeSessions((id) => id === deviceId);
-        yield* Effect.logWarning("N4 device did not confirm pairing; forgotten", { deviceId });
-        return "failed" as const;
-      }
-      yield* Effect.logInfo("N4 device paired", { deviceId, fingerprint });
-      return "paired" as const;
+      return yield* Effect.gen(function* () {
+        const blocked = yield* pairingBlocked(parentIds);
+        if (blocked) return yield* refuseBlocked(context, blocked);
+        yield* devices.add({
+          id: deviceId,
+          name: request.name,
+          psk: encodeKey(psk),
+          pairedAt: DateTime.formatIso(yield* DateTime.now),
+          ...(parentIds.length > 0 ? { parentIds } : {}),
+        });
+        // Checked again now that the device is stored, so a revocation or pause racing the add
+        // can't leave it behind.
+        const blockedLate = yield* pairingBlocked(parentIds);
+        if (blockedLate) return yield* refuseBlocked(context, blockedLate);
+        const response: PairingResponse = {
+          deviceId,
+          serverName: yield* upstream.serverName,
+          psk: bytesToHex(psk),
+          directoryKey: bytesToHex(yield* Ref.get(directoryKey)),
+          credential: issued.credential,
+        };
+        // Stored first, so the device can connect as soon as it confirms. Without its
+        // confirmation, nobody is meant to hold these keys: undo the pairing.
+        const confirmed = yield* Effect.promise(() =>
+          context.deliver(encodeJson(response)).catch(() => false),
+        );
+        if (!confirmed) {
+          yield* Effect.logWarning("N4 device did not confirm pairing; forgotten", { deviceId });
+          return "failed" as const;
+        }
+        yield* Effect.logInfo("N4 device paired", { deviceId, fingerprint, parentIds });
+        return "paired" as const;
+      }).pipe(
+        Effect.onExit((exit) =>
+          exit._tag === "Success" && exit.value === "paired" ? Effect.void : undo,
+        ),
+      );
     });
 
     const pairingRequestsNow = Effect.map(SubscriptionRef.get(approvals), (state) => ({
@@ -488,12 +675,16 @@ export const layerControl = Layer.effect(
     const answerPairingRequest = Effect.fn("N4Control.answerPairingRequest")(function* (
       requestId: string,
       allow: boolean,
+      callerSessionId?: string,
     ) {
-      const approval = (yield* SubscriptionRef.get(approvals)).pending.find(
-        (candidate) => candidate.request.id === requestId,
+      const find = Effect.map(SubscriptionRef.get(approvals), (state) =>
+        state.pending.find((candidate) => candidate.request.id === requestId),
       );
+      if (!(yield* find)) return yield* new N4PairingRequestNotFoundError({ requestId });
+      const parentIds = allow ? yield* callerDevice(callerSessionId) : [];
+      const approval = yield* find;
       if (!approval) return yield* new N4PairingRequestNotFoundError({ requestId });
-      yield* Deferred.succeed(approval.answer, allow);
+      yield* Deferred.succeed(approval.answer, { allow, parentIds });
       yield* removeApproval(approval);
       const outcome = yield* Deferred.await(approval.outcome);
       return { ...(yield* pairingRequestsNow), outcome };
@@ -507,6 +698,7 @@ export const layerControl = Layer.effect(
       context: PairingContext,
     ) {
       const approval: PendingApproval = {
+        code,
         request: {
           id: SecureRandom.uuidV4Unsafe(),
           codeId,
@@ -516,7 +708,7 @@ export const layerControl = Layer.effect(
             DateTime.addDuration(yield* DateTime.now, PAIRING_APPROVAL_TIMEOUT),
           ),
         },
-        answer: yield* Deferred.make<boolean>(),
+        answer: yield* Deferred.make<PairingAnswer>(),
         outcome: yield* Deferred.make<N4PairingOutcome>(),
       };
       yield* SubscriptionRef.update(approvals, (state) => ({
@@ -525,8 +717,12 @@ export const layerControl = Layer.effect(
         pending: [...state.pending, approval],
       }));
       yield* Effect.logInfo("N4 pairing waits for approval", { requestId: approval.request.id });
+      let allowed: PairingAnswer = { allow: false, parentIds: [] };
       const answer = yield* Deferred.await(approval.answer).pipe(
-        Effect.map((allow): "allowed" | PairingRefusal => (allow ? "allowed" : "declined")),
+        Effect.map((given): "allowed" | PairingRefusal => {
+          allowed = given;
+          return given.allow ? "allowed" : "declined";
+        }),
         Effect.timeoutOption(PAIRING_APPROVAL_TIMEOUT),
         Effect.map(Option.getOrElse((): "allowed" | PairingRefusal | "gone" => "timeout")),
         Effect.raceFirst(Effect.promise(() => context.closed).pipe(Effect.as("gone" as const))),
@@ -538,7 +734,7 @@ export const layerControl = Layer.effect(
           context.refuse(encodeJson({ refused: answer }));
           return "declined" as const;
         }
-        return yield* completePairing(code, request, context);
+        return yield* completePairing(code, allowed, request, context);
       }).pipe(
         Effect.onExit((exit) =>
           Deferred.succeed(approval.outcome, exit._tag === "Success" ? exit.value : "failed"),
@@ -595,6 +791,18 @@ export const layerControl = Layer.effect(
       }
       return Option.none<DiscoverySecret>();
     });
+
+    // Revocations a crash or an upstream failure left unfinished.
+    if ((yield* devices.pendingRevocations).length > 0) {
+      yield* finishPendingRevocations([]).pipe(
+        Effect.flatMap((failures) =>
+          failures.length === 0
+            ? Effect.logInfo("N4 finished pending device revocations")
+            : Effect.logWarning("N4 pending device revocations still incomplete", { failures }),
+        ),
+        Effect.forkIn(scope),
+      );
+    }
 
     return N4Control.of({
       discoverySecretFor,

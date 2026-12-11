@@ -124,6 +124,10 @@ an old key that no longer names a live record.
 
 Upstream sessions created this way keep the normal paired-client subject so they renew; their
 client label ends in `· N4 <fingerprint>`, which is how revoking the device finds and revokes them.
+A device that creates or allows another device's code becomes its parent, and revoking a device
+revokes the devices it paired with it. Upstream records no issuer for its own pairing credentials,
+so in N4 builds a paired device's session can't mint them and no credential may take an N4 label.
+A pairing the device never confirms is revoked in full, its unredeemed credential included.
 
 Device control lives at `/api/n4/*` (`src/api.ts`) behind the server's normal session auth:
 listing needs `access:read`; pairing, renaming, revoking and pausing need `access:write`.

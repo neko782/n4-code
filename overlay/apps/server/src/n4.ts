@@ -43,8 +43,26 @@ const layerUpstreamAuth = Layer.effect(
               (cause) => new N4Gateway.N4UpstreamAuthError({ operation: "issue", cause }),
             ),
           );
-        return issued.credential;
+        return { id: issued.id, credential: issued.credential };
       }),
+      revokeCredential: Effect.fn("N4UpstreamAuth.revokeCredential")(
+        function* (id) {
+          yield* auth.revokePairingLink(id);
+        },
+        Effect.mapError(
+          (cause) => new N4Gateway.N4UpstreamAuthError({ operation: "revoke", cause }),
+        ),
+      ),
+      sessionLabel: Effect.fn("N4UpstreamAuth.sessionLabel")(
+        function* (sessionId) {
+          const sessions = yield* auth.listSessions();
+          const session = sessions.find((candidate) => candidate.sessionId === sessionId);
+          return Option.fromNullishOr(session?.client.label);
+        },
+        Effect.mapError(
+          (cause) => new N4Gateway.N4UpstreamAuthError({ operation: "lookup", cause }),
+        ),
+      ),
       revokeSessions: Effect.fn("N4UpstreamAuth.revokeSessions")(
         function* (fingerprint) {
           const sessions = yield* auth.listSessions();
@@ -168,7 +186,7 @@ const layerHandlers = HttpApiBuilder.group(
           const session = yield* AuthHttp.requireEnvironmentScope(AuthAccessWriteScope);
           yield* Effect.logInfo("N4 pairing code created", { by: session.sessionId });
           return yield* control
-            .createPairingCode([...session.scopes])
+            .createPairingCode([...session.scopes], session.sessionId)
             .pipe(Effect.catch(failControl));
         }),
       )
@@ -188,7 +206,7 @@ const layerHandlers = HttpApiBuilder.group(
             allow: args.payload.allow,
           });
           return yield* control
-            .answerPairingRequest(args.payload.id, args.payload.allow)
+            .answerPairingRequest(args.payload.id, args.payload.allow, session.sessionId)
             .pipe(Effect.catch(failControl));
         }),
       );
