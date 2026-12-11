@@ -2,7 +2,10 @@
 import * as NodeDgram from "node:dgram";
 import * as NodeOS from "node:os";
 
+import { randomBytes } from "@noble/hashes/utils.js";
+
 import {
+  DISCOVERY_NONCE_LEN,
   encodeDiscoveryReply,
   encodeDiscoveryRequest,
   N4_DISCOVERY_PORT,
@@ -24,10 +27,14 @@ export async function startDiscoveryResponder(
 ): Promise<{ readonly close: () => Promise<void> }> {
   const socket = NodeDgram.createSocket({ type: "udp4", reuseAddr: true });
   socket.on("message", (message, remote) => {
-    const lookupId = parseDiscoveryRequest(message);
-    const subject = lookupId === undefined ? undefined : options.resolve(lookupId);
-    if (!subject) return;
-    socket.send(encodeDiscoveryReply(subject, options.gatewayPort), remote.port, remote.address);
+    const request = parseDiscoveryRequest(message);
+    const subject = request === undefined ? undefined : options.resolve(request.lookupId);
+    if (!subject || !request) return;
+    socket.send(
+      encodeDiscoveryReply(subject, request.requestNonce, options.gatewayPort),
+      remote.port,
+      remote.address,
+    );
   });
   socket.on("error", () => undefined);
   await new Promise<void>((resolve, reject) => {
@@ -71,6 +78,8 @@ export async function discoverOnLan(
   const socket = NodeDgram.createSocket("udp4");
   await new Promise<void>((resolve) => socket.bind(0, resolve));
   socket.setBroadcast(true);
+  // Fresh per lookup: only a reply to this very request opens, so an old one can't be replayed.
+  const requestNonce = randomBytes(DISCOVERY_NONCE_LEN);
   return new Promise((resolve) => {
     const finish = (found: DiscoveredGateway | undefined) => {
       clearTimeout(timer);
@@ -79,11 +88,11 @@ export async function discoverOnLan(
     };
     const timer = setTimeout(() => finish(undefined), options.timeoutMs ?? 2_000);
     socket.on("message", (message, remote) => {
-      const port = parseDiscoveryReply(subject, message);
+      const port = parseDiscoveryReply(subject, requestNonce, message);
       if (port !== undefined) finish({ host: remote.address, port });
     });
     socket.on("error", () => finish(undefined));
-    const request = encodeDiscoveryRequest(subject);
+    const request = encodeDiscoveryRequest(subject, requestNonce);
     for (const target of options.targets ?? broadcastTargets()) {
       socket.send(request, options.port ?? N4_DISCOVERY_PORT, target);
     }

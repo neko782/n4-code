@@ -45,9 +45,10 @@ app ──TCP──▶ client proxy 127.0.0.1:<port> ══ WebSocket carrying T
 A pairing code is `n4pair:` + base32 of a single-use 32-byte secret, valid for 10 minutes and only
 while remote access is not paused. Everything the device learns comes from the secret:
 
-1. **Find the gateway.** On the LAN the device broadcasts `"N4D1" ‖ lookup` to UDP
+1. **Find the gateway.** On the LAN the device broadcasts `"N4D2" ‖ lookup ‖ nonce` to UDP
    `N4_DISCOVERY_PORT` (3775). The lookup id and the reply key are HKDF-BLAKE2b of the secret, so
-   only a server holding the code answers, with the gateway port sealed by ChaCha20-Poly1305. A
+   only a server holding the code answers, with the gateway port sealed by ChaCha20-Poly1305 and
+   bound to the request's random nonce, so a recorded reply can't answer a later lookup. A
    paired device asks the same way with the directory key it got at pairing. Otherwise it uses
    n4-meet or an address the user typed.
 2. **Prove the code.** A WebSocket to `/pair/<lookup id>` runs one TLS handshake whose PSK is

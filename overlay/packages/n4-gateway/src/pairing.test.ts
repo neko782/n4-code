@@ -100,14 +100,15 @@ describe("LAN discovery messages", () => {
   it("answers only holders of the secret", () => {
     const subject: DiscoverySecret = { kind: "pairing", secret: new Uint8Array(32).fill(1) };
     const other: DiscoverySecret = { kind: "directory", secret: subject.secret };
-    expect(parseDiscoveryRequest(encodeDiscoveryRequest(subject))).not.toEqual(
-      parseDiscoveryRequest(encodeDiscoveryRequest(other)),
+    const nonce = randomBytes(16);
+    expect(parseDiscoveryRequest(encodeDiscoveryRequest(subject, nonce))?.lookupId).not.toEqual(
+      parseDiscoveryRequest(encodeDiscoveryRequest(other, nonce))?.lookupId,
     );
-    const reply = encodeDiscoveryReply(subject, 4774);
-    expect(parseDiscoveryReply(subject, reply)).toBe(4774);
-    expect(parseDiscoveryReply(other, reply)).toBeUndefined();
+    const reply = encodeDiscoveryReply(subject, nonce, 4774);
+    expect(parseDiscoveryReply(subject, nonce, reply)).toBe(4774);
+    expect(parseDiscoveryReply(other, nonce, reply)).toBeUndefined();
     reply[reply.length - 1]! ^= 1;
-    expect(parseDiscoveryReply(subject, reply)).toBeUndefined();
+    expect(parseDiscoveryReply(subject, nonce, reply)).toBeUndefined();
   });
 });
 
