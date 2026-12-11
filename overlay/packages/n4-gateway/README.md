@@ -114,7 +114,9 @@ again when a connect fails, then retries at the new address.
 
 The directory sees which ids are written and read and from where, never the hostname. A paired
 device holds the directory key, so it could overwrite the record; the TLS handshake still
-authenticates the server through the PSK, so the worst it can do is make lookups fail.
+authenticates the server through the PSK, so the worst it can do is make lookups fail. The Worker
+refuses a sequence number more than an hour ahead of its clock, and the server takes a refused
+write as a failure and writes past the held record, so such a record lasts at most about an hour.
 
 Revoking a device also rotates the directory key: the server withdraws the old record, announces
 under the new key, and sends the new key to every connected device as a control message. A device

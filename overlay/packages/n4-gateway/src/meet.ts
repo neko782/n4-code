@@ -20,6 +20,12 @@ const HEADER_LEN = TOKEN_LEN + 8 + 4;
 export const MEET_MAX_BLOB = 1024;
 export const MEET_MAX_BODY = HEADER_LEN + MEET_MAX_BLOB;
 export const MEET_MAX_TTL_SECONDS = 31 * 24 * 60 * 60;
+/**
+ * How far a write's `seq` (a millisecond clock) may run ahead of the directory's clock. Anyone
+ * holding the secret can write, so this bounds how long a write with a huge `seq` can block the
+ * server's own writes.
+ */
+export const MEET_MAX_SEQ_SKEW_MS = 60 * 60 * 1000;
 
 const derive = (subject: DiscoverySecret, info: string, length: number) =>
   hkdf(blake2b, subject.secret, undefined, new TextEncoder().encode(info), length);
@@ -150,7 +156,25 @@ export function meetLocator(meetUrl: string): LocateGateway | undefined {
   };
 }
 
-/** Publishes or, with no URLs, withdraws the record for `subject`. */
+/** The `seq` in a 409 body or a lookup answer, when it holds one. */
+const leadingSeq = (bytes: Uint8Array): number | undefined => {
+  if (bytes.length < 8) return undefined;
+  const seq = Number(new DataView(bytes.buffer, bytes.byteOffset).getBigUint64(0));
+  return Number.isSafeInteger(seq) ? seq : undefined;
+};
+
+export type MeetAnnounceResult =
+  | { readonly stored: true }
+  /**
+   * The directory refused the `seq`: it holds an equal or newer one, or ours is too far ahead of
+   * its clock. `currentSeq` is what it holds (0 for nothing), when it said.
+   */
+  | { readonly stored: false; readonly currentSeq: number | undefined };
+
+/**
+ * Publishes or, with no URLs, withdraws the record for `subject`. A refused `seq` (409) comes
+ * back as `stored: false`; any other failure throws.
+ */
 export async function meetAnnounce(
   meetUrl: string,
   input: {
@@ -159,15 +183,25 @@ export async function meetAnnounce(
     readonly seq: number;
     readonly ttlSeconds: number;
   },
-): Promise<void> {
+): Promise<MeetAnnounceResult> {
   const ttlSeconds = input.urls.length === 0 ? 0 : input.ttlSeconds;
   const { id, body } = encodeMeetAnnounce({ ...input, ttlSeconds });
-  const response = await fetch(recordUrl(meetUrl, id), {
+  const url = recordUrl(meetUrl, id);
+  const response = await fetch(url, {
     method: "PUT",
     headers: { "content-type": "application/octet-stream" },
     body: body.slice(),
   });
-  if (!response.ok && response.status !== 409) {
-    throw new Error(`n4-meet answered ${response.status}`);
+  if (response.ok) return { stored: true };
+  if (response.status !== 409) throw new Error(`n4-meet answered ${response.status}`);
+  let currentSeq = leadingSeq(new Uint8Array(await response.arrayBuffer()));
+  if (currentSeq === undefined) {
+    // A directory that doesn't say what it holds: read the live record's seq instead.
+    const lookup = await fetch(url).catch(() => undefined);
+    if (lookup?.ok) currentSeq = leadingSeq(new Uint8Array(await lookup.arrayBuffer()));
   }
+  return { stored: false, currentSeq };
 }
+
+/** A 409 body: the `seq` the directory holds for the id, 0 when none. */
+export const encodeMeetConflict = (currentSeq: number): Uint8Array => u64(currentSeq);

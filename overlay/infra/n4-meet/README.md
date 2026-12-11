@@ -10,9 +10,19 @@ see.
 
 - `GET /v1/<id>` returns `seq (u64) ‖ sealed blob`, or 404.
 - `PUT /v1/<id>` takes `write token (32 bytes) ‖ seq (u64) ‖ ttl seconds (u32) ‖ blob`. The
-  Worker stores it only if `BLAKE2b-128(token) == id`. Writes with an older `seq` get 409. A ttl
-  of 0 withdraws the record and keeps a tombstone so a replay can't restore it. Blobs are at most
-  1 KiB and ttls at most 31 days. An hourly alarm sweeps expired rows.
+  Worker stores it only if `BLAKE2b-128(token) == id`. A write gets 409 if its `seq` isn't newer
+  than the live record's, or is more than an hour (`MEET_MAX_SEQ_SKEW_MS`) ahead of the Worker's
+  clock; the 409 body is the `seq` it holds (u64, 0 for none), so a writer can resync past it. A
+  ttl of 0 withdraws the record and keeps a tombstone so a replay can't restore it. Blobs are at
+  most 1 KiB and ttls at most 31 days. An hourly alarm sweeps expired rows.
+
+Any holder of a secret can write its record, so a paired device could write a huge `seq` to block
+the server's later writes. The clock bound limits that to an hour: the server reads the held `seq`
+from the 409 and retries past it, at once or when the Worker's clock allows.
+
+Abuse limits, kept in the Durable Object so they cost nothing extra on the free plan: 30 `PUT`s an
+hour per client address (`CF-Connecting-IP`, IPv6 by /64; 429 beyond), and at most 50,000 records
+(507 for a new id when full). Both live in `src/directory.ts`.
 
 The token is `HKDF-BLAKE2b(secret, "n4-meet write")` and the blob key
 `HKDF-BLAKE2b(secret, "n4-meet blob")`, so learning a token (the Worker sees it) lets someone
