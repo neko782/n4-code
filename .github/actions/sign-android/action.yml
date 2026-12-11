@@ -1,0 +1,88 @@
+name: Sign N4 Android
+description: >-
+  Signs the APK build-android uploaded (n4-unsigned-android-apk) with the N4 keystore: zipalign,
+  then apksigner with the v2 and v3 schemes. Uploads it as n4-android-apk, named
+  N4-Code-<version>.apk, which publish-release picks up. Run it in a job that checks out no
+  upstream code and restores no cache: the keystore and its passwords exist only here.
+inputs:
+  version:
+    required: true
+    description: The N4 version (tools/release.ts)
+  keystore-base64:
+    required: true
+    description: N4_ANDROID_KEYSTORE_BASE64
+  keystore-password:
+    required: true
+    description: N4_ANDROID_KEYSTORE_PASSWORD
+  key-alias:
+    required: true
+    description: N4_ANDROID_KEY_ALIAS
+  key-password:
+    required: true
+    description: N4_ANDROID_KEY_PASSWORD
+  build-tools:
+    required: false
+    default: "36.0.0"
+    description: Android SDK build-tools version that provides zipalign and apksigner
+runs:
+  using: composite
+  steps:
+    - name: Download the unsigned APK
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      with:
+        name: n4-unsigned-android-apk
+        path: ${{ runner.temp }}/n4-unsigned
+
+    - name: Sign
+      shell: bash
+      env:
+        VERSION: ${{ inputs.version }}
+        BUILD_TOOLS: ${{ inputs.build-tools }}
+        N4_ANDROID_KEYSTORE_BASE64: ${{ inputs.keystore-base64 }}
+        N4_ANDROID_KEYSTORE_PASSWORD: ${{ inputs.keystore-password }}
+        N4_ANDROID_KEY_ALIAS: ${{ inputs.key-alias }}
+        N4_ANDROID_KEY_PASSWORD: ${{ inputs.key-password }}
+      run: |
+        set -euo pipefail
+        if [ -z "$N4_ANDROID_KEYSTORE_BASE64" ]; then
+          echo "::error::N4_ANDROID_KEYSTORE_BASE64 is not set; see docs/RELEASING.md."
+          exit 1
+        fi
+        if [[ ! "$BUILD_TOOLS" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then echo "::error::bad build-tools $BUILD_TOOLS"; exit 1; fi
+        tools="$ANDROID_HOME/build-tools/$BUILD_TOOLS"
+        if [ ! -x "$tools/apksigner" ]; then
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "build-tools;$BUILD_TOOLS" > /dev/null
+        fi
+        work="$RUNNER_TEMP/n4-sign"
+        rm -rf "$work"
+        mkdir -p "$work" "$GITHUB_WORKSPACE/n4-release"
+        keystore="$work/n4-release.jks"
+        trap 'rm -f "$keystore"' EXIT
+        (umask 077 && printf '%s' "$N4_ANDROID_KEYSTORE_BASE64" | base64 -d > "$keystore")
+
+        in="$RUNNER_TEMP/n4-unsigned/N4-Code-$VERSION-unsigned.apk"
+        test -f "$in" || { echo "::error::$in is missing"; ls -la "$RUNNER_TEMP/n4-unsigned"; exit 1; }
+        cp "$in" "$work/input.apk"
+        # Drop the debug key's JAR signature, if any; apksigner replaces the APK Signing Block.
+        zip -q -d "$work/input.apk" 'META-INF/*.SF' 'META-INF/*.RSA' 'META-INF/*.DSA' 'META-INF/*.EC' || [ "$?" -eq 12 ]
+        # -P 16: page-align uncompressed native libraries for 16 KB page devices, as AGP does.
+        "$tools/zipalign" -f -P 16 4 "$work/input.apk" "$work/aligned.apk"
+        out="$GITHUB_WORKSPACE/n4-release/N4-Code-$VERSION.apk"
+        "$tools/apksigner" sign \
+          --ks "$keystore" --ks-key-alias "$N4_ANDROID_KEY_ALIAS" \
+          --ks-pass env:N4_ANDROID_KEYSTORE_PASSWORD --key-pass env:N4_ANDROID_KEY_PASSWORD \
+          --v2-signing-enabled true --v3-signing-enabled true \
+          --out "$out" "$work/aligned.apk"
+        rm -f "$keystore"
+        "$tools/zipalign" -c -P 16 4 "$out"
+        "$tools/apksigner" verify --verbose --print-certs "$out" | tee "$work/verify.txt"
+        grep -q '^Verified using v2 scheme (APK Signature Scheme v2): true$' "$work/verify.txt"
+        grep -q '^Verified using v3 scheme (APK Signature Scheme v3): true$' "$work/verify.txt"
+
+    - name: Upload
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        name: n4-android-apk
+        path: n4-release/*.apk
+        if-no-files-found: error
+        retention-days: 14

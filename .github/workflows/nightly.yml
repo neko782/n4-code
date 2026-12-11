@@ -1,7 +1,8 @@
 name: N4 nightly
 
-# Bump the nightly pin (tools/bump.ts) to upstream main and commit it when every patch applies and
-# the checks pass; otherwise file one issue and keep the last good pin. Also check that the shared
+# Bump the nightly pin (tools/bump.ts, in the read-only `check` job) to upstream main and commit it
+# (in `bump`, which runs no upstream code) when every patch applies and the checks pass; otherwise
+# file one issue and keep the last good pin. Also check that the shared
 # patches still apply at the stable pin. Then materialize the pin, build every client and publish a
 # nightly prerelease of this repository; macOS and iOS join it when their builds finish. See
 # docs/RELEASING.md.
@@ -24,11 +25,67 @@ env:
   DO_NOT_TRACK: "1"
 
 jobs:
-  bump:
+  # Runs upstream main's install and tests, so it holds a read-only token and no secrets. It hands
+  # its result (the patch of upstream.lock, overlay/ and patches/, plus reports) to `bump`.
+  check:
     name: Bump upstream pin
     if: ${{ !github.event.repository.private }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+          ref: main
+
+      - name: Set up upstream and toolchain
+        uses: ./.github/actions/materialize
+        with:
+          materialize: "false"
+
+      - name: Bump to upstream/main
+        run: |
+          set +e
+          out="$RUNNER_TEMP/n4-bump"
+          mkdir -p "$out"
+          git rev-parse HEAD > "$out/base"
+          node tools/bump.ts upstream/main --dir t3code --report "$out/bump.md" \
+            --stable-report "$out/stable.md" 2>&1 | tee "$RUNNER_TEMP/bump.log"
+          status="${PIPESTATUS[0]}"
+          set -euo pipefail
+          tail -n 60 "$RUNNER_TEMP/bump.log" > "$out/bump.log"
+          target="$(git -C t3code rev-parse upstream/main)"
+          echo "$target" > "$out/target"
+          git -C t3code log -1 --format='%h %ci %s' "$target" > "$out/subject"
+          if [ "$status" -eq 0 ]; then
+            echo true > "$out/ok"
+            git add -A -- upstream.lock overlay patches
+            git diff --cached --binary --no-renames > "$out/changes.patch"
+          else
+            echo false > "$out/ok"
+          fi
+          pin="$(cut -d' ' -f1 upstream.lock)"
+          git -C t3code show "$pin:apps/desktop/package.json" > "$out/desktop-package.json"
+
+      - name: Hand the result to the commit job
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: n4-bump
+          path: ${{ runner.temp }}/n4-bump
+          if-no-files-found: error
+          retention-days: 3
+
+  # Pushes the pin. It runs no upstream code and installs nothing, and treats `check`'s result as
+  # untrusted: only upstream.lock, overlay/ and patches/ may change, as regular files.
+  bump:
+    name: Commit the upstream pin
+    needs: check
+    if: ${{ !github.event.repository.private }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
     permissions:
       contents: write
       issues: write
@@ -37,41 +94,61 @@ jobs:
       version: ${{ steps.result.outputs.version }}
       build-number: ${{ steps.result.outputs.build-number }}
     steps:
+      # Pushes, so it keeps the checkout's credentials.
       - name: Checkout
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           ref: main
 
-      - name: Set up upstream and toolchain
-        uses: ./.github/actions/materialize
+      - name: Setup Node
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
-          materialize: "false"
+          node-version: "24"
+
+      - name: Download the bump result
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: n4-bump
+          path: ${{ runner.temp }}/n4-bump
 
       - id: bump
-        name: Bump to upstream/main
+        name: Read the bump result
         run: |
-          set +e
-          node tools/bump.ts upstream/main --dir t3code --report "$RUNNER_TEMP/bump.md" \
-            --stable-report "$RUNNER_TEMP/stable.md" 2>&1 | tee "$RUNNER_TEMP/bump.log"
-          status="${PIPESTATUS[0]}"
-          set -e
-          echo "target=$(git -C t3code rev-parse upstream/main)" >> "$GITHUB_OUTPUT"
-          if [ "$status" -eq 0 ]; then echo "ok=true" >> "$GITHUB_OUTPUT"; else echo "ok=false" >> "$GITHUB_OUTPUT"; fi
+          set -euo pipefail
+          in="$RUNNER_TEMP/n4-bump"
+          ok="$(cat "$in/ok")"
+          target="$(cat "$in/target")"
+          base="$(cat "$in/base")"
+          if [ "$ok" != true ] && [ "$ok" != false ]; then echo "::error::bad ok: $ok"; exit 1; fi
+          if [[ ! "$target" =~ ^[0-9a-f]{40}$ ]]; then echo "::error::bad target"; exit 1; fi
+          if [ "$base" != "$(git rev-parse HEAD)" ]; then
+            echo "::error::main moved while the bump ran (checked $base, now $(git rev-parse HEAD)); rerun the workflow."
+            exit 1
+          fi
+          echo "ok=$ok" >> "$GITHUB_OUTPUT"
+          echo "target=$target" >> "$GITHUB_OUTPUT"
 
       - name: Commit the new pin
         if: steps.bump.outputs.ok == 'true'
+        env:
+          TARGET: ${{ steps.bump.outputs.target }}
         run: |
           set -euo pipefail
-          git add -A upstream.lock overlay patches
+          in="$RUNNER_TEMP/n4-bump"
+          if [ -s "$in/changes.patch" ]; then git apply --index "$in/changes.patch"; fi
+          bad="$(git diff --cached --name-only --no-renames | grep -vE '^(upstream\.lock|overlay/.+|patches/.+\.patch)$' || true)"
+          if [ -n "$bad" ]; then echo "::error::the bump result touches files it may not:"; echo "$bad"; exit 1; fi
+          modes="$(git diff --cached --raw --no-renames | awk '$2 !~ /^(100644|100755|000000)$/' || true)"
+          if [ -n "$modes" ]; then echo "::error::the bump result adds links or submodules:"; echo "$modes"; exit 1; fi
+          if ! grep -qxE '[0-9a-f]{40}' upstream.lock; then echo "::error::upstream.lock is not one commit"; exit 1; fi
           if git diff --cached --quiet; then
             echo "Pin and patches unchanged."
             exit 0
           fi
           git config user.name "n4-nightly"
           git config user.email "n4-nightly@users.noreply.github.com"
-          target="${{ steps.bump.outputs.target }}"
-          git commit --quiet -m "chore: bump upstream to ${target:0:10}" \
-            -m "$(git -C t3code log -1 --format='%h %ci %s' "$target")"
+          printf 'chore: bump upstream to %s\n\n%s\n' "${TARGET:0:10}" "$(head -n 1 "$in/subject" | cut -c1-200)" > "$RUNNER_TEMP/message"
+          git commit --quiet -F "$RUNNER_TEMP/message"
           git push origin HEAD:main
 
       - name: Open or update the bump issue
@@ -82,12 +159,13 @@ jobs:
           TARGET: ${{ steps.bump.outputs.target }}
         run: |
           set -euo pipefail
+          in="$RUNNER_TEMP/n4-bump"
           title="N4 nightly: upstream bump fails"
           {
-            echo "Bumping the pin from \`$(cat upstream.lock | cut -c1-10)\` to upstream \`${TARGET:0:10}\` failed on $(date -u +%Y-%m-%d): $RUN_URL"
+            echo "Bumping the pin from \`$(cut -c1-10 upstream.lock)\` to upstream \`${TARGET:0:10}\` failed on $(date -u +%Y-%m-%d): $RUN_URL"
             echo
-            if [ -s "$RUNNER_TEMP/bump.md" ]; then cat "$RUNNER_TEMP/bump.md"; else
-              echo '```'; tail -n 60 "$RUNNER_TEMP/bump.log"; echo '```'
+            if [ -s "$in/bump.md" ]; then cat "$in/bump.md"; else
+              echo '```'; cat "$in/bump.log"; echo '```'
             fi
             echo
             echo "The nightly still builds the last good pin. To fix: \`node tools/materialize.ts <dir> --pin ${TARGET:0:10}\`,"
@@ -122,11 +200,12 @@ jobs:
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           set -euo pipefail
+          report="$RUNNER_TEMP/n4-bump/stable.md"
           title="N4 nightly: patches no longer apply at the stable pin"
           stable="$(cut -s -d' ' -f2 upstream-stable.lock)"
           numbers="$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "\"$title\" in:title" --json number,title \
             --jq ".[] | select(.title == \"$title\") | .number")"
-          if [ ! -s "$RUNNER_TEMP/stable.md" ]; then
+          if [ ! -s "$report" ]; then
             for number in $numbers; do
               gh issue close "$number" --repo "$GITHUB_REPOSITORY" --comment "Every patch applies at the stable pin $stable again."
             done
@@ -135,7 +214,7 @@ jobs:
           {
             echo "The patches at nightly pin \`$(cut -c1-10 upstream.lock)\` no longer apply at the stable pin $stable ($(date -u +%Y-%m-%d), $RUN_URL):"
             echo
-            cat "$RUNNER_TEMP/stable.md"
+            cat "$report"
             echo
             echo "The next stable release fails until this is fixed. Either make the nightly patch apply at both pins,"
             echo "or add a stable-only override: \`node tools/materialize.ts <dir> --channel stable\`, resolve the markers,"
@@ -152,10 +231,9 @@ jobs:
         name: Pick the commit and version to build
         run: |
           set -euo pipefail
-          pin="$(cut -d' ' -f1 upstream.lock)"
-          git -C t3code show "$pin:apps/desktop/package.json" > "$RUNNER_TEMP/desktop-package.json"
           version="$(node tools/release.ts nightly-version --date "$(date -u +%Y%m%d)" \
-            --run "$GITHUB_RUN_NUMBER" --desktop-package "$RUNNER_TEMP/desktop-package.json")"
+            --run "$GITHUB_RUN_NUMBER" --desktop-package "$RUNNER_TEMP/n4-bump/desktop-package.json")"
+          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+-nightly\.[0-9]{8}\.[0-9]+$ ]]; then echo "::error::bad version $version"; exit 1; fi
           echo "ref=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "build-number=$(node tools/release.ts mobile-build-number)" >> "$GITHUB_OUTPUT"
@@ -168,7 +246,6 @@ jobs:
     if: ${{ !github.event.repository.private }}
     permissions:
       contents: read
-      issues: write
     strategy:
       fail-fast: false
       matrix:
@@ -184,6 +261,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
+          persist-credentials: false
           ref: ${{ needs.bump.outputs.ref }}
       - name: Materialize
         uses: ./.github/actions/materialize
@@ -195,13 +273,6 @@ jobs:
           target: ${{ matrix.target }}
           arch: ${{ matrix.arch }}
           rust: ${{ matrix.rust }}
-      - name: Report the failure
-        if: failure()
-        uses: ./.github/actions/report-failure
-        with:
-          title: "N4 nightly: build or release fails"
-          body: "A nightly build or release step failed. Files that were already published stay up; the missing ones come with a rerun or the next nightly."
-          github-token: ${{ github.token }}
 
   cli:
     name: CLI ${{ matrix.label }}
@@ -209,7 +280,6 @@ jobs:
     if: ${{ !github.event.repository.private }}
     permissions:
       contents: read
-      issues: write
     strategy:
       fail-fast: false
       matrix:
@@ -225,6 +295,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
+          persist-credentials: false
           ref: ${{ needs.bump.outputs.ref }}
       - name: Materialize
         uses: ./.github/actions/materialize
@@ -234,13 +305,6 @@ jobs:
           version: ${{ needs.bump.outputs.version }}
           platform: ${{ matrix.platform }}
           arch: ${{ matrix.arch }}
-      - name: Report the failure
-        if: failure()
-        uses: ./.github/actions/report-failure
-        with:
-          title: "N4 nightly: build or release fails"
-          body: "A nightly build or release step failed. Files that were already published stay up; the missing ones come with a rerun or the next nightly."
-          github-token: ${{ github.token }}
 
   mac:
     name: macOS ${{ matrix.part }}
@@ -248,7 +312,6 @@ jobs:
     if: ${{ !github.event.repository.private }}
     permissions:
       contents: read
-      issues: write
     strategy:
       fail-fast: false
       matrix:
@@ -262,6 +325,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
+          persist-credentials: false
           ref: ${{ needs.bump.outputs.ref }}
       - name: Materialize
         uses: ./.github/actions/materialize
@@ -281,13 +345,6 @@ jobs:
           version: ${{ needs.bump.outputs.version }}
           platform: mac
           arch: arm64
-      - name: Report the failure
-        if: failure()
-        uses: ./.github/actions/report-failure
-        with:
-          title: "N4 nightly: build or release fails"
-          body: "A nightly build or release step failed. Files that were already published stay up; the missing ones come with a rerun or the next nightly."
-          github-token: ${{ github.token }}
 
   android:
     name: Android APK
@@ -295,13 +352,13 @@ jobs:
     if: ${{ !github.event.repository.private }}
     permissions:
       contents: read
-      issues: write
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:
       - name: Checkout
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
+          persist-credentials: false
           ref: ${{ needs.bump.outputs.ref }}
       - name: Materialize
         uses: ./.github/actions/materialize
@@ -310,17 +367,34 @@ jobs:
         with:
           version: ${{ needs.bump.outputs.version }}
           build-number: ${{ needs.bump.outputs.build-number }}
+          channel: nightly
+
+  # Signs the APK `android` built. The keystore never reaches a job that runs upstream code: this
+  # one checks out nothing but this repository's sign action, restores no cache and runs only the
+  # SDK's zipalign and apksigner.
+  android-sign:
+    name: Sign Android APK
+    needs: [bump, android]
+    if: ${{ !github.event.repository.private }}
+    permissions:
+      contents: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Checkout the sign action
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+          ref: ${{ needs.bump.outputs.ref }}
+          sparse-checkout: .github/actions/sign-android
+      - name: Sign
+        uses: ./.github/actions/sign-android
+        with:
+          version: ${{ needs.bump.outputs.version }}
           keystore-base64: ${{ secrets.N4_ANDROID_KEYSTORE_BASE64 }}
           keystore-password: ${{ secrets.N4_ANDROID_KEYSTORE_PASSWORD }}
           key-alias: ${{ secrets.N4_ANDROID_KEY_ALIAS }}
           key-password: ${{ secrets.N4_ANDROID_KEY_PASSWORD }}
-      - name: Report the failure
-        if: failure()
-        uses: ./.github/actions/report-failure
-        with:
-          title: "N4 nightly: build or release fails"
-          body: "A nightly build or release step failed. Files that were already published stay up; the missing ones come with a rerun or the next nightly."
-          github-token: ${{ github.token }}
 
   ios:
     name: iOS IPA (unsigned)
@@ -328,7 +402,6 @@ jobs:
     if: ${{ !github.event.repository.private }}
     permissions:
       contents: read
-      issues: write
     # Xcode 27.1 by default, the version upstream builds its iOS app with.
     runs-on: xcode-27
     timeout-minutes: 120
@@ -336,6 +409,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
+          persist-credentials: false
           ref: ${{ needs.bump.outputs.ref }}
       - name: Materialize
         uses: ./.github/actions/materialize
@@ -344,28 +418,21 @@ jobs:
         with:
           version: ${{ needs.bump.outputs.version }}
           build-number: ${{ needs.bump.outputs.build-number }}
-      - name: Report the failure
-        if: failure()
-        uses: ./.github/actions/report-failure
-        with:
-          title: "N4 nightly: build or release fails"
-          body: "A nightly build or release step failed. Files that were already published stay up; the missing ones come with a rerun or the next nightly."
-          github-token: ${{ github.token }}
 
   release:
     name: Publish nightly prerelease
-    needs: [bump, desktop, cli, android]
+    needs: [bump, desktop, cli, android-sign]
     if: ${{ !github.event.repository.private }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     concurrency: n4-publish-nightly
     permissions:
       contents: write
-      issues: write
     steps:
       - name: Checkout
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
+          persist-credentials: false
           ref: ${{ needs.bump.outputs.ref }}
           fetch-depth: 0
       - name: Publish
@@ -377,13 +444,6 @@ jobs:
           build-number: ${{ needs.bump.outputs.build-number }}
           ref: ${{ needs.bump.outputs.ref }}
           github-token: ${{ github.token }}
-      - name: Report the failure
-        if: failure()
-        uses: ./.github/actions/report-failure
-        with:
-          title: "N4 nightly: build or release fails"
-          body: "A nightly build or release step failed. Files that were already published stay up; the missing ones come with a rerun or the next nightly."
-          github-token: ${{ github.token }}
 
   release-mac:
     name: Add macOS to the release
@@ -394,11 +454,11 @@ jobs:
     concurrency: n4-publish-nightly
     permissions:
       contents: write
-      issues: write
     steps:
       - name: Checkout
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
+          persist-credentials: false
           ref: ${{ needs.bump.outputs.ref }}
           fetch-depth: 0
       - name: Publish
@@ -410,13 +470,6 @@ jobs:
           build-number: ${{ needs.bump.outputs.build-number }}
           ref: ${{ needs.bump.outputs.ref }}
           github-token: ${{ github.token }}
-      - name: Report the failure
-        if: failure()
-        uses: ./.github/actions/report-failure
-        with:
-          title: "N4 nightly: build or release fails"
-          body: "A nightly build or release step failed. Files that were already published stay up; the missing ones come with a rerun or the next nightly."
-          github-token: ${{ github.token }}
 
   release-ios:
     name: Add iOS to the release
@@ -427,11 +480,11 @@ jobs:
     concurrency: n4-publish-nightly
     permissions:
       contents: write
-      issues: write
     steps:
       - name: Checkout
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
+          persist-credentials: false
           ref: ${{ needs.bump.outputs.ref }}
           fetch-depth: 0
       - name: Publish
@@ -442,13 +495,6 @@ jobs:
           version: ${{ needs.bump.outputs.version }}
           build-number: ${{ needs.bump.outputs.build-number }}
           ref: ${{ needs.bump.outputs.ref }}
-          github-token: ${{ github.token }}
-      - name: Report the failure
-        if: failure()
-        uses: ./.github/actions/report-failure
-        with:
-          title: "N4 nightly: build or release fails"
-          body: "A nightly build or release step failed. Files that were already published stay up; the missing ones come with a rerun or the next nightly."
           github-token: ${{ github.token }}
 
   done:
@@ -464,10 +510,36 @@ jobs:
       - name: Checkout
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
+          persist-credentials: false
           ref: ${{ needs.bump.outputs.ref }}
       - name: Close the build issue
         uses: ./.github/actions/close-issue
         with:
           title: "N4 nightly: build or release fails"
           comment: "Nightly ${{ needs.bump.outputs.version }} built and published."
+          github-token: ${{ github.token }}
+
+  # Files one issue when any job failed. Kept out of the build jobs, which run upstream code and so
+  # get no token that can write issues.
+  report:
+    name: Report a failure
+    needs: [check, bump, desktop, cli, mac, android, android-sign, ios, release, release-mac, release-ios]
+    if: ${{ !github.event.repository.private && failure() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/actions/report-failure
+      - name: Report the failure
+        uses: ./.github/actions/report-failure
+        with:
+          title: "N4 nightly: build or release fails"
+          body: "A nightly build or release step failed. Files that were already published stay up; the missing ones come with a rerun or the next nightly."
+          needs: ${{ toJSON(needs) }}
           github-token: ${{ github.token }}

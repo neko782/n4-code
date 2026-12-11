@@ -1,7 +1,9 @@
 name: Build N4 Android
 description: >-
-  Rebrands the materialized ./t3code and builds a release APK signed with the N4 keystore, stamped
-  with the N4 version and build number the in-app updater compares. Uploads it as n4-android-apk.
+  Rebrands the materialized ./t3code and builds a release APK stamped with the N4 version and build
+  number the in-app updater compares. It never sees the N4 keystore: Gradle signs with the
+  template's debug key, and the sign-android action re-signs the APK in a job that runs no
+  upstream code. Uploads it as n4-unsigned-android-apk.
 inputs:
   version:
     required: true
@@ -9,18 +11,11 @@ inputs:
   build-number:
     required: true
     description: Android versionCode (tools/release.ts mobile-build-number)
-  keystore-base64:
+  channel:
     required: true
-    description: N4_ANDROID_KEYSTORE_BASE64
-  keystore-password:
-    required: true
-    description: N4_ANDROID_KEYSTORE_PASSWORD
-  key-alias:
-    required: true
-    description: N4_ANDROID_KEY_ALIAS
-  key-password:
-    required: true
-    description: N4_ANDROID_KEY_PASSWORD
+    description: >-
+      nightly or stable. Nightly keeps its Gradle and ccache caches under its own key; stable
+      builds restore no cache, so nothing a nightly run wrote reaches a stable release.
 runs:
   using: composite
   steps:
@@ -31,14 +26,15 @@ runs:
         java-version: "17"
 
     - name: Restore the Gradle and compiler caches
+      if: inputs.channel == 'nightly'
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: |
           ~/.gradle/caches
           ~/.gradle/wrapper
           ~/.cache/ccache
-        key: n4-android-${{ github.run_id }}-${{ github.run_attempt }}
-        restore-keys: n4-android-
+        key: n4-android-nightly-${{ github.run_id }}-${{ github.run_attempt }}
+        restore-keys: n4-android-nightly-
 
     - name: Configure Gradle and ccache
       shell: bash
@@ -81,24 +77,14 @@ runs:
         N4_BUILD_NUMBER: ${{ inputs.build-number }}
       run: vp exec expo prebuild --platform android --no-install --clean
 
-    - name: Build signed release APK
+    - name: Build the release APK
       shell: bash
       working-directory: t3code/apps/mobile/android
       env:
         N4_VERSION: ${{ inputs.version }}
         N4_BUILD_NUMBER: ${{ inputs.build-number }}
-        N4_ANDROID_KEYSTORE_BASE64: ${{ inputs.keystore-base64 }}
-        N4_ANDROID_KEYSTORE_PASSWORD: ${{ inputs.keystore-password }}
-        N4_ANDROID_KEY_ALIAS: ${{ inputs.key-alias }}
-        N4_ANDROID_KEY_PASSWORD: ${{ inputs.key-password }}
       run: |
         set -euo pipefail
-        if [ -z "$N4_ANDROID_KEYSTORE_BASE64" ]; then
-          echo "N4_ANDROID_KEYSTORE_BASE64 is not set; see docs/RELEASING.md." >&2
-          exit 1
-        fi
-        keystore="$RUNNER_TEMP/n4-release.jks"
-        printf '%s' "$N4_ANDROID_KEYSTORE_BASE64" | base64 -d > "$keystore"
         # The plugin portal sometimes refuses hosted runners, which Gradle reports as a plugin that
         # "was not found". Resolving the projects first keeps the retries away from the long build.
         plugin="https://plugins.gradle.org/m2/org/gradle/toolchains/foojay-resolver-convention/org.gradle.toolchains.foojay-resolver-convention.gradle.plugin/1.0.0/org.gradle.toolchains.foojay-resolver-convention.gradle.plugin-1.0.0.pom"
@@ -108,20 +94,20 @@ runs:
           if [ "$attempt" = 5 ]; then exit 1; fi
           sleep $((attempt * 60))
         done
-        ./gradlew :app:assembleRelease --no-daemon \
-          -Pandroid.injected.signing.store.file="$keystore" \
-          -Pandroid.injected.signing.store.password="$N4_ANDROID_KEYSTORE_PASSWORD" \
-          -Pandroid.injected.signing.key.alias="$N4_ANDROID_KEY_ALIAS" \
-          -Pandroid.injected.signing.key.password="$N4_ANDROID_KEY_PASSWORD"
-        rm -f "$keystore"
+        # Expo's template signs release builds with its debug keystore; sign-android replaces that
+        # signature with the N4 key.
+        ./gradlew :app:assembleRelease --no-daemon
         ccache --show-stats
+        apks=(app/build/outputs/apk/release/*.apk)
+        if [ "${#apks[@]}" -ne 1 ]; then echo "::error::expected one release APK, found: ${apks[*]}"; exit 1; fi
         mkdir -p "$GITHUB_WORKSPACE/n4-release"
-        cp app/build/outputs/apk/release/*.apk "$GITHUB_WORKSPACE/n4-release/N4-Code-$N4_VERSION.apk"
+        cp "${apks[0]}" "$GITHUB_WORKSPACE/n4-release/N4-Code-$N4_VERSION-unsigned.apk"
 
+    # Not n4-android-*: publish-release downloads that pattern, and must only get the signed APK.
     - name: Upload
       uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
-        name: n4-android-apk
+        name: n4-unsigned-android-apk
         path: n4-release/*.apk
         if-no-files-found: error
-        retention-days: 14
+        retention-days: 3

@@ -30,21 +30,53 @@ All of them run only on `schedule` and `workflow_dispatch`, and every job has
 `if: ${{ !github.event.repository.private }}`, so a private repo spends no runner minutes. Keep it
 that way. They use the workflow's own `GITHUB_TOKEN`.
 
-- **N4 nightly** (`nightly.yml`, daily): bumps `upstream.lock` to upstream `main` with
-  `tools/bump.ts` and pushes it, or files "N4 nightly: …" and builds the last good pin. It also
-  checks the patches at the stable pin and keeps one issue open while they don't apply. Then it
-  builds desktop (Linux AppImage, Windows NSIS, macOS dmg), the CLI archives (Linux x64 and arm64,
-  macOS arm64), Android and iOS, and publishes a prerelease in parts (below).
+- **N4 nightly** (`nightly.yml`, daily): `check` bumps `upstream.lock` to upstream `main` with
+  `tools/bump.ts` (install, tests) and hands the result to `bump`, which pushes it, or files
+  "N4 nightly: …" and builds the last good pin. `bump` also keeps one issue open while the patches
+  don't apply at the stable pin. Then it builds desktop (Linux AppImage, Windows NSIS, macOS dmg),
+  the CLI archives (Linux x64 and arm64, macOS arm64), Android (`android`, then `android-sign`) and
+  iOS, and publishes a prerelease in parts (below).
 - **N4 stable** (`stable.yml`, daily): when upstream's latest release is newer than
-  `upstream-stable.lock`, runs `tools/bump.ts --channel stable`. On success it commits the lock and
-  starts **N4 stable release**; on failure it keeps one issue open and the previous stable stays
-  the latest release.
+  `upstream-stable.lock`, `check` runs `tools/bump.ts --channel stable`. On success `bump` commits
+  the lock and starts **N4 stable release**; on failure it keeps one issue open and the previous
+  stable stays the latest release.
 - **N4 stable release** (`stable-release.yml`, dispatch only): builds the stable pin with
   `patches-stable/` overrides and publishes `X.Y.Z-n4.K` as the latest release. Run it by hand to
   ship an N4 fix on the same upstream release (it picks the next `K`).
 
 - **N4 Mac retry** (`mac-retry.yml`, every half hour): GitHub cancels a job when no hosted Mac is
   free for too long. This reruns such jobs in the newest nightly and stable release runs.
+
+### What runs upstream code, and what holds a secret
+
+Every job that materializes, installs, tests or builds upstream code is treated as untrusted:
+the nightly builds upstream `main` as it is that day, and anything in its dependency tree can read
+the job's files, environment and memory. So:
+
+- **Those jobs get `contents: read` and no secrets.** That is `check` in both bump workflows and
+  every build job (`desktop`, `cli`, `mac`, `android`, `ios`). Their checkouts don't keep the token
+  (`persist-credentials: false`), and none of them can write issues: one `report` job per workflow
+  files "build or release fails" when any job failed.
+- **Pushing is split from bumping.** `check` uploads its result (`n4-bump`: the patch of
+  `upstream.lock`, `overlay/` and `patches/`, the reports, the desktop `package.json` for the
+  version; for stable, `n4-stable-bump`: the new `upstream-stable.lock`). `bump` holds
+  `contents: write`, runs no upstream code and installs nothing. It treats the result as untrusted:
+  the nightly patch may touch only `upstream.lock`, `overlay/` and `patches/*.patch`, as regular
+  files (no symlinks or submodules), the stable lock must be `<commit> <tag>` for the tag it
+  checked, and `main` must not have moved since `check` started. `tools/bump.ts` itself never
+  pushes, so it works the same locally.
+- **The Android keystore only reaches `android-sign`.** `android` builds the release APK with
+  Expo's template signing (its debug key) and uploads it as `n4-unsigned-android-apk`.
+  `android-sign` checks out only `.github/actions/sign-android`, restores no cache, zipaligns and
+  signs it with the SDK's `apksigner` (v2 and v3 schemes, build-tools pinned in the action), and
+  uploads `n4-android-apk` with `N4-Code-<version>.apk`, which the release picks up.
+- **Stable builds restore no cache.** Nightly keeps its pnpm store and Gradle/ccache caches under
+  `n4-pnpm-nightly-*` and `n4-android-nightly-*`; stable builds and the stable bump use none. (Any
+  job on `main` could write any cache key, so keying alone would not keep a bad nightly out.)
+- **Published releases only gain files.** `publish-release` overwrites a draft freely. Once a
+  release is published, it refuses to replace a file with different contents (an identical file,
+  from a rerun, is skipped); only `SHA256SUMS` and `sidestore-*.json` are rewritten as parts
+  arrive. The `update-feed` release is rewritten on purpose by every nightly.
 
 ### Releases come in parts
 
@@ -59,7 +91,9 @@ because each rewrites `SHA256SUMS`. Until a release has its macOS or iOS files:
 
 The first part is created as a draft and published once its files are up, so updaters never see half
 of it. A failure files "N4 nightly/stable: build or release fails", and the issue closes once all
-parts are up. Rerunning a failed run reuses the same version and replaces assets.
+parts are up. Rerunning a failed run reuses the same version: files of a draft are replaced, files
+already on a published release are kept, and a rebuilt file that differs from the published one
+fails the job (ship a new version instead).
 
 **Don't push changes under `.github/workflows/` while a release is building.** The workflow token
 can't create a release on a commit whose workflow files differ from `main`'s, so publishing fails
@@ -127,19 +161,45 @@ device through it.
 
 1. Make the repository public. Every job then runs; there is no other switch in the workflows.
 2. Open **Actions**, enable workflows if GitHub asks.
-3. Add the Android keystore secrets (below). Without them the Android job fails, and so does the
+3. Add the Android keystore secrets (below). Without them `android-sign` fails, and so does the
    release.
 4. Run **N4 nightly**, then **N4 stable**, with **Run workflow**. N4 stable publishes the first
    stable release only when upstream has a release newer than the lock; to publish the current
    pin, run **N4 stable release** directly.
 5. Check the first releases: the SideStore source URLs load, `SHA256SUMS` matches, and a desktop
    build from the previous release offers the update.
+6. Protect the tags and releases (below).
+
+### Protecting tags and releases
+
+The workflows never retag or replace a published file, but the repository should enforce it too.
+
+- **Tag ruleset** (**Settings → Rules → Rulesets → New tag ruleset**, active, no bypass):
+  - Target `v*` and `update-feed`: **Restrict updates** (no moving a tag) and **Block force
+    pushes**.
+  - Target `v*-n4.*` (stable tags) and `update-feed`: also **Restrict deletions**.
+  - Don't restrict deletion of all of `v*`, and don't restrict creation: the nightly prunes old
+    nightlies with `gh release delete --cleanup-tag`, and the release jobs create tags with the
+    workflow token.
+- **Immutable releases** (**Settings → General → Releases → Enable release immutability**) are
+  the stronger guard: GitHub then locks a published release's assets and tag. It conflicts with
+  this design, so it is off for now:
+  - macOS and iOS add their files to a release that `main` already published, and every part
+    rewrites `SHA256SUMS` (and `ios` the SideStore source) on it. With immutability on, those
+    uploads fail.
+  - The `update-feed` prerelease is rewritten by every nightly on purpose. Only releases published
+    after immutability is turned on are locked, so an existing `update-feed` keeps working, but
+    if it is ever deleted and recreated it would be locked after its first nightly.
+  - To turn it on, first keep each release a draft until every part is in (`release-mac` and
+    `release-ios` would publish it, so a Mac shortage would hold the whole release back), and move
+    the nightly pointer and SideStore source off a release (for example to GitHub Pages).
 
 ### Android signing keystore
 
 Android only installs an update over an existing app when both are signed with the same key, so
 every build is signed with one long-lived keystore kept in repository secrets. Generate it once,
 offline, and back it up; losing it means every user has to uninstall before updating.
+Only the `android-sign` job references these secrets, and it runs no upstream code.
 
 The maintainer's keystore lives outside every repository, at `~/.config/n4code/android-release.jks`
 (alias `n4code`), with its passwords in `~/.config/n4code/android-release.env`. Both files are

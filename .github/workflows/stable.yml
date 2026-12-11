@@ -22,20 +22,22 @@ env:
   N4_BUILD: "1"
 
 jobs:
-  bump:
+  # Runs the upstream release's install and tests, so it holds a read-only token and no secrets. It
+  # hands its result (the new upstream-stable.lock and the reports) to `bump`.
+  check:
     name: Follow upstream's stable release
     if: ${{ !github.event.repository.private }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     permissions:
-      contents: write
-      issues: write
-      # gh workflow run: a workflow_dispatch from GITHUB_TOKEN does start a run.
-      actions: write
+      contents: read
+    outputs:
+      new: ${{ steps.latest.outputs.new }}
     steps:
       - name: Checkout
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
+          persist-credentials: false
           ref: main
 
       - id: latest
@@ -47,7 +49,6 @@ jobs:
           # GitHub's "latest" release is the newest one that is neither a draft nor a prerelease.
           tag="$(gh release view --repo pingdotgg/t3code --json tagName --jq .tagName)"
           current="$(cut -s -d' ' -f2 upstream-stable.lock)"
-          echo "tag=$tag" >> "$GITHUB_OUTPUT"
           if [[ ! "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
             echo "Upstream's latest release $tag is not a vX.Y.Z tag; nothing to do." | tee -a "$GITHUB_STEP_SUMMARY"
             echo "new=false" >> "$GITHUB_OUTPUT"
@@ -57,33 +58,102 @@ jobs:
           else
             echo "Upstream released $tag (stable pin: ${current:-none})." | tee -a "$GITHUB_STEP_SUMMARY"
             echo "new=true" >> "$GITHUB_OUTPUT"
+            mkdir -p "$RUNNER_TEMP/n4-bump"
+            echo "$tag" > "$RUNNER_TEMP/n4-bump/tag"
           fi
 
+      # The stable channel never restores a cache, nor writes one.
       - name: Set up upstream and toolchain
         if: steps.latest.outputs.new == 'true'
         uses: ./.github/actions/materialize
         with:
           materialize: "false"
+          cache: "false"
 
-      - id: bump
-        name: Bump the stable pin
+      - name: Bump the stable pin
         if: steps.latest.outputs.new == 'true'
-        env:
-          TAG: ${{ steps.latest.outputs.tag }}
         run: |
           set +e
-          node tools/bump.ts "$TAG" --channel stable --dir t3code --report "$RUNNER_TEMP/bump.md" 2>&1 | tee "$RUNNER_TEMP/bump.log"
+          out="$RUNNER_TEMP/n4-bump"
+          git rev-parse HEAD > "$out/base"
+          node tools/bump.ts "$(cat "$out/tag")" --channel stable --dir t3code --report "$out/bump.md" 2>&1 | tee "$RUNNER_TEMP/bump.log"
           status="${PIPESTATUS[0]}"
-          set -e
-          if [ "$status" -eq 0 ]; then echo "ok=true" >> "$GITHUB_OUTPUT"; else echo "ok=false" >> "$GITHUB_OUTPUT"; fi
+          set -euo pipefail
+          tail -n 60 "$RUNNER_TEMP/bump.log" > "$out/bump.log"
+          if [ "$status" -eq 0 ]; then
+            echo true > "$out/ok"
+            cp upstream-stable.lock "$out/upstream-stable.lock"
+          else
+            echo false > "$out/ok"
+          fi
+
+      - name: Hand the result to the commit job
+        if: steps.latest.outputs.new == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: n4-stable-bump
+          path: ${{ runner.temp }}/n4-bump
+          if-no-files-found: error
+          retention-days: 3
+
+  # Commits the stable pin and starts the release. It runs no upstream code and installs nothing,
+  # and treats `check`'s result as untrusted: only upstream-stable.lock may change.
+  bump:
+    name: Commit the stable pin
+    needs: check
+    if: ${{ !github.event.repository.private && needs.check.outputs.new == 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      issues: write
+      # gh workflow run: a workflow_dispatch from GITHUB_TOKEN does start a run.
+      actions: write
+    steps:
+      # Pushes, so it keeps the checkout's credentials.
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          ref: main
+
+      - name: Download the bump result
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: n4-stable-bump
+          path: ${{ runner.temp }}/n4-bump
+
+      - id: bump
+        name: Read the bump result
+        run: |
+          set -euo pipefail
+          in="$RUNNER_TEMP/n4-bump"
+          ok="$(cat "$in/ok")"
+          tag="$(cat "$in/tag")"
+          base="$(cat "$in/base")"
+          if [ "$ok" != true ] && [ "$ok" != false ]; then echo "::error::bad ok: $ok"; exit 1; fi
+          if [[ ! "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then echo "::error::bad tag"; exit 1; fi
+          if [ "$base" != "$(git rev-parse HEAD)" ]; then
+            echo "::error::main moved while the bump ran (checked $base, now $(git rev-parse HEAD)); rerun the workflow."
+            exit 1
+          fi
+          if [ "$ok" = true ]; then
+            lock="$(cat "$in/upstream-stable.lock")"
+            if [[ ! "$lock" =~ ^[0-9a-f]{40}\ (v[0-9]+\.[0-9]+\.[0-9]+)$ ]] || [ "${BASH_REMATCH[1]}" != "$tag" ]; then
+              echo "::error::bad upstream-stable.lock: $lock"
+              exit 1
+            fi
+          fi
+          echo "ok=$ok" >> "$GITHUB_OUTPUT"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
 
       - name: Commit the stable pin and start the release
         if: steps.bump.outputs.ok == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ steps.latest.outputs.tag }}
+          TAG: ${{ steps.bump.outputs.tag }}
         run: |
           set -euo pipefail
+          cp "$RUNNER_TEMP/n4-bump/upstream-stable.lock" upstream-stable.lock
           git config user.name "n4-stable"
           git config user.email "n4-stable@users.noreply.github.com"
           git add upstream-stable.lock
@@ -97,15 +167,16 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-          TAG: ${{ steps.latest.outputs.tag }}
+          TAG: ${{ steps.bump.outputs.tag }}
         run: |
           set -euo pipefail
+          in="$RUNNER_TEMP/n4-bump"
           title="N4 stable: upstream release bump fails"
           {
             echo "Moving the stable pin from $(cut -s -d' ' -f2 upstream-stable.lock) to upstream $TAG failed on $(date -u +%Y-%m-%d): $RUN_URL"
             echo
-            if [ -s "$RUNNER_TEMP/bump.md" ]; then cat "$RUNNER_TEMP/bump.md"; else
-              echo '```'; tail -n 60 "$RUNNER_TEMP/bump.log"; echo '```'
+            if [ -s "$in/bump.md" ]; then cat "$in/bump.md"; else
+              echo '```'; cat "$in/bump.log"; echo '```'
             fi
             echo
             echo "The last good stable release stays the latest. To fix, make the shared patch apply at both pins, or add a"
@@ -125,7 +196,7 @@ jobs:
         if: steps.bump.outputs.ok == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ steps.latest.outputs.tag }}
+          TAG: ${{ steps.bump.outputs.tag }}
         run: |
           title="N4 stable: upstream release bump fails"
           for number in $(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "\"$title\" in:title" --json number,title \

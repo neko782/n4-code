@@ -58,10 +58,12 @@ runs:
       if: inputs.platform == 'win'
       shell: cmd
       working-directory: t3code
+      env:
+        N4_ARCH: ${{ inputs.arch }}
       run: |
         for /f "usebackq delims=" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath`) do set "VS=%%i"
         call "%VS%\VC\Auxiliary\Build\vcvars64.bat" || exit /b 1
-        node packages\n4-tls\scripts\build-addon.ts win32-${{ inputs.arch }} || exit /b 1
+        node packages\n4-tls\scripts\build-addon.ts win32-%N4_ARCH% || exit /b 1
 
     - name: Download the Linux CLI archive for WSL
       if: inputs.platform == 'win'

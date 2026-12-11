@@ -1,7 +1,8 @@
 name: Materialize N4
 description: >-
   Clones upstream t3code at a pin into ./t3code, sets up Vite+ (Node and pnpm from upstream's
-  package.json) with a pnpm store cache, and runs tools/materialize.ts.
+  package.json), and runs tools/materialize.ts. Nightly restores and saves a pnpm store cache keyed
+  to its own channel; stable uses no cache, so nothing a nightly run wrote reaches a stable build.
   Run it from an n4-code checkout at the workspace root.
 inputs:
   materialize:
@@ -12,6 +13,10 @@ inputs:
     description: nightly (upstream.lock) or stable (upstream-stable.lock, with patches-stable/ overrides)
     required: false
     default: nightly
+  cache:
+    description: Set to "false" to skip the nightly pnpm store cache too
+    required: false
+    default: "true"
 runs:
   using: composite
   steps:
@@ -44,17 +49,19 @@ runs:
         run-install: false
 
     - name: Resolve pnpm store
+      if: inputs.channel == 'nightly' && inputs.cache == 'true'
       id: store
       shell: bash
       working-directory: t3code
       run: echo "path=$(vp pm cache dir)" >> "$GITHUB_OUTPUT"
 
     - name: pnpm store cache
+      if: inputs.channel == 'nightly' && inputs.cache == 'true'
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ${{ steps.store.outputs.path }}
-        key: n4-pnpm-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('t3code/pnpm-lock.yaml', 't3code/pnpm-workspace.yaml') }}
-        restore-keys: n4-pnpm-${{ runner.os }}-${{ runner.arch }}-
+        key: n4-pnpm-nightly-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('t3code/pnpm-lock.yaml', 't3code/pnpm-workspace.yaml') }}
+        restore-keys: n4-pnpm-nightly-${{ runner.os }}-${{ runner.arch }}-
 
     - name: Materialize
       if: inputs.materialize == 'true'

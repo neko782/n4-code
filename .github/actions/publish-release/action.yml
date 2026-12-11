@@ -145,7 +145,33 @@ runs:
         awk '!seen[$2]++' "$RUNNER_TEMP/new-sums" "$RUNNER_TEMP/old-sums" | sort -k2 > "$RUNNER_TEMP/SHA256SUMS"
         ls -la release-assets
         cat "$RUNNER_TEMP/SHA256SUMS"
-        gh release upload "$tag" release-assets/* --repo "$REPO" --clobber
+        # A draft may be overwritten freely. Once published, a release only gains files: SHA256SUMS
+        # and the SideStore source are rewritten on purpose as parts arrive, a file identical to the
+        # published one is skipped (a rerun), and any other replacement is refused.
+        upload=()
+        refused=""
+        for file in release-assets/*; do
+          name="$(basename "$file")"
+          if [ "$draft" = true ] || ! grep -qxF -- "$name" "$RUNNER_TEMP/published"; then
+            upload+=("$file")
+            continue
+          fi
+          case "$name" in
+            sidestore-*.json) upload+=("$file"); continue ;;
+          esac
+          old="$(awk -v name="$name" '$2 == name { print $1 }' "$RUNNER_TEMP/old-sums")"
+          new="$(sha256sum -- "$file" | cut -d' ' -f1)"
+          if [ -n "$old" ] && [ "$old" = "$new" ]; then
+            echo "$name is already published with the same contents; skipped."
+            continue
+          fi
+          echo "::error::$tag is published and already has a different $name; refusing to replace it. Ship a new version instead."
+          refused=true
+        done
+        if [ -n "$refused" ]; then exit 1; fi
+        if [ "${#upload[@]}" -gt 0 ]; then
+          gh release upload "$tag" "${upload[@]}" --repo "$REPO" --clobber
+        fi
         gh release upload "$tag" "$RUNNER_TEMP/SHA256SUMS" --repo "$REPO" --clobber
         if [ "$draft" = true ]; then
           if [ "$CHANNEL" = nightly ]; then

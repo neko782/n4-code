@@ -1,7 +1,9 @@
 name: Report N4 workflow failure
 description: >-
-  Opens one issue with this title, or comments on the open one, linking the failed run. Call it
-  from a step with `if: failure()`. Issues are closed by close-issue once the workflow succeeds.
+  Opens one issue with this title, or comments on the open one, linking the failed run. The
+  workflows call it from one `report` job that needs every other job and runs on `failure()`, so
+  jobs that build upstream code never hold a token that can write issues. Issues are closed by
+  close-issue once the workflow succeeds.
 inputs:
   title:
     description: The issue title; one open issue per title
@@ -9,6 +11,10 @@ inputs:
   body:
     description: What failed and what keeps working meanwhile
     required: true
+  needs:
+    description: The calling job's `toJSON(needs)`; the jobs whose result is failure are named
+    required: false
+    default: "{}"
   github-token:
     description: A token with issues write on this repository
     required: true
@@ -20,14 +26,17 @@ runs:
         GH_TOKEN: ${{ inputs.github-token }}
         TITLE: ${{ inputs.title }}
         BODY: ${{ inputs.body }}
+        NEEDS: ${{ inputs.needs }}
         RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
       run: |
         set -euo pipefail
+        failed="$(jq -r '[to_entries[] | select(.value.result == "failure") | .key] | join(", ")' <<< "$NEEDS")"
+        failed="${failed:-$GITHUB_JOB}"
         number="$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "\"$TITLE\" in:title" --json number,title \
           --jq ".[] | select(.title == env.TITLE) | .number" | head -1)"
         if [ -n "$number" ]; then
-          gh issue comment "$number" --repo "$GITHUB_REPOSITORY" --body "Failed again on $(date -u +%Y-%m-%d) ($GITHUB_JOB): $RUN_URL"
+          gh issue comment "$number" --repo "$GITHUB_REPOSITORY" --body "Failed again on $(date -u +%Y-%m-%d) ($failed): $RUN_URL"
         else
-          printf '%s\n\nFailed on %s (%s): %s\n' "$BODY" "$(date -u +%Y-%m-%d)" "$GITHUB_JOB" "$RUN_URL" > "$RUNNER_TEMP/issue.md"
+          printf '%s\n\nFailed on %s (%s): %s\n' "$BODY" "$(date -u +%Y-%m-%d)" "$failed" "$RUN_URL" > "$RUNNER_TEMP/issue.md"
           gh issue create --repo "$GITHUB_REPOSITORY" --title "$TITLE" --body-file "$RUNNER_TEMP/issue.md"
         fi
