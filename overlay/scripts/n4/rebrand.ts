@@ -182,6 +182,13 @@ export const IDENTITY_REPLACEMENTS: ReadonlyArray<Replacement> = [
     ],
     ["Use \\`${script}\\`, or", "Get it from ${script}, or"],
   ]),
+  // How an installed n4 recognises its own versions and launchers; update and uninstall rely on it.
+  ...r("apps/server/src/cloud/pinnedRuntime.ts", [
+    [String.raw`[\\/]t3(?:\.exe)?$/i`, String.raw`[\\/]${cliName}(?:\.exe)?$/i`],
+  ]),
+  ...r("apps/server/src/cli/invocation.ts", [
+    [String.raw`\/versions\/[^/]+\/t3$/`, String.raw`\/versions\/[^/]+\/${cliName}$/`],
+  ]),
   ...r("apps/server/src/cli/update.ts", [
     ["access to pingdotgg/t3code.", `access to ${N4_BRAND.releaseRepository}.`],
   ]),
@@ -190,6 +197,7 @@ export const IDENTITY_REPLACEMENTS: ReadonlyArray<Replacement> = [
   ]),
   ...r("apps/server/src/cloud/servicePreflight.ts", [
     [".local/bin/t3 ", `.local/bin/${cliName} `],
+    ["which -a t3", `which -a ${cliName}`],
     [
       "install this exact CLI: \\`curl -fsSL https://t3.codes/install.sh | T3CODE_VERSION=${version} sh\\`.",
       `install this exact CLI: ${REPO_URL}/releases/tag/v\${version}.`,
