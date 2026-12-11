@@ -101,7 +101,9 @@ export class MuxStream {
         return;
       case FrameType.Credit:
         this.#sendCredit += decodeUint32(frame.body);
-        if (this.#sendCredit > 2 ** 32) throw new ProtocolError("credit overflow");
+        // A peer only returns credit for bytes it received, so more than a window is a lie that
+        // would let it make this side buffer without bound.
+        if (this.#sendCredit > STREAM_WINDOW) throw new ProtocolError("credit overflow");
         this.#flush();
         return;
       case FrameType.End:

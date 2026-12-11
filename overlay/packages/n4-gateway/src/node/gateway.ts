@@ -4,7 +4,7 @@ import * as NodeNet from "node:net";
 
 import type { TlsBackend } from "@t3tools/n4-tls";
 import { defaultNodeBackend } from "@t3tools/n4-tls/node";
-import { WebSocketServer, type WebSocket } from "ws";
+import { WebSocket, WebSocketServer } from "ws";
 
 import {
   acceptClient,
@@ -15,15 +15,20 @@ import {
 import type { CarrierSocket, MuxSession } from "../mux.ts";
 import { PAIRING_PATH_PREFIX } from "../pairing.ts";
 import { MAX_CARRIER_MESSAGE } from "../protocol.ts";
-import { bridgeSocket } from "../proxyCore.ts";
+import { bridgeSocket, type CarrierPressure } from "../proxyCore.ts";
 
 // Pairing and session handshakes are limited separately so a flood of one can't starve the
-// other. At a limit the oldest pending handshake makes room, and a connection that sends no
-// ClientHello quickly is dropped (a pairing one also when its request lags the handshake, see
-// acceptPairing), so idle sockets can't lock devices out.
+// other. At a limit the oldest pending handshake makes room, and one with no quick ClientHello
+// is dropped, so idle sockets can't lock devices out. A connection leaves its pool once its
+// handshake finishes, so a flood only evicts others that haven't proved a key either.
 const MAX_PENDING_SESSIONS = 64;
 const MAX_PENDING_PAIRINGS = 8;
 const FIRST_MESSAGE_MS = 3_000;
+// Mux windows bound each stream, but a device that grants credit and stops reading still fills
+// the carrier's send buffer; past the high mark upstream reads pause until it drains to the low.
+const CARRIER_HIGH_WATER = 4 * 1024 * 1024;
+const CARRIER_LOW_WATER = 1024 * 1024;
+const CARRIER_POLL_MS = 5;
 // One WebSocket message carries whatever ciphertext one TLS write produced: at most a 64 KiB
 // frame plus record overhead. Anything far larger is not ours.
 
@@ -61,10 +66,36 @@ export interface RunningGateway {
   readonly close: () => Promise<void>;
 }
 
+/** `ws` has no drain event, so a backed-up carrier is polled until it drains. */
+function carrierPressure(ws: WebSocket): CarrierPressure {
+  const waiting = new Set<() => void>();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const poll = () => {
+    timer = undefined;
+    if (ws.readyState === WebSocket.OPEN && ws.bufferedAmount > CARRIER_LOW_WATER) {
+      timer = setTimeout(poll, CARRIER_POLL_MS);
+      return;
+    }
+    const ready = [...waiting];
+    waiting.clear();
+    for (const resume of ready) resume();
+  };
+  return {
+    full: (resume) => {
+      if (ws.bufferedAmount <= CARRIER_HIGH_WATER) return false;
+      waiting.add(resume);
+      timer ??= setTimeout(poll, CARRIER_POLL_MS);
+      return true;
+    },
+  };
+}
+
 export async function startGateway(options: GatewayOptions): Promise<RunningGateway> {
   const sessions = new Set<MuxSession>();
   const pendingSessions = new Set<WebSocket>();
   const pendingPairings = new Set<WebSocket>();
+  // Session handshakes in flight, by the identity they presented, so a revoke reaches them too.
+  const handshaking = new Map<WebSocket, string>();
   const upstreamHost = options.upstreamHost ?? "127.0.0.1";
   const backend = options.backend ?? defaultNodeBackend();
 
@@ -105,6 +136,8 @@ export async function startGateway(options: GatewayOptions): Promise<RunningGate
       if (pairing) {
         const done = track(pendingPairings, MAX_PENDING_PAIRINGS, ws);
         void acceptPairing({
+          // The owner may take a minute to decide; a flood must not evict a proven device.
+          onSecured: done,
           socket: ws as unknown as CarrierSocket,
           backend,
           identity: pairing.identity,
@@ -118,10 +151,12 @@ export async function startGateway(options: GatewayOptions): Promise<RunningGate
         return;
       }
       const done = track(pendingSessions, MAX_PENDING_SESSIONS, ws);
+      const carrier = carrierPressure(ws);
       acceptClient({
         socket: ws as unknown as CarrierSocket,
         backend,
         authorize: options.authorize,
+        onIdentity: (identity) => handshaking.set(ws, identity),
         onStream: (stream) => {
           const upstream = NodeNet.connect({
             host: upstreamHost,
@@ -129,15 +164,23 @@ export async function startGateway(options: GatewayOptions): Promise<RunningGate
             allowHalfOpen: true,
           });
           upstream.setNoDelay(true);
-          bridgeSocket(stream, upstream);
+          bridgeSocket(stream, upstream, carrier);
         },
       })
         .then((session) => {
           if (!session) return;
+          // closeSessions may have dropped the socket between the handshake and here.
+          if (ws.readyState !== WebSocket.OPEN) {
+            session.close("revoked");
+            return;
+          }
           sessions.add(session);
           ws.once("close", () => sessions.delete(session));
         })
-        .finally(done);
+        .finally(() => {
+          handshaking.delete(ws);
+          done();
+        });
     });
   });
   server.on("clientError", (_error, socket) => socket.destroy());
@@ -160,6 +203,12 @@ export async function startGateway(options: GatewayOptions): Promise<RunningGate
         if (session.identity !== undefined && match(session.identity)) {
           session.close("revoked");
           closed++;
+        }
+      }
+      for (const [ws, identity] of handshaking) {
+        if (match(identity)) {
+          handshaking.delete(ws);
+          ws.terminate();
         }
       }
       return closed;

@@ -152,40 +152,50 @@ export interface AcceptClientOptions {
   /** An open server-side WebSocket. */
   readonly socket: CarrierSocket;
   readonly backend: TlsBackend;
-  /** The peer for a PSK identity, or undefined to refuse it. Must answer synchronously. */
+  /**
+   * The peer for a PSK identity, or undefined to refuse it. Must answer synchronously. It is
+   * asked again once the handshake finishes, so a revoke or pause during it still refuses.
+   */
   readonly authorize: (identity: string) => AuthorizedPeer | undefined;
+  /** The identity the client presented, before the handshake finishes. */
+  readonly onIdentity?: ((identity: string) => void) | undefined;
   readonly onStream: (stream: MuxStream) => void;
   readonly timeoutMs?: number | undefined;
 }
 
 /** Resolves with the session, or undefined when the client was refused. */
 export async function acceptClient(options: AcceptClientOptions): Promise<MuxSession | undefined> {
-  let peer: AuthorizedPeer | undefined;
+  let psk: Uint8Array | undefined;
   const connection = overWebSocket(options.socket, (carrier) =>
     acceptTls({
       backend: options.backend,
       carrier,
       timeoutMs: options.timeoutMs,
       lookup: (identity) => {
-        peer = options.authorize(identity);
-        return peer?.psk;
+        options.onIdentity?.(identity);
+        psk = options.authorize(identity)?.psk;
+        return psk;
       },
     }),
   );
   const info = await connection.secure.catch(() => undefined);
-  if (!info || !peer) {
+  // The device may hold its Finished back across a revoke or pause, so the lookup's answer is
+  // stale by now: only a peer still authorized with the very PSK it proved gets a session.
+  const identity = info?.identity;
+  const peer = identity !== undefined && psk ? options.authorize(identity) : undefined;
+  if (!psk || !peer || !equalBytes(peer.psk, psk)) {
     drop(options.socket);
+    connection.close();
     return undefined;
   }
-  const authorized = peer;
   const session = new MuxSession({
     role: "gateway",
     connection,
-    identity: info.identity,
+    identity,
     onStream: options.onStream,
-    onClose: authorized.onClose,
+    onClose: peer.onClose,
   });
-  authorized.onConfirmed?.(session);
+  peer.onConfirmed?.(session);
   return session;
 }
 
@@ -362,6 +372,8 @@ export interface AcceptPairingOptions {
   readonly claim: () => Promise<boolean>;
   /** Asks the owner, then answers through the context; ending without an answer drops the device. */
   readonly handle: (request: PairingRequest, context: PairingContext) => Promise<void>;
+  /** The handshake finished, so the device proved the pairing code. */
+  readonly onSecured?: (() => void) | undefined;
   readonly timeoutMs?: number | undefined;
 }
 
@@ -377,6 +389,7 @@ export async function acceptPairing(options: AcceptPairingOptions): Promise<bool
   );
   try {
     await connection.secure;
+    options.onSecured?.();
     const messages = receiveMessages(connection);
     const hello = parsePairingHello(await messages.next(PAIRING_STEP_MS, "the pairing request"));
     if (!hello || !(await options.claim())) throw new HandshakeFailedError("refused");

@@ -18,18 +18,45 @@ export interface ProxiedSocket {
 const toBytes = (chunk: Uint8Array | string) =>
   typeof chunk === "string" ? new TextEncoder().encode(chunk) : chunk;
 
-/** Pipes a TCP socket through a mux stream both ways, with the stream's window as backpressure. */
-export function bridgeSocket(stream: MuxStream, socket: ProxiedSocket): void {
+/** The carrier under a session, as far as a bridged socket needs to know. */
+export interface CarrierPressure {
+  /** True when the carrier is backed up; then `resume` runs once it has drained. */
+  readonly full: (resume: () => void) => boolean;
+}
+
+/**
+ * Pipes a TCP socket through a mux stream both ways, with the stream's window as backpressure,
+ * and the carrier's send buffer too when `carrier` is given.
+ */
+export function bridgeSocket(
+  stream: MuxStream,
+  socket: ProxiedSocket,
+  carrier?: CarrierPressure,
+): void {
+  let carrierFull = false;
+  let windowFull = false;
+  const resume = () => {
+    if (!carrierFull && !windowFull) socket.resume();
+  };
   stream.onData = (bytes) => {
     socket.write(bytes, () => stream.consumed(bytes.length));
   };
   stream.onEnd = () => socket.end();
-  stream.onDrain = () => socket.resume();
+  stream.onDrain = () => {
+    windowFull = false;
+    resume();
+  };
   stream.onClose = (error) => {
     if (error) socket.destroy();
   };
+  const carrierDrained = () => {
+    carrierFull = false;
+    resume();
+  };
   socket.on("data", (chunk) => {
-    if (!stream.write(toBytes(chunk))) socket.pause();
+    if (!stream.write(toBytes(chunk))) windowFull = true;
+    if (!carrierFull && carrier?.full(carrierDrained)) carrierFull = true;
+    if (windowFull || carrierFull) socket.pause();
   });
   socket.on("end", () => stream.end());
   socket.on("close", () => {
