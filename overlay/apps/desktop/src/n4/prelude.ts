@@ -10,10 +10,14 @@ import { app } from "electron";
  * Process-wide N4 setup, before anything reads the environment: the N4 data home, and the TLS
  * addon both this process and the backend it spawns load (Electron's own TLS is BoringSSL,
  * which lacks the N4 group and external PSKs).
+ *
+ * The addon path is always this process's own, never an inherited one: an update restart (or
+ * any launch from an N4 process) passes the old environment on, and an AppImage's old path is a
+ * mount that no longer exists, so the gateway would fail to load the addon and never start.
  */
 export function prepareN4Desktop(env: NodeJS.ProcessEnv = process.env): void {
   applyN4Home(NodeOS.homedir(), env);
-  if (!isN4Build(env) || env[ADDON_PATH_ENV]) return;
+  if (!isN4Build(env)) return;
   env[ADDON_PATH_ENV] = app.isPackaged
     ? NodePath.join(process.resourcesPath, "n4-tls", "n4tls.node")
     : NodePath.join(
