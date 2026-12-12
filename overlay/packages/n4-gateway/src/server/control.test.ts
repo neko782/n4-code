@@ -219,12 +219,14 @@ describe("N4Control pairing codes behind a quick tunnel", () => {
     yield* Deferred.succeed(meetAnswer, true);
     const probed: string[] = [];
     const tunnel = { live: false };
+    const envs: Array<Record<string, unknown> | undefined> = [];
     const spawned = yield* Queue.unbounded<{
       readonly prints: (line: string) => Effect.Effect<unknown>;
       readonly exits: Effect.Effect<unknown>;
     }>();
-    const spawner = ChildProcessSpawner.make(() =>
+    const spawner = ChildProcessSpawner.make((command) =>
       Effect.gen(function* () {
+        if (command._tag === "StandardCommand") envs.push(command.options.env);
         const output = yield* Queue.unbounded<string, Cause.Done>();
         const exitCode = yield* Deferred.make<ChildProcessSpawner.ExitCode>();
         yield* Queue.offer(spawned, {
@@ -268,10 +270,29 @@ describe("N4Control pairing codes behind a quick tunnel", () => {
       ),
       Effect.forkScoped,
     );
-    return { control, announced, probed, tunnel, cloudflared: yield* Queue.take(spawned), spawned };
+    return {
+      control,
+      announced,
+      probed,
+      tunnel,
+      envs,
+      cloudflared: yield* Queue.take(spawned),
+      spawned,
+    };
   });
   const URL_LINE = "INF |  https://new-words-here.trycloudflare.com  |";
   const PUBLIC_URL = "wss://new-words-here.trycloudflare.com";
+
+  it.effect("starts cloudflared over HTTP/2 with post-quantum key agreement", () =>
+    Effect.gen(function* () {
+      // QUIC never falls back when UDP is blocked, so a quick tunnel would never register.
+      const { envs } = yield* startTunnel;
+      expect(envs[0]).toMatchObject({
+        TUNNEL_TRANSPORT_PROTOCOL: "http2",
+        TUNNEL_POST_QUANTUM: "true",
+      });
+    }),
+  );
 
   it.effect("holds a code until the gateway answers through the tunnel", () =>
     Effect.gen(function* () {

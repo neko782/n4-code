@@ -150,6 +150,12 @@ export const runTunnel = Effect.fn("N4Tunnel.run")(function* (gatewayPort: numbe
     ...executable.value.env,
     // Ask the edge for post-quantum key agreement unless the user chose otherwise.
     ...(executable.value.env.TUNNEL_POST_QUANTUM?.trim() ? {} : { TUNNEL_POST_QUANTUM: "true" }),
+    // Quick tunnels default to QUIC and never fall back when UDP is blocked (common behind VPNs
+    // and corporate networks), leaving a tunnel that never registers. HTTP/2 runs over TCP and
+    // keeps post-quantum key agreement, so use it unless the user picked a protocol.
+    ...(executable.value.env.TUNNEL_TRANSPORT_PROTOCOL?.trim()
+      ? {}
+      : { TUNNEL_TRANSPORT_PROTOCOL: "http2" }),
     ...(Option.isSome(config.token) ? { TUNNEL_TOKEN: Redacted.value(config.token.value) } : {}),
   };
   const args = named
