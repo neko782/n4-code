@@ -1,5 +1,5 @@
 diff --git a/apps/desktop/src/app/DesktopClerk.ts b/apps/desktop/src/app/DesktopClerk.ts
-index d2e18f7ee8cceb6709ff36e92d57870eecd78f25..679af0148b76303bf3459a1ef62a8ec440aebfee 100644
+index f81b0aad6811355b877d7634a6dcd1e11c7fc216..76baa0987460d51ca741eecc3b3aa9b74e514ec9 100644
 --- a/apps/desktop/src/app/DesktopClerk.ts
 +++ b/apps/desktop/src/app/DesktopClerk.ts
 @@ -1,3 +1,4 @@
@@ -7,7 +7,7 @@ index d2e18f7ee8cceb6709ff36e92d57870eecd78f25..679af0148b76303bf3459a1ef62a8ec4
  import { createClerkBridge } from "@clerk/electron";
  import * as NodeURL from "node:url";
  import { storage } from "@clerk/electron/storage";
-@@ -139,31 +140,34 @@ export const make = Effect.gen(function* () {
+@@ -166,31 +167,34 @@ export const make = Effect.gen(function* () {
      if (handleOpenUrl(url)) event.preventDefault();
    });
  
@@ -60,4 +60,4 @@ index d2e18f7ee8cceb6709ff36e92d57870eecd78f25..679af0148b76303bf3459a1ef62a8ec4
 +  }
  
    return DesktopClerk.of({
-     configure: Effect.gen(function* () {
+     configure: Effect.fn("desktop.clerk.configure")(function* (options) {
