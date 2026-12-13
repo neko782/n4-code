@@ -140,7 +140,7 @@ const SINGLE_LINE_IMPORT = /^import [^\n]* from "[^"]+";$/;
 /**
  * Merges one conflicted file whose N4 side differs from the base only by added single-line imports
  * (N4.md's first-line hooks) plus changes git merges cleanly. Upstream wins everywhere else; the
- * imports go back on top. Returns null when anything else conflicts.
+ * imports go back on top (below a shebang). Returns null when anything else conflicts.
  */
 export function mergeAddedImports(base: string, upstream: string, n4: string): string | null {
   const dir = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "n4-merge-"));
@@ -174,7 +174,10 @@ export function mergeAddedImports(base: string, upstream: string, n4: string): s
     if (merged.status !== 0) return null;
     const known = new Set(merged.stdout.split("\n"));
     const missing = imports.filter((line) => !known.has(line));
-    return missing.length === 0 ? merged.stdout : `${missing.join("\n")}\n${merged.stdout}`;
+    if (missing.length === 0) return merged.stdout;
+    // A shebang must stay on line 1, so the imports go right below one.
+    const shebang = /^#![^\n]*\n/.exec(merged.stdout)?.[0] ?? "";
+    return `${shebang}${missing.join("\n")}\n${merged.stdout.slice(shebang.length)}`;
   } finally {
     NodeFS.rmSync(dir, { recursive: true, force: true });
   }

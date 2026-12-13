@@ -157,6 +157,16 @@ test("mergeAddedImports keeps upstream's side and puts N4's imports back on top"
   assert.equal(mergeAddedImports(base, 'import { a } from "a";\nconst v = 2;\n', 'import { a } from "a";\nconst v = 3;\n'), null);
 });
 
+test("mergeAddedImports keeps a shebang upstream adds on line 1", () => {
+  const base = 'import { a } from "a";\nconst v = 1;\n';
+  const up = '#!/usr/bin/env node\nimport { a } from "a";\nconst v = 1;\n';
+  const mine = 'import { n4 } from "n4";\nimport { a } from "a";\nconst v = 1;\n';
+  assert.equal(
+    mergeAddedImports(base, up, mine),
+    '#!/usr/bin/env node\nimport { n4 } from "n4";\nimport { a } from "a";\nconst v = 1;\n',
+  );
+});
+
 test("the stable lock holds a commit and its tag; materialize --channel stable uses it", () => {
   const stableRoot = NodePath.join(scratch, "n4-stable");
   NodeFS.mkdirSync(stableRoot);
