@@ -1,5 +1,5 @@
 diff --git a/apps/web/src/components/settings/SettingsPanels.tsx b/apps/web/src/components/settings/SettingsPanels.tsx
-index 610a27abdc26f124e32edea72a2cb0efee8670b5..a9ddd9ea6fe4288c18f307769e98d351c8021b36 100644
+index e5ea661304213e9763cf8941f14071b665eb5138..035f973786cfe178d4920694735804c6fa5c5c3b 100644
 --- a/apps/web/src/components/settings/SettingsPanels.tsx
 +++ b/apps/web/src/components/settings/SettingsPanels.tsx
 @@ -1,3 +1,5 @@
@@ -8,7 +8,7 @@ index 610a27abdc26f124e32edea72a2cb0efee8670b5..a9ddd9ea6fe4288c18f307769e98d351
  import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
  import { m as resolveMessage } from "~/i18n/messages";
  import { useAtomValue } from "@effect/atom-react";
-@@ -2572,6 +2574,7 @@ export function AboutSettingsPanel() {
+@@ -2642,6 +2644,7 @@ export function AboutSettingsPanel() {
            </>
          )}
          <MobileAppSettingsRow />
@@ -16,7 +16,7 @@ index 610a27abdc26f124e32edea72a2cb0efee8670b5..a9ddd9ea6fe4288c18f307769e98d351
          {primaryEnvironmentId === null ? null : (
            <SettingsRow
              {...setting("welcome-page")}
-@@ -2588,6 +2591,7 @@ export function AboutSettingsPanel() {
+@@ -2663,6 +2666,7 @@ export function AboutSettingsPanel() {
        <SettingsSection id="legal" title={gt`Legal`}>
          <SettingsRow
            {...setting("privacy-policy")}

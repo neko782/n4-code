@@ -1,8 +1,8 @@
 diff --git a/knip.jsonc b/knip.jsonc
-index 063b4e8e95bfa49fbfeff21fb6fd63ca97aedb82..9921775f94a769fb73ca76e3e88ecca567846027 100644
+index b490d284389db9b6042aa569c207ebe4ccc1df9f..26778467136fc63153097e3456210bd0309e0af0 100644
 --- a/knip.jsonc
 +++ b/knip.jsonc
-@@ -165,6 +165,16 @@
+@@ -167,6 +167,16 @@
          "src/preload.mjs",
        ],
      },

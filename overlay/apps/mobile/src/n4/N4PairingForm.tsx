@@ -50,6 +50,7 @@ export function N4PairingForm({
   readonly routeFor: EnvironmentId | undefined;
   /** Upstream's scan card and input row, passed in so this file adds no import cycle. */
   readonly ScanCard: ComponentType<{
+    readonly compact: boolean;
     readonly cameraActive: boolean;
     readonly caption?: string;
     readonly onScan: (result: { readonly data: string }) => void;
@@ -181,6 +182,7 @@ export function N4PairingForm({
             </View>
           ) : null}
           <ScanCard
+            compact={false}
             cameraActive={cameraPermission?.granted === true && focused && !scanned}
             caption={gt`Scan the code from Settings → Sharing & access or the n4 pair command`}
             onScan={handleScan}

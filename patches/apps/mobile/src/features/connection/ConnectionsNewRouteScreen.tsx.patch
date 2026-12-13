@@ -1,8 +1,8 @@
 diff --git a/apps/mobile/src/features/connection/ConnectionsNewRouteScreen.tsx b/apps/mobile/src/features/connection/ConnectionsNewRouteScreen.tsx
-index 3e3dc2ddb6e48e75cc2273343779c83c7d84e5fa..abc49c9c58c38420121f16f7e91784ba0ecc86ee 100644
+index 9048b269a3bae54bde1e7fbf4582c98b9a778cb1..a62f7255301006005f28316ae704bb51efdc8d78 100644
 --- a/apps/mobile/src/features/connection/ConnectionsNewRouteScreen.tsx
 +++ b/apps/mobile/src/features/connection/ConnectionsNewRouteScreen.tsx
-@@ -39,6 +39,8 @@ import { splitEnvironmentSections } from "./environmentSections";
+@@ -40,6 +40,8 @@ import { splitEnvironmentSections } from "./environmentSections";
  import { leaveSettingsPage } from "../settings/settings-navigation";
  import { workspaceHasColumns } from "../layout/workspace/workspace-selection-store";
  import { m } from "../../i18n/messages";
@@ -11,10 +11,10 @@ index 3e3dc2ddb6e48e75cc2273343779c83c7d84e5fa..abc49c9c58c38420121f16f7e91784ba
  
  type ConnectionsNewRouteParams = {
    readonly mode?: string;
-@@ -57,6 +59,15 @@ export function ConnectionsNewRouteScreen({
-   const routePairingUrl = pairingLinksAllowed() ? (params.pairingUrl?.trim() ?? "") : "";
+@@ -59,6 +61,15 @@ export function ConnectionsNewRouteScreen({
    const known = useAtomValue(linkedEnvironmentPrefillAtom);
    const linked = known !== null && known.environmentId === params.linked ? known : null;
+   const Form = hasCloudPublicConfig() && params.mode !== "direct" ? CloudPairingForm : PairingForm;
 +  if (isN4Build()) {
 +    return (
 +      <N4PairingForm
@@ -26,22 +26,21 @@ index 3e3dc2ddb6e48e75cc2273343779c83c7d84e5fa..abc49c9c58c38420121f16f7e91784ba
 +  }
    // A new prefill link replaces whatever the form held.
    return (
-     <PairingForm
-@@ -306,6 +317,7 @@ const SCAN_RETICLE_RADIUS = 28;
- 
+     <Form
+@@ -341,6 +352,7 @@ const SCAN_RETICLE_RADIUS = 28;
  function PairingScanCard(props: {
+   readonly compact: boolean;
    readonly cameraActive: boolean;
 +  readonly caption?: string;
    readonly onScan: (result: { readonly data: string }) => void;
    readonly onScanPress: () => void;
  }) {
-@@ -385,7 +397,8 @@ function PairingScanCard(props: {
+@@ -433,7 +445,7 @@ function PairingScanCard(props: {
            )}
          </View>
          <Text className={cn("text-center text-sm", light ? "text-black/70" : "text-white/80")}>
--          {gt`Scan the code from ${{ command: "t3 pair" }} or desktop Connections settings`}
-+          {props.caption ??
-+            gt`Scan the code from ${{ command: "t3 pair" }} or desktop Connections settings`}
+-          {hint}
++          {props.caption ?? hint}
          </Text>
        </View>
      </Pressable>

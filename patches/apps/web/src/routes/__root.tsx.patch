@@ -1,5 +1,5 @@
 diff --git a/apps/web/src/routes/__root.tsx b/apps/web/src/routes/__root.tsx
-index dfc619027ad3437d57009f7acc8968fc37304072..53b8d83dbdeabd2b987f155ebdf4c29d81e2749c 100644
+index 7f809d5f25775d3ed30ea77830d28f6d5371fdf9..2234adbb70514c17b40e6adfd0315255f5c44eab 100644
 --- a/apps/web/src/routes/__root.tsx
 +++ b/apps/web/src/routes/__root.tsx
 @@ -1,3 +1,4 @@
@@ -7,7 +7,7 @@ index dfc619027ad3437d57009f7acc8968fc37304072..53b8d83dbdeabd2b987f155ebdf4c29d
  import { type ServerLifecycleWelcomePayload } from "@t3tools/contracts";
  import { scopedProjectKey, scopeProjectRef } from "@t3tools/client-runtime/environment";
  import {
-@@ -216,6 +217,7 @@ function RootRouteBranch() {
+@@ -217,6 +218,7 @@ function RootRouteBranch() {
        <ProjectCloneToastCoordinator />
        <ConnectDeviceApprovalCoordinator />
        <AddProjectToMachineDialogHost />

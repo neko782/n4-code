@@ -1,10 +1,10 @@
 diff --git a/apps/server/src/serviceLauncher.ts b/apps/server/src/serviceLauncher.ts
-index ca60b0cc0348a2da14edffeaf2fd1bd9053f5b8f..33f51f4ae49082fc13269f8a009f15a89468c414 100644
+index cf3ca86ba352a6c068bf707fcf6f05abbfdaeba7..5afe63453515418b315b2496552d5479ffcd40e4 100644
 --- a/apps/server/src/serviceLauncher.ts
 +++ b/apps/server/src/serviceLauncher.ts
 @@ -1,6 +1,7 @@
- // @effect-diagnostics nodeBuiltinImport:off
- // @effect-diagnostics globalTimers:off
+ // oxlint-disable effecttsgo/node-builtin-import -- the launcher must survive unloadable server versions, so it uses Node built-ins without Effect
+ // oxlint-disable effecttsgo/global-timers -- the launcher has no Effect runtime; its kill grace, lock retries and polls are plain timers
  // The launcher must survive unloadable server versions; use Node built-ins without Effect.
 +import { isN4Build, N4_BRAND } from "@t3tools/n4-build";
  import * as NodeChildProcess from "node:child_process";

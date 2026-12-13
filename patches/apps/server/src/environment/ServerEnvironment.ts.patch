@@ -1,5 +1,5 @@
 diff --git a/apps/server/src/environment/ServerEnvironment.ts b/apps/server/src/environment/ServerEnvironment.ts
-index 7edf358df7132c45cbef818b7d7d99ae53563fc1..0cef790af61bec320a1f52c5f93fec0adc61c4e9 100644
+index 05c2440e0b5ecfe90b824ff97faeebec584276bc..121c76513fa1128b09b40af74fdedd936246c3dd 100644
 --- a/apps/server/src/environment/ServerEnvironment.ts
 +++ b/apps/server/src/environment/ServerEnvironment.ts
 @@ -1,3 +1,4 @@
@@ -7,7 +7,7 @@ index 7edf358df7132c45cbef818b7d7d99ae53563fc1..0cef790af61bec320a1f52c5f93fec0a
  import {
    EnvironmentId,
    ORCHESTRATION_PROTOCOL_VERSION,
-@@ -292,11 +293,11 @@ export const make = Effect.gen(function* () {
+@@ -288,12 +289,12 @@ export const make = Effect.gen(function* () {
        projectOrganization: true,
        ignoredFileListing: true,
        ignoredFileSearch: true,
@@ -16,12 +16,13 @@ index 7edf358df7132c45cbef818b7d7d99ae53563fc1..0cef790af61bec320a1f52c5f93fec0a
        oneTimeSchedules: true,
        freshContext: true,
        scheduledTaskThreadModes: true,
+       scheduledTaskGateScripts: true,
 -      npmReleaseLookup: true,
 +      npmReleaseLookup: !isN4Build(),
        voiceTranscription: isSpeechPlatformSupported(hostPlatform, hostArchitecture, hostLibc),
        cloudVoiceTranscription: true,
        voicePcm16: true,
-@@ -323,7 +324,7 @@ export const make = Effect.gen(function* () {
+@@ -320,7 +321,7 @@ export const make = Effect.gen(function* () {
        shellThreadFamilies: true,
        shellOlderSettled: true,
        htmlPreviewTheme: true,

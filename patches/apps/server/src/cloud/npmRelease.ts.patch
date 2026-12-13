@@ -1,5 +1,5 @@
 diff --git a/apps/server/src/cloud/npmRelease.ts b/apps/server/src/cloud/npmRelease.ts
-index 230c050d3e9a92760649005f296f5a226423d483..037f7c22bd308c6af60729e7a7ef1337e37777cf 100644
+index 89d66002f1eac921f51e8e11b20f8173d6a00688..3164fb4a525ff9dd6d84adc1895d46b1134d9f1a 100644
 --- a/apps/server/src/cloud/npmRelease.ts
 +++ b/apps/server/src/cloud/npmRelease.ts
 @@ -1,3 +1,4 @@
@@ -14,4 +14,4 @@ index 230c050d3e9a92760649005f296f5a226423d483..037f7c22bd308c6af60729e7a7ef1337
 +      if (isN4Build()) return null;
        const { spec } = yield* decodeInput(input).pipe(
          Effect.mapError(
-           () => new ServerNpmReleaseError({ reason: "Invalid release version or track." }),
+           // oxlint-disable-next-line t3code/require-error-cause -- RPC wire error with no cause field; the reason already names the invalid input
