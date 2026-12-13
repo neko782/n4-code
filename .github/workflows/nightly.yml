@@ -93,6 +93,7 @@ jobs:
       ref: ${{ steps.result.outputs.ref }}
       version: ${{ steps.result.outputs.version }}
       build-number: ${{ steps.result.outputs.build-number }}
+      build: ${{ steps.changed.outputs.build }}
     steps:
       # Pushes, so it keeps the checkout's credentials.
       - name: Checkout
@@ -227,6 +228,27 @@ jobs:
             gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --body-file "$RUNNER_TEMP/issue.md"
           fi
 
+      # A scheduled run whose commit the latest nightly already built (a failed bump and no N4
+      # commits since) would publish the same build again, so it builds nothing. A manual run
+      # always builds.
+      - id: changed
+        name: Skip a build the latest nightly already made
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          head="$(git rev-parse HEAD)"
+          tag="$(gh release list --repo "$GITHUB_REPOSITORY" --limit 20 --json tagName \
+            --jq '[.[] | select(.tagName | test("-nightly\\."))][0].tagName // empty')"
+          last=""
+          if [ -n "$tag" ]; then last="$(gh api "repos/$GITHUB_REPOSITORY/commits/$tag" --jq .sha)"; fi
+          if [ "$GITHUB_EVENT_NAME" = schedule ] && [ "$last" = "$head" ]; then
+            echo "build=false" >> "$GITHUB_OUTPUT"
+            echo "Nothing new since $tag (${head:0:10}); skipping the build." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "build=true" >> "$GITHUB_OUTPUT"
+          fi
+
       - id: result
         name: Pick the commit and version to build
         run: |
@@ -277,7 +299,7 @@ jobs:
   cli:
     name: CLI ${{ matrix.label }}
     needs: bump
-    if: ${{ !github.event.repository.private }}
+    if: ${{ !github.event.repository.private && needs.bump.outputs.build == 'true' }}
     permissions:
       contents: read
     strategy:
@@ -309,7 +331,7 @@ jobs:
   mac:
     name: macOS ${{ matrix.part }}
     needs: bump
-    if: ${{ !github.event.repository.private }}
+    if: ${{ !github.event.repository.private && needs.bump.outputs.build == 'true' }}
     permissions:
       contents: read
     strategy:
@@ -349,7 +371,7 @@ jobs:
   android:
     name: Android APK
     needs: bump
-    if: ${{ !github.event.repository.private }}
+    if: ${{ !github.event.repository.private && needs.bump.outputs.build == 'true' }}
     permissions:
       contents: read
     runs-on: ubuntu-24.04
@@ -399,7 +421,7 @@ jobs:
   ios:
     name: iOS IPA (unsigned)
     needs: bump
-    if: ${{ !github.event.repository.private }}
+    if: ${{ !github.event.repository.private && needs.bump.outputs.build == 'true' }}
     permissions:
       contents: read
     # Xcode 27.1 by default, the version upstream builds its iOS app with.
