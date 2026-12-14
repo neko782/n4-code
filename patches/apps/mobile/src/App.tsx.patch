@@ -1,5 +1,5 @@
 diff --git a/apps/mobile/src/App.tsx b/apps/mobile/src/App.tsx
-index 182646422732dc001f590752070b220627da61f9..8c5ebbe2fc6d95b4707082cb3ee468a943bbfe74 100644
+index ee2ffdd1594e2c825d6563ffd6944f3386e757e4..591ae4184617d3cfd830da8ba69d192e346f1aba 100644
 --- a/apps/mobile/src/App.tsx
 +++ b/apps/mobile/src/App.tsx
 @@ -1,3 +1,4 @@
@@ -7,7 +7,7 @@ index 182646422732dc001f590752070b220627da61f9..8c5ebbe2fc6d95b4707082cb3ee468a9
  import { installPermissionUpdateNotice } from "./features/connection/permissionUpdateNotice";
  import { installComposerAttachmentUploads } from "./state/composer-attachment-uploads";
  import { installThreadOutboxDelivery } from "./state/threadOutboxDelivery";
-@@ -244,6 +245,7 @@ const appServiceDisposers = [
+@@ -256,6 +257,7 @@ const appServiceDisposers = [
    installAgentNotificationNavigation(linkToAppPath),
    installAppShortcuts(linkToAppPath),
    installAppUpdateChecks(),

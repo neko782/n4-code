@@ -1,5 +1,5 @@
 diff --git a/apps/web/src/components/settings/LabsSettingsPanel.tsx b/apps/web/src/components/settings/LabsSettingsPanel.tsx
-index 57963c9b6d8156bf06a404ddebf883a8eba894f5..ead8898e847a04b27c689d73665ac8815bd84074 100644
+index b60d0360bc92040289eee8c61034a0d4bd71b7f3..8955a10c41157bfefeab6a3a793f08791450eceb 100644
 --- a/apps/web/src/components/settings/LabsSettingsPanel.tsx
 +++ b/apps/web/src/components/settings/LabsSettingsPanel.tsx
 @@ -1,3 +1,4 @@
@@ -7,7 +7,7 @@ index 57963c9b6d8156bf06a404ddebf883a8eba894f5..ead8898e847a04b27c689d73665ac881
  import { msg } from "gt-react";
  import {
    backgroundCompactionDescription,
-@@ -273,6 +274,7 @@ function GuestLinksRow() {
+@@ -297,6 +298,7 @@ function GuestLinksRow() {
      <SettingsRow
        serverScoped
        {...searchableSetting("guest-links")}

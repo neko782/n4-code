@@ -1,5 +1,5 @@
 diff --git a/apps/mobile/src/features/keyboard/CommandPalette.tsx b/apps/mobile/src/features/keyboard/CommandPalette.tsx
-index 95a0a8c06a8adca94b74c6c4a02e45dd8d3d592c..510038e92f0802d220fdcb85d2aee425f83fc4bd 100644
+index 5a305484f3b230e4232e822a5682283570fbb54f..419e1630976333afca2b5333c0b9d2a00f2e5654 100644
 --- a/apps/mobile/src/features/keyboard/CommandPalette.tsx
 +++ b/apps/mobile/src/features/keyboard/CommandPalette.tsx
 @@ -1,3 +1,4 @@
@@ -7,11 +7,11 @@ index 95a0a8c06a8adca94b74c6c4a02e45dd8d3d592c..510038e92f0802d220fdcb85d2aee425
  import { LegendList, type LegendListRef } from "@legendapp/list/react-native";
  import { useAtomValue } from "@effect/atom-react";
  import { uuidv4 } from "../../lib/uuid";
-@@ -396,6 +397,7 @@ export function CommandPalette(props: {
+@@ -405,6 +406,7 @@ export function CommandPalette(props: {
          searchTerms: ["restore", "history"],
          run: () => openSettings(navigation, "SettingsArchive"),
        },
 +      ...n4PaletteActions(gt, savedConnectionsById, navigation),
      ];
-     if (canTriage) {
-       const triageEnvironmentLabel = savedConnectionsById[triageEnvironmentId]?.environmentLabel;
+     if (boringSidebarEnabled !== null) {
+       actions.push({

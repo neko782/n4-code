@@ -1,5 +1,5 @@
 diff --git a/apps/web/src/components/settings/ConnectionsSettings.tsx b/apps/web/src/components/settings/ConnectionsSettings.tsx
-index 807025de91e7515ac1695649ffe024aa46d3f7ba..930c472cdf289a74fa5bad232e2431b6a98f3349 100644
+index 5a85b43a4072d9d22ad7d08cdadc1a5e993e970b..f917ebf29acf7a720266c184deda5daa1a5f353b 100644
 --- a/apps/web/src/components/settings/ConnectionsSettings.tsx
 +++ b/apps/web/src/components/settings/ConnectionsSettings.tsx
 @@ -1,3 +1,6 @@
@@ -18,7 +18,7 @@ index 807025de91e7515ac1695649ffe024aa46d3f7ba..930c472cdf289a74fa5bad232e2431b6
      setRemovingSavedEnvironmentId(null);
      if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
        const error = squashAtomCommandFailure(result);
-@@ -1431,12 +1434,12 @@ This forgets its pairing, credentials, and cached threads here. Switch it off in
+@@ -1429,12 +1432,12 @@ This forgets its pairing, credentials, and cached threads here. Switch it off in
              ) : null}
              {canManageLocalBackend && desktopBridge ? (
                <>
@@ -35,7 +35,7 @@ index 807025de91e7515ac1695649ffe024aa46d3f7ba..930c472cdf289a74fa5bad232e2431b6
                renderDisabledNetworkAccessRow()
              ) : null}
              {canReadRelay || canManageRelay ? (
-@@ -1491,6 +1494,11 @@ This forgets its pairing, credentials, and cached threads here. Switch it off in
+@@ -1489,6 +1492,11 @@ This forgets its pairing, credentials, and cached threads here. Switch it off in
              ) : null}
            </SettingsSection>
  

@@ -1,5 +1,5 @@
 diff --git a/apps/server/src/cloud/bootService.ts b/apps/server/src/cloud/bootService.ts
-index 2544d96de9b2cb0f55d6aa42178701ee92042195..743170e26fd7593692da3e210622391f72bed089 100644
+index d1169dcfda718190558f34206a69af88fabe4cee..d36a7d2d76cd27efb75707796c0a8288e2b89feb 100644
 --- a/apps/server/src/cloud/bootService.ts
 +++ b/apps/server/src/cloud/bootService.ts
 @@ -1,3 +1,4 @@
@@ -7,7 +7,7 @@ index 2544d96de9b2cb0f55d6aa42178701ee92042195..743170e26fd7593692da3e210622391f
  import { DESKTOP_UPDATE_RESTART_MARKER_FILE } from "@t3tools/contracts";
  import * as HostProcess from "@t3tools/shared/HostProcess";
  import * as Config from "effect/Config";
-@@ -59,11 +60,14 @@ export {
+@@ -60,11 +61,14 @@ export {
    serviceUnitProgramOf as bootServiceProgramOf,
  } from "./serviceProtocol.ts";
  
@@ -24,7 +24,7 @@ index 2544d96de9b2cb0f55d6aa42178701ee92042195..743170e26fd7593692da3e210622391f
  export const BOOT_SERVICE_PLIST_FILE = `${BOOT_SERVICE_LAUNCHD_LABEL}.plist`;
  export const BOOT_SERVICE_LOG_FILE = "boot-service.log";
  /** `schtasks /Query /HRESULT` exits with this when the task is not registered. */
-@@ -312,7 +316,7 @@ const defaultSystemdUnitDir = (path: Path.Path, homeDir: string, xdgConfigHome:
+@@ -313,7 +317,7 @@ const defaultSystemdUnitDir = (path: Path.Path, homeDir: string, xdgConfigHome:
    );
  
  const scheduledTaskPath = (path: Path.Path, localAppData: string) =>

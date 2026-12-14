@@ -1,5 +1,5 @@
 diff --git a/apps/mobile/app.config.ts b/apps/mobile/app.config.ts
-index 21768cc7bbe72c63d3f9a05bc7a4e714bf76685e..72d7543d66240725aac3e946cb744c56b4c6a0a0 100644
+index 3b310b4fc01a30f6759287652f3c4b431ba55c2a..126ef06d7aaafc2a25b99c15165fea9201038f3e 100644
 --- a/apps/mobile/app.config.ts
 +++ b/apps/mobile/app.config.ts
 @@ -2,6 +2,7 @@ import type { ExpoConfig } from "expo/config";
@@ -10,7 +10,7 @@ index 21768cc7bbe72c63d3f9a05bc7a4e714bf76685e..72d7543d66240725aac3e946cb744c56
  
  type AppVariant = "development" | "preview" | "production";
  
-@@ -509,4 +510,4 @@ const config: ExpoConfig = {
+@@ -520,4 +521,4 @@ const config: ExpoConfig = {
    },
  };
  

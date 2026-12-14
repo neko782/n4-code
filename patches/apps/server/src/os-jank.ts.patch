@@ -1,5 +1,5 @@
 diff --git a/apps/server/src/os-jank.ts b/apps/server/src/os-jank.ts
-index 07c05f50d3cebbee6deff84ecbddc487041e4795..9d3a071fba2d969c85c446be4740020f7def7961 100644
+index 3ef630e894a1444db3ea6f2d5dd15b603909cb62..986cbf238dced61b498683256b59b0455b272dda 100644
 --- a/apps/server/src/os-jank.ts
 +++ b/apps/server/src/os-jank.ts
 @@ -1,3 +1,4 @@
@@ -7,7 +7,7 @@ index 07c05f50d3cebbee6deff84ecbddc487041e4795..9d3a071fba2d969c85c446be4740020f
  import * as HostProcess from "@t3tools/shared/HostProcess";
  import {
    buildEnvironmentCaptureCommand,
-@@ -302,7 +303,7 @@ export const expandHomePath = Effect.fn(function* (input: string) {
+@@ -320,7 +321,7 @@ export const expandHomePath = Effect.fn(function* (input: string) {
  export const resolveBaseDir = Effect.fn(function* (raw: string | undefined) {
    const { join, resolve } = yield* Path.Path;
    if (!raw || raw.trim().length === 0) {
