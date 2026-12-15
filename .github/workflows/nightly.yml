@@ -1,8 +1,9 @@
 name: N4 nightly
 
-# Bump the nightly pin (tools/bump.ts, in the read-only `check` job) to upstream main and commit it
-# (in `bump`, which runs no upstream code) when every patch applies and the checks pass; otherwise
-# file one issue and keep the last good pin. Also check that the shared
+# Bump the nightly pin (tools/bump.ts, in the read-only `check` job) to the commit of upstream's
+# newest nightly release tag, never backwards, and commit it (in `bump`, which runs no upstream code)
+# when every patch applies and the checks pass; otherwise file one issue, keep the last good pin and
+# fail the run (`pin`), without rebuilding a commit the latest nightly already built. Also check that the shared
 # patches still apply at the stable pin. Then materialize the pin, build every client and publish a
 # nightly prerelease of this repository; macOS and iOS join it when their builds finish. See
 # docs/RELEASING.md.
@@ -25,7 +26,7 @@ env:
   DO_NOT_TRACK: "1"
 
 jobs:
-  # Runs upstream main's install and tests, so it holds a read-only token and no secrets. It hands
+  # Runs upstream's install and tests, so it holds a read-only token and no secrets. It hands
   # its result (the patch of upstream.lock, overlay/ and patches/, plus reports) to `bump`.
   check:
     name: Bump upstream pin
@@ -46,19 +47,20 @@ jobs:
         with:
           materialize: "false"
 
-      - name: Bump to upstream/main
+      - name: Bump to upstream's newest nightly
         run: |
           set +e
           out="$RUNNER_TEMP/n4-bump"
           mkdir -p "$out"
           git rev-parse HEAD > "$out/base"
-          node tools/bump.ts upstream/main --dir t3code --report "$out/bump.md" \
+          node tools/bump.ts --dir t3code --target "$out/target" --report "$out/bump.md" \
             --stable-report "$out/stable.md" 2>&1 | tee "$RUNNER_TEMP/bump.log"
           status="${PIPESTATUS[0]}"
           set -euo pipefail
           tail -n 60 "$RUNNER_TEMP/bump.log" > "$out/bump.log"
-          target="$(git -C t3code rev-parse upstream/main)"
-          echo "$target" > "$out/target"
+          # bump.ts names its target before it can fail; if it died earlier, report the current pin.
+          if [ ! -s "$out/target" ]; then cut -d' ' -f1 upstream.lock > "$out/target"; status=1; fi
+          target="$(cat "$out/target")"
           git -C t3code log -1 --format='%h %ci %s' "$target" > "$out/subject"
           if [ "$status" -eq 0 ]; then
             echo true > "$out/ok"
@@ -90,6 +92,7 @@ jobs:
       contents: write
       issues: write
     outputs:
+      ok: ${{ steps.bump.outputs.ok }}
       ref: ${{ steps.result.outputs.ref }}
       version: ${{ steps.result.outputs.version }}
       build-number: ${{ steps.result.outputs.build-number }}
@@ -203,6 +206,8 @@ jobs:
           set -euo pipefail
           report="$RUNNER_TEMP/n4-bump/stable.md"
           title="N4 nightly: patches no longer apply at the stable pin"
+          # No report: the pin did not move, so nothing was checked against the stable pin.
+          if [ ! -e "$report" ]; then exit 0; fi
           stable="$(cut -s -d' ' -f2 upstream-stable.lock)"
           numbers="$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "\"$title\" in:title" --json number,title \
             --jq ".[] | select(.title == \"$title\") | .number")"
@@ -228,13 +233,14 @@ jobs:
             gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --body-file "$RUNNER_TEMP/issue.md"
           fi
 
-      # A scheduled run whose commit the latest nightly already built (a failed bump and no N4
-      # commits since) would publish the same build again, so it builds nothing. A manual run
-      # always builds.
+      # A run whose commit the latest nightly already built would publish the same build again, so
+      # it builds nothing when it is scheduled or its bump failed. A manual run with a good bump
+      # still builds (to retry a release).
       - id: changed
         name: Skip a build the latest nightly already made
         env:
           GH_TOKEN: ${{ github.token }}
+          BUMP_OK: ${{ steps.bump.outputs.ok }}
         run: |
           set -euo pipefail
           head="$(git rev-parse HEAD)"
@@ -242,7 +248,7 @@ jobs:
             --jq '[.[] | select(.tagName | test("-nightly\\."))][0].tagName // empty')"
           last=""
           if [ -n "$tag" ]; then last="$(gh api "repos/$GITHUB_REPOSITORY/commits/$tag" --jq .sha)"; fi
-          if [ "$GITHUB_EVENT_NAME" = schedule ] && [ "$last" = "$head" ]; then
+          if [ "$last" = "$head" ] && { [ "$GITHUB_EVENT_NAME" = schedule ] || [ "$BUMP_OK" = false ]; }; then
             echo "build=false" >> "$GITHUB_OUTPUT"
             echo "Nothing new since $tag (${head:0:10}); skipping the build." >> "$GITHUB_STEP_SUMMARY"
           else
@@ -260,6 +266,21 @@ jobs:
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "build-number=$(node tools/release.ts mobile-build-number)" >> "$GITHUB_OUTPUT"
           echo "N4 Code $version" >> "$GITHUB_STEP_SUMMARY"
+
+  # A failed bump keeps the last good pin, and the builds go on with it, but the run must not look
+  # green: this job fails it. The bump issue carries the details (not `report`, which is for builds).
+  pin:
+    name: Upstream pin is current
+    needs: bump
+    if: ${{ !github.event.repository.private && needs.bump.outputs.ok == 'false' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Fail on a failed bump
+        run: |
+          echo "::error title=Upstream bump failed::The nightly pin did not move; see the \"N4 nightly: upstream bump fails\" issue. Builds use the last good pin."
+          exit 1
 
   desktop:
     name: Desktop ${{ matrix.label }}

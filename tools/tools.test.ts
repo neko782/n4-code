@@ -12,6 +12,7 @@ import {
   listFiles,
   materialize,
   mergeAddedImports,
+  newestNightlyTag,
   newestStableTag,
   readLock,
   readLockEntry,
@@ -192,6 +193,19 @@ test("newestStableTag picks the highest vX.Y.Z and skips prereleases", () => {
   ].join("\n");
   assert.equal(newestStableTag(refs), "v0.1.15");
   assert.equal(newestStableTag(""), undefined);
+});
+
+test("newestNightlyTag picks the latest date, then the highest run number", () => {
+  const refs = [
+    "a\trefs/tags/v0.1.17-nightly.20261214.6233",
+    "b\trefs/tags/v0.1.17-nightly.20261214.6235",
+    "c\trefs/tags/v0.1.16-nightly.20261209.900",
+    "d\trefs/tags/v0.1.17-nightly.20261213.9999",
+    "e\trefs/tags/v0.1.17-nightly.20261214.6235^{}",
+    "f\trefs/tags/v0.1.16",
+  ].join("\n");
+  assert.equal(newestNightlyTag(refs), "v0.1.17-nightly.20261214.6235");
+  assert.equal(newestNightlyTag("x\trefs/tags/v0.1.16"), undefined);
 });
 
 test("a stable override replaces a patch the stable pin cannot take, only on the stable channel", () => {

@@ -42,7 +42,9 @@ node tools/bump.ts [<rev>] [--channel nightly|stable] [--dir ../n4-code-bump] [-
   `s_client`/`s_server` 3.5 instead of skipping on a runner's older OpenSSL),
   `vp run i18n:check` and a rebrand dry run, and only then rewrites the lock (and, for nightly,
   `patches/`). A nightly bump also checks that the patches still apply at the stable pin and
-  reports it without failing. The stable channel defaults to upstream's newest `vX.Y.Z` tag.
+  reports it without failing. The nightly channel defaults to upstream's newest
+  `vX.Y.Z-nightly.YYYYMMDD.N` tag and never moves the pin back (pass `upstream/main` or a commit to
+  go past it); the stable channel defaults to upstream's newest `vX.Y.Z` tag.
 
 ## Dev loop
 

@@ -12,7 +12,7 @@ module, `overlay/packages/n4-build/src/release.ts`, which the workflows (through
 | Channel | Follows                          | Version                          | Release                     |
 | ------- | -------------------------------- | -------------------------------- | --------------------------- |
 | stable  | upstream's latest stable release | `X.Y.Z-n4.K`, e.g. `0.1.15-n4.2` | marked **Latest**           |
-| nightly | upstream `main`, daily           | `X.Y.Z-nightly.YYYYMMDD.N`       | **Pre-release**, not latest |
+| nightly | upstream's latest nightly, daily | `X.Y.Z-nightly.YYYYMMDD.N`       | **Pre-release**, not latest |
 
 - **Stable.** `X.Y.Z` is upstream's tag; `K` counts N4 releases on that tag, so a fix shipped on
   the same upstream release sorts after the first (`-n4.1` < `-n4.2`) and before the next upstream
@@ -30,9 +30,13 @@ All of them run only on `schedule` and `workflow_dispatch`, and every job has
 `if: ${{ !github.event.repository.private }}`, so a private repo spends no runner minutes. Keep it
 that way. They use the workflow's own `GITHUB_TOKEN`.
 
-- **N4 nightly** (`nightly.yml`, daily): `check` bumps `upstream.lock` to upstream `main` with
-  `tools/bump.ts` (install, tests) and hands the result to `bump`, which pushes it, or files
-  "N4 nightly: …" and builds the last good pin. `bump` also keeps one issue open while the patches
+- **N4 nightly** (`nightly.yml`, daily): `check` bumps `upstream.lock` with `tools/bump.ts`
+  (install, tests) to the commit of upstream's newest `vX.Y.Z-nightly.YYYYMMDD.N` tag, the commit
+  T3's own nightly built, never backwards (a pin moved by hand past it stays put). It hands the
+  result to `bump`, which pushes it, or files "N4 nightly: upstream bump fails" and keeps the last
+  good pin; the `pin` job then fails the run, so a failed bump is never green. The run builds only
+  when it has something new: a commit the latest nightly already built is skipped when the run is
+  scheduled or its bump failed. `bump` also keeps one issue open while the patches
   don't apply at the stable pin. Then it builds desktop (Linux AppImage, Windows NSIS, macOS dmg),
   the CLI archives (Linux x64 and arm64, macOS arm64), Android (`android`, then `android-sign`) and
   iOS, and publishes a prerelease in parts (below).
@@ -50,7 +54,7 @@ that way. They use the workflow's own `GITHUB_TOKEN`.
 ### What runs upstream code, and what holds a secret
 
 Every job that materializes, installs, tests or builds upstream code is treated as untrusted:
-the nightly builds upstream `main` as it is that day, and anything in its dependency tree can read
+the nightly builds upstream's latest nightly commit, and anything in its dependency tree can read
 the job's files, environment and memory. So:
 
 - **Those jobs get `contents: read` and no secrets.** That is `check` in both bump workflows and

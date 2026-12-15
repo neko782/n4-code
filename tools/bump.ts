@@ -1,9 +1,11 @@
 #!/usr/bin/env node
 // node tools/bump.ts [upstream-ref] [--channel nightly|stable] [--dir <checkout>] [--reference <t3code clone>]
-//                    [--no-checks] [--report <file>] [--stable-report <file>]
+//                    [--no-checks] [--report <file>] [--stable-report <file>] [--target <file>]
 //
-// Moves a pin: nightly (upstream.lock) to upstream-ref (default upstream/main), stable
-// (upstream-stable.lock) to a release tag (default: upstream's newest vX.Y.Z tag). Materializes
+// Moves a pin: nightly (upstream.lock) to upstream-ref (default: upstream's newest
+// vX.Y.Z-nightly.YYYYMMDD.N tag, the commit T3's own nightly built; never backwards: a pin that
+// already contains it stays put), stable (upstream-stable.lock) to a release tag (default:
+// upstream's newest vX.Y.Z tag). --target writes the commit it moves to. Materializes
 // there, then typechecks the packages N4 touches, runs the N4 tests, `vp run i18n:check` and a
 // rebrand dry run. Only when all of that passes does it write the lock. On failure it names each
 // failing patch or check and leaves the pin alone.
@@ -24,10 +26,12 @@ import {
   listFiles,
   materialize,
   N4_ROOT,
+  newestNightlyTag,
   newestStableTag,
   option,
   parseChannel,
   patchSource,
+  prepareCheckout,
   printMaterialize,
   readLockEntry,
   resolvePin,
@@ -43,11 +47,12 @@ const dir = NodePath.resolve(option(args, "--dir") ?? NodePath.join(N4_ROOT, "..
 const reference = option(args, "--reference");
 const report = option(args, "--report");
 const stableReport = option(args, "--stable-report");
+const targetFile = option(args, "--target");
 const checks = !flag(args, "--no-checks");
 const [refArg, ...rest] = args;
 if (rest.length > 0) {
   console.error(
-    "usage: node tools/bump.ts [upstream-ref] [--channel nightly|stable] [--dir <checkout>] [--reference <t3code clone>] [--no-checks] [--report <file>] [--stable-report <file>]",
+    "usage: node tools/bump.ts [upstream-ref] [--channel nightly|stable] [--dir <checkout>] [--reference <t3code clone>] [--no-checks] [--report <file>] [--stable-report <file>] [--target <file>]",
   );
   process.exit(2);
 }
@@ -62,7 +67,14 @@ function stableTarget(): string {
   if (tag === undefined) throw new Error("bump: upstream has no vX.Y.Z tag");
   return tag;
 }
-const ref = channel === "stable" ? stableTarget() : (refArg ?? "upstream/main");
+/** The nightly tag to move to by default: upstream's newest vX.Y.Z-nightly.YYYYMMDD.N tag. */
+function nightlyTarget(): string {
+  const remote = hasCheckout() ? "upstream" : UPSTREAM_URL;
+  const tag = newestNightlyTag(git(hasCheckout() ? dir : N4_ROOT, ["ls-remote", "--tags", remote, "v*-nightly.*"]));
+  if (tag === undefined) throw new Error("bump: upstream has no vX.Y.Z-nightly.YYYYMMDD.N tag");
+  return tag;
+}
+const ref = channel === "stable" ? stableTarget() : (refArg ?? nightlyTarget());
 
 const failures: string[] = [];
 const finish = (): never => {
@@ -87,17 +99,25 @@ if (git(N4_ROOT, ["status", "--porcelain", "--", "overlay", "patches", STABLE_PA
 }
 
 const old = lockLabel();
+prepareCheckout({ dir, reference, force: true }, (line) => console.log(line));
 // A fresh fetch so upstream/main means today's upstream, not the checkout's last fetch.
-if (hasCheckout() && ref.startsWith("upstream/")) {
-  tryGit(dir, ["fetch", "-q", "upstream", ref.slice("upstream/".length)]);
+if (ref.startsWith("upstream/")) tryGit(dir, ["fetch", "-q", "upstream", ref.slice("upstream/".length)]);
+const target = resolvePin(dir, ref);
+if (targetFile !== undefined) NodeFS.writeFileSync(targetFile, `${target}\n`);
+console.log(`bump: ${channel} target ${ref === target ? target.slice(0, 10) : `${ref} (${target.slice(0, 10)})`}`);
+
+// The default nightly target is T3's latest nightly, which can trail a pin moved by hand to a newer
+// upstream commit. Never move the pin back.
+if (channel === "nightly" && refArg === undefined && hasLock(N4_ROOT, "nightly")) {
+  const current = resolvePin(dir, readLockEntry(N4_ROOT, "nightly").pin);
+  if (tryGit(dir, ["merge-base", "--is-ancestor", target, current]).ok) {
+    console.log(`bump: upstream.lock ${current.slice(0, 10)} already contains ${ref}; nothing to do`);
+    if (targetFile !== undefined) NodeFS.writeFileSync(targetFile, `${current}\n`);
+    finish();
+  }
 }
-const result = materialize({
-  dir,
-  reference,
-  force: true,
-  pin: hasCheckout() ? resolvePin(dir, ref) : ref,
-  channel,
-});
+
+const result = materialize({ dir, reference, force: true, pin: target, channel });
 printMaterialize(result);
 for (const { patch, reason } of result.failures) {
   failures.push(`patch \`${patchSource(patch, result.overridden)}\`: ${reason}`);

@@ -109,6 +109,16 @@ export function newestStableTag(lsRemote: string): string | undefined {
   return tags.at(-1)?.[1];
 }
 
+/**
+ * Upstream's newest nightly release tag (`vX.Y.Z-nightly.YYYYMMDD.N`) in `git ls-remote --tags`
+ * output, ordered by date and then run number.
+ */
+export function newestNightlyTag(lsRemote: string): string | undefined {
+  const tags = [...lsRemote.matchAll(/refs\/tags\/(v\d+\.\d+\.\d+-nightly\.(\d{8})\.(\d+))$/gm)];
+  tags.sort((a, b) => Number(a[2]) - Number(b[2]) || Number(a[3]) - Number(b[3]));
+  return tags.at(-1)?.[1];
+}
+
 /** Every file under `dir`, as sorted `/`-separated paths relative to it. */
 export function listFiles(dir: string): string[] {
   if (!NodeFS.existsSync(dir)) return [];
@@ -363,7 +373,7 @@ export function resolvePin(dir: string, rev: string): string {
 }
 
 /** Clones or checks `options.dir`; true when it was just created. */
-function prepareCheckout(options: MaterializeOptions, log: (line: string) => void): boolean {
+export function prepareCheckout(options: MaterializeOptions, log: (line: string) => void): boolean {
   const { dir } = options;
   const exists = NodeFS.existsSync(dir) && NodeFS.readdirSync(dir).length > 0;
   if (!exists) {
