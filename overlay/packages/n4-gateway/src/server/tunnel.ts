@@ -12,7 +12,7 @@ import * as Stream from "effect/Stream";
 import * as ChildProcess from "effect/process/ChildProcess";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
-import { probeGateway } from "../node/probe.ts";
+import { cloudflaredConnected, probeGateway } from "../node/probe.ts";
 import type { N4PublicReach } from "../api.ts";
 import { isReachPending, N4Control, TUNNEL_READY_WINDOW } from "./control.ts";
 
@@ -37,6 +37,14 @@ export class N4TunnelProbe extends Context.Reference<
     Effect.promise((signal) => probeGateway(url, { connectHost, signal })),
 }) {}
 
+/** Whether the cloudflared serving metrics at this address holds a connection to the edge. */
+export class N4TunnelConnected extends Context.Reference<
+  (metricsAddress: string) => Effect.Effect<boolean>
+>("@t3tools/n4-gateway/server/tunnel/N4TunnelConnected", {
+  defaultValue: () => (metricsAddress) =>
+    Effect.promise((signal) => cloudflaredConnected(metricsAddress, signal)),
+}) {}
+
 const TunnelConfig = Config.all({
   mode: Config.Literals(["quick", "off"], "N4_TUNNEL").pipe(Config.withDefault("quick" as const)),
   token: Config.Redacted("N4_TUNNEL_TOKEN").pipe(Config.option),
@@ -55,8 +63,11 @@ const PROBE_INTERVAL = Duration.seconds(2);
 const LATE_PROBE_INTERVAL = Duration.seconds(30);
 // cloudflared can stay up after losing the edge (say, across a VPN reconnect) while its quick
 // tunnel's hostname stops existing. A confirmed tunnel that fails this many probes in a row is
-// restarted. Only a confirmed one: if the probe never worked here, it proves nothing.
+// restarted. Before a probe ever worked, failing proves nothing: the probe may not work here, or
+// Cloudflare may be slow to create the hostname, and a restart would begin that wait again. Such a
+// quick tunnel is restarted only when cloudflared itself says this often it has no connection.
 const STALLED_AFTER_FAILURES = 3;
+const METRICS_ADDRESS = /\bStarting metrics server on (\S+)\/metrics\b/;
 const REGISTERED = /\bRegistered tunnel connection\b/i;
 const FORCE_KILL_AFTER = Duration.seconds(5);
 // A connector that stayed up this long was healthy, so its next crash restarts without delay.
@@ -106,6 +117,7 @@ export const runTunnel = Effect.fn("N4Tunnel.run")(function* (gatewayPort: numbe
   if (!enabled) return;
 
   const probe = yield* N4TunnelProbe;
+  const connected = yield* N4TunnelConnected;
   // New codes wait for the tunnel only this long, however often cloudflared restarts meanwhile.
   const readyWindow = yield* FiberHandle.make();
   const openReadyWindow = Effect.gen(function* () {
@@ -166,11 +178,25 @@ export const runTunnel = Effect.fn("N4Tunnel.run")(function* (gatewayPort: numbe
   const connectHost = named ? undefined : QUICK_TUNNEL_EDGE;
   const confirm = Effect.fn("N4Tunnel.confirm")(function* (
     url: string,
+    metricsAddress: Ref.Ref<string | undefined>,
     stalled: Deferred.Deferred<void>,
   ) {
+    let disconnected = 0;
     while (!(yield* probe(url, connectHost))) {
       const { status } = yield* Ref.get(reach);
-      yield* Effect.sleep(isReachPending(status) ? PROBE_INTERVAL : LATE_PROBE_INTERVAL);
+      if (isReachPending(status)) {
+        yield* Effect.sleep(PROBE_INTERVAL);
+        continue;
+      }
+      // A named tunnel keeps its hostname, so cloudflared's own reconnecting is enough.
+      const address = named ? undefined : yield* Ref.get(metricsAddress);
+      disconnected = address === undefined || (yield* connected(address)) ? 0 : disconnected + 1;
+      if (disconnected >= STALLED_AFTER_FAILURES) {
+        yield* Effect.logWarning("N4 tunnel never connected; restarting cloudflared", { url });
+        yield* Deferred.succeed(stalled, undefined);
+        return;
+      }
+      yield* Effect.sleep(LATE_PROBE_INTERVAL);
     }
     yield* FiberHandle.clear(readyWindow);
     yield* Ref.set(reach, { url, status: "ready" });
@@ -200,6 +226,7 @@ export const runTunnel = Effect.fn("N4Tunnel.run")(function* (gatewayPort: numbe
       // Scoped to this process, so its probe ends with it; a new URL replaces the old one's.
       const confirming = yield* FiberHandle.make();
       const stalled = yield* Deferred.make<void>();
+      const metricsAddress = yield* Ref.make<string | undefined>(undefined);
       const announced = Effect.fn("N4Tunnel.announced")(function* (url: string) {
         const previous = yield* Ref.getAndUpdate(reach, (current) => ({
           url,
@@ -207,12 +234,14 @@ export const runTunnel = Effect.fn("N4Tunnel.run")(function* (gatewayPort: numbe
         }));
         if (previous.url === url) return;
         yield* previous.status === "ready" ? openReadyWindow : publish;
-        yield* FiberHandle.run(confirming, confirm(url, stalled));
+        yield* FiberHandle.run(confirming, confirm(url, metricsAddress, stalled));
       });
       const exited = child.all.pipe(
         Stream.decodeText(),
         Stream.splitLines,
         Stream.runForEach((line) => {
+          const metrics = METRICS_ADDRESS.exec(line)?.[1];
+          if (metrics !== undefined) return Ref.set(metricsAddress, metrics);
           const quick = named ? undefined : QUICK_TUNNEL_URL.exec(line)?.[0];
           if (quick !== undefined) return announced(gatewayUrlForHost(quick));
           if (named && REGISTERED.test(line) && Option.isSome(namedUrl)) {

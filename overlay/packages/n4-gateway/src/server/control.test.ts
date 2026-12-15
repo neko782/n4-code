@@ -51,7 +51,7 @@ import {
 } from "./control.ts";
 import { layerDevices, N4Devices, N4Secrets, N4SecretsError } from "./devices.ts";
 import { N4Meet } from "./meet.ts";
-import { N4Cloudflared, N4TunnelProbe, runTunnel } from "./tunnel.ts";
+import { N4Cloudflared, N4TunnelConnected, N4TunnelProbe, runTunnel } from "./tunnel.ts";
 
 interface Announced {
   readonly kind: string;
@@ -218,7 +218,7 @@ describe("N4Control pairing codes behind a quick tunnel", () => {
     const { control, announced, meetAnswer } = yield* harness({ meetEnabled: true });
     yield* Deferred.succeed(meetAnswer, true);
     const probed: string[] = [];
-    const tunnel = { live: false };
+    const tunnel = { live: false, connected: true };
     const envs: Array<Record<string, unknown> | undefined> = [];
     const spawned = yield* Queue.unbounded<{
       readonly prints: (line: string) => Effect.Effect<unknown>;
@@ -266,6 +266,12 @@ describe("N4Control pairing codes behind a quick tunnel", () => {
           expect(connectHost).toBe("trycloudflare.com");
           probed.push(url);
           return tunnel.live;
+        }),
+      ),
+      Effect.provideService(N4TunnelConnected, (metricsAddress) =>
+        Effect.sync(() => {
+          expect(metricsAddress).toBe("127.0.0.1:20241");
+          return tunnel.connected;
         }),
       ),
       Effect.forkScoped,
@@ -342,6 +348,35 @@ describe("N4Control pairing codes behind a quick tunnel", () => {
       expect((yield* control.snapshot).publicUrls).toEqual([]);
       expect((yield* control.pairingRequests()).reach).toBe("connecting");
       const next = yield* Queue.take(spawned);
+
+      tunnel.live = true;
+      yield* next.prints("INF |  https://other-words.trycloudflare.com  |");
+      yield* TestClock.adjust("1 second");
+      expect((yield* control.snapshot).publicUrls).toEqual(["wss://other-words.trycloudflare.com"]);
+    }),
+  );
+
+  it.effect("restarts an unconfirmed tunnel only once cloudflared has lost its connection", () =>
+    Effect.gen(function* () {
+      const { control, tunnel, cloudflared, spawned } = yield* startTunnel;
+      yield* cloudflared.prints(URL_LINE);
+      yield* cloudflared.prints("INF Starting metrics server on 127.0.0.1:20241/metrics");
+      // Connected, but Cloudflare hasn't created the hostname yet: a restart would start over.
+      yield* TestClock.adjust("30 minutes");
+      expect(yield* Queue.size(spawned)).toBe(0);
+      expect((yield* control.snapshot).publicUrls).toEqual([PUBLIC_URL]);
+
+      // A short drop is cloudflared's to repair.
+      tunnel.connected = false;
+      yield* TestClock.adjust("1 minute");
+      tunnel.connected = true;
+      yield* TestClock.adjust("30 seconds");
+      expect(yield* Queue.size(spawned)).toBe(0);
+
+      tunnel.connected = false;
+      yield* TestClock.adjust("2 minutes");
+      const next = yield* Queue.take(spawned);
+      expect((yield* control.snapshot).publicUrls).toEqual([]);
 
       tunnel.live = true;
       yield* next.prints("INF |  https://other-words.trycloudflare.com  |");

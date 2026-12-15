@@ -38,3 +38,22 @@ export function probeGateway(
     socket.on("error", () => settle(false));
   });
 }
+
+/**
+ * Whether cloudflared, asked at its metrics address, holds a connection to Cloudflare's edge. Only
+ * its own "none" counts as no: an endpoint that can't be read says nothing about the tunnel.
+ */
+export async function cloudflaredConnected(
+  metricsAddress: string,
+  signal: AbortSignal,
+): Promise<boolean> {
+  try {
+    const response = await fetch(`http://${metricsAddress}/ready`, {
+      signal: AbortSignal.any([signal, AbortSignal.timeout(PROBE_TIMEOUT_MS)]),
+    });
+    await response.body?.cancel();
+    return response.status !== 503;
+  } catch {
+    return true;
+  }
+}
