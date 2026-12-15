@@ -2,7 +2,7 @@ import { useAtomValue } from "@effect/atom-react";
 import type { EnvironmentId } from "@t3tools/contracts";
 import type { N4PairingRequest } from "@t3tools/n4-gateway/api";
 import { AsyncResult } from "effect/reactivity";
-import { msg, T, Var } from "gt-react";
+import { msg, T, useMessages, Var } from "gt-react";
 import { useState } from "react";
 
 import {
@@ -15,7 +15,6 @@ import {
 } from "~/components/ui/alert-dialog";
 import { Button } from "~/components/ui/button";
 import { stackedThreadToast, toastManager } from "~/components/ui/toast";
-import { m } from "~/i18n/messages";
 import { environmentAtomList, environmentIdsKey } from "~/state/environmentAtomList";
 import { useAtomCommand } from "~/state/use-atom-command";
 
@@ -49,6 +48,7 @@ function usePairingRequests(hosts: ReadonlyArray<Host>) {
  * code. The owner compares the code with the one the device shows; dismissing denies it.
  */
 export function N4PairingApprovals({ hosts }: { readonly hosts: ReadonlyArray<Host> }) {
+  const m = useMessages();
   const waiting = usePairingRequests(hosts);
   const answer = useAtomCommand(n4Environment.answerPairingRequest);
   const pairTarget = usePairDeviceDialogTarget();

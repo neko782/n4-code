@@ -16,11 +16,10 @@ import { sha256 } from "@noble/hashes/sha2";
 import { bytesToHex } from "@noble/hashes/utils";
 import Constants from "expo-constants";
 import * as SecureStore from "expo-secure-store";
-import { msg } from "gt-react-native";
+import { getMessages, msg } from "gt-react-native";
 import { AppState, Linking, Platform } from "react-native";
 
 import * as Dialog from "../components/ui/Dialog";
-import { m } from "../i18n/messages";
 
 const AUTO_CHECK_KEY = "n4.updates.autoCheck";
 const NOTIFIED_KEY = "n4.updates.notified";
@@ -131,7 +130,11 @@ export async function writeAutoCheck(enabled: boolean): Promise<void> {
 }
 
 /** Offers to update (Android) or says an update exists (iOS); shared by the launch check and Settings. */
-export function presentN4Update(update: N4Update, openUrl: (url: string) => void): void {
+export async function presentN4Update(
+  update: N4Update,
+  openUrl: (url: string) => void,
+): Promise<void> {
+  const m = await getMessages();
   const title = m(msg("N4 Code {version} is available"), { version: update.version });
   if (update.apk !== undefined) {
     Dialog.confirm({
@@ -177,11 +180,11 @@ export function installN4UpdateCheck(): () => void {
       const subscription = AppState.addEventListener("change", (state) => {
         if (state !== "active") return;
         subscription.remove();
-        if (!cancelled) presentN4Update(update, openUrl);
+        if (!cancelled) presentN4Update(update, openUrl).catch(() => undefined);
       });
       return;
     }
-    presentN4Update(update, openUrl);
+    await presentN4Update(update, openUrl);
   };
   run().catch(() => undefined);
   return () => {

@@ -5,7 +5,7 @@ import {
 } from "@t3tools/client-runtime/state/runtime";
 import type { EnvironmentId } from "@t3tools/contracts";
 import type { N4PairServerResult } from "@t3tools/n4-gateway/desktop";
-import { T, useGT, Var } from "gt-react";
+import { T, useGT, useMessages, Var } from "gt-react";
 import { PlusIcon } from "lucide-react";
 import { useState } from "react";
 
@@ -13,7 +13,6 @@ import { Alert, AlertDescription } from "~/components/ui/alert";
 import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
 import { connectPairing as connectPairingAtom } from "~/connection/onboarding";
-import { m } from "~/i18n/messages";
 import { useAtomCommand } from "~/state/use-atom-command";
 
 type FailureReason = Extract<N4PairServerResult, { type: "failed" }>["reason"];
@@ -48,6 +47,7 @@ export function AddN4ServerFields(props: {
   readonly onPaired: (serverName: string) => void;
 }) {
   const gt = useGT();
+  const m = useMessages();
   const bridge = window.desktopBridge?.n4;
   const connectPairing = useAtomCommand(connectPairingAtom, { reportFailure: false });
   const [code, setCode] = useState("");

@@ -22,7 +22,6 @@ import { ListActionRow } from "../components/ui/ListActionRow";
 import { ListRow } from "../components/ui/ListRow";
 import { SettingsSection } from "../features/settings/components/SettingsSection";
 import { SettingsSwitchRow } from "../features/settings/components/SettingsSwitchRow";
-import { m as resolveMessage } from "../i18n/messages";
 import { relativeTime } from "../lib/time";
 import { useEnvironmentQuery } from "../state/query";
 import { useEnvironmentScope } from "../state/session";
@@ -49,6 +48,7 @@ function qrPath(value: string): { readonly path: string; readonly size: number }
 
 function useReportFailure() {
   const gt = useGT();
+  const resolveMessage = useMessages();
   return (title: string, result: AtomCommandResult<unknown, unknown>) => {
     if (result._tag === "Success" || isAtomCommandInterrupted(result)) return;
     const failure = squashAtomCommandFailure(result);

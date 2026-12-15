@@ -30,7 +30,6 @@ import { Switch } from "~/components/ui/switch";
 import { stackedThreadToast, toastManager } from "~/components/ui/toast";
 import { requestConfirmDialog } from "~/confirmDialog";
 import { useNowSecond } from "~/hooks/useNowSecond";
-import { m as resolveMessage } from "~/i18n/messages";
 import { useEnvironmentQuery } from "~/state/query";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { formatRelativeTimeLabel } from "~/timestampFormat";
@@ -41,6 +40,7 @@ import { openPairDeviceDialog, usePairDeviceDialogTarget } from "./pairDialogSto
 
 function useReportFailure() {
   const gt = useGT();
+  const resolveMessage = useMessages();
   return (title: string, result: AtomCommandResult<unknown, unknown>) => {
     if (result._tag === "Success" || isAtomCommandInterrupted(result)) return;
     const failure = squashAtomCommandFailure(result);

@@ -4,12 +4,11 @@ import { isN4Build } from "@t3tools/n4-build";
 import { useNavigate } from "@tanstack/react-router";
 import * as Schema from "effect/Schema";
 import { AsyncResult } from "effect/reactivity";
-import { msg } from "gt-react";
+import { msg, useMessages } from "gt-react";
 import { useEffect } from "react";
 
 import { stackedThreadToast, toastManager } from "~/components/ui/toast";
 import { readLocalStorageValue, writeLocalStorageValue } from "~/hooks/useLocalStorage";
-import { m } from "~/i18n/messages";
 import { environmentAtomList, environmentIdsKey } from "~/state/environmentAtomList";
 import { useEnvironments } from "~/state/environments";
 import { useEnvironmentsWithScope } from "~/state/session";
@@ -39,6 +38,7 @@ export function N4NewDeviceNotice() {
  * not start does not go unnoticed. The first look at an environment only records a watermark.
  */
 function NewDeviceNotice() {
+  const m = useMessages();
   const navigate = useNavigate();
   const { environments } = useEnvironments();
   const connected = environments.filter(

@@ -49,7 +49,7 @@ export function N4UpdatesSection() {
       const update = await checkForN4Update(version);
       if (update === null) return setStatus({ kind: "current" });
       setStatus({ kind: "idle" });
-      presentN4Update(update, openUrl);
+      await presentN4Update(update, openUrl);
     } catch (error) {
       setStatus({
         kind: "failed",
