@@ -1,12 +1,12 @@
 diff --git a/apps/mobile/index.ts b/apps/mobile/index.ts
-index e71cabaf70b988bb921bfce2da843dafab64ba0a..1ed0be4ac80982d4c652a49987031c0bf5142cf2 100644
+index e71cabaf70b988bb921bfce2da843dafab64ba0a..d0a000dd11b4c8362219c5855bb0b01349fcb941 100644
 --- a/apps/mobile/index.ts
 +++ b/apps/mobile/index.ts
-@@ -4,6 +4,7 @@ import "./src/features/development/behavior-probe-entry";
- // Crash reporting loads preferences, which can load GT and capture Hermes's Intl constructors.
- import "./src/i18n/intl-polyfills";
+@@ -6,6 +6,7 @@ import "./src/i18n/intl-polyfills";
  import "./src/features/files/text-decoder-polyfill";
-+import "./src/n4/start";
  // Record errors thrown while the rest of the app loads.
  import "./src/features/observability/observe";
++import "./src/n4/start";
  // Pin the splash screen and start storage/connection startup before evaluating App's UI graph.
+ import { waitForEarlyStartup } from "./src/startup";
+ import { registerRootComponent } from "expo";
