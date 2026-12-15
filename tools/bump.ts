@@ -164,26 +164,74 @@ function hasTypecheck(pkg: string): boolean {
   });
 }
 
-/** Workspace packages (by dir) holding a file N4 adds or patches and having a typecheck script. */
-function affectedPackages(): string[] {
-  const paths = [
-    ...listFiles(NodePath.join(N4_ROOT, "overlay")),
-    ...listFiles(NodePath.join(N4_ROOT, "patches")).map((path) => path.replace(/\.patch$/, "")),
-  ];
-  const packages = new Set<string>();
-  for (const path of paths) {
+/** Every upstream path N4 adds or patches. */
+const n4Paths = new Set([
+  ...listFiles(NodePath.join(N4_ROOT, "overlay")),
+  ...listFiles(NodePath.join(N4_ROOT, "patches")).map((path) => path.replace(/\.patch$/, "")),
+]);
+
+/**
+ * Workspace packages (by dir) holding a file N4 adds or patches: `scripted` have a typecheck
+ * script; `plain` (apps/web, apps/mobile, ...) only a tsconfig.json.
+ */
+function affectedPackages(): { readonly scripted: string[]; readonly plain: string[] } {
+  const scripted = new Set<string>();
+  const plain = new Set<string>();
+  for (const path of n4Paths) {
     for (let current = NodePath.posix.dirname(path); current !== "." && current !== ""; current = NodePath.posix.dirname(current)) {
       const manifest = NodePath.join(dir, current, "package.json");
       if (!NodeFS.existsSync(manifest)) continue;
-      if (hasTypecheck(NodePath.join(dir, current))) packages.add(current);
+      if (hasTypecheck(NodePath.join(dir, current))) scripted.add(current);
+      else if (NodeFS.existsSync(NodePath.join(dir, current, "tsconfig.json"))) plain.add(current);
       break;
     }
   }
-  return [...packages].sort();
+  return { scripted: [...scripted].sort(), plain: [...plain].sort() };
+}
+
+/**
+ * Type checks a package that has no typecheck script with upstream's own `effect-tsgo tsc`, failing
+ * only on errors in files N4 adds or patches: upstream's main is not always clean, and its errors
+ * are not N4's to fix. Catches N4 code that uses an export upstream removed, which a bundler may
+ * only warn about (Metro) or report as a build failure much later.
+ */
+function checkN4Types(pkg: string): void {
+  const name = `types ${pkg}`;
+  const tsgo = NodePath.join(dir, "node_modules/.bin/effect-tsgo");
+  const started = Date.now();
+  if (!NodeFS.existsSync(tsgo)) {
+    console.error(`bump: FAIL ${name}: ${tsgo} is missing`);
+    failures.push(`check \`${name}\` failed: upstream no longer installs effect-tsgo; update tools/bump.ts`);
+    return;
+  }
+  const output = NodeChildProcess.spawnSync(tsgo, ["tsc", "-p", "tsconfig.json", "--noEmit", "--pretty", "false"], {
+    cwd: NodePath.join(dir, pkg),
+    encoding: "utf8",
+    maxBuffer: 1 << 28,
+  });
+  const text = `${output.stdout ?? ""}${output.stderr ?? ""}`;
+  NodeFS.writeFileSync(NodePath.join(logs, `${name.replace(/[^a-z0-9]+/gi, "-")}.log`), text);
+  const seconds = Math.round((Date.now() - started) / 1000);
+  const errors = text.split("\n").filter((line) => / error TS\d+:/.test(line));
+  const ours = errors.filter((line) => {
+    const file = /^(.+?)\(\d+,\d+\)/.exec(line)?.[1];
+    return file !== undefined && n4Paths.has(NodePath.posix.join(pkg, file.replaceAll("\\", "/")));
+  });
+  if (output.status === 0 || (errors.length > 0 && ours.length === 0)) {
+    const upstream = errors.length > 0 ? `, ${errors.length} upstream error(s) ignored` : "";
+    console.log(`bump: ok   ${name} (${seconds}s${upstream})`);
+    return;
+  }
+  // No parsable error but a failed run (a crash, a bad tsconfig) is a failure too.
+  const shown = (ours.length > 0 ? ours : text.trim().split("\n")).slice(-15).join("\n");
+  console.error(`bump: FAIL ${name} (${seconds}s)\n${shown}`);
+  failures.push(`check \`${name}\` failed\n\n  \`\`\`\n${shown.replace(/^/gm, "  ")}\n  \`\`\``);
 }
 
 if (checks) {
-  for (const pkg of affectedPackages()) check(`typecheck ${pkg}`, NodePath.join(dir, pkg), vp, ["run", "typecheck"]);
+  const packages = affectedPackages();
+  for (const pkg of packages.scripted) check(`typecheck ${pkg}`, NodePath.join(dir, pkg), vp, ["run", "typecheck"]);
+  for (const pkg of packages.plain) checkN4Types(pkg);
   // The TLS policy tests drive `openssl s_client`/`s_server` 3.5+; runners ship 3.0, so build the
   // pinned release's CLI (packages/n4-tls/out/openssl-cli), which the tests prefer over PATH's.
   check("OpenSSL CLI", dir, process.execPath, ["packages/n4-tls/scripts/build-openssl.ts", "cli"]);
