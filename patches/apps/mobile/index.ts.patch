@@ -1,9 +1,9 @@
 diff --git a/apps/mobile/index.ts b/apps/mobile/index.ts
-index e71cabaf70b988bb921bfce2da843dafab64ba0a..d0a000dd11b4c8362219c5855bb0b01349fcb941 100644
+index cbd58da9b483817036a893bfb3649e1dabe782bb..0da345832a9a609ee4793500aac1e9c7485eeff3 100644
 --- a/apps/mobile/index.ts
 +++ b/apps/mobile/index.ts
-@@ -6,6 +6,7 @@ import "./src/i18n/intl-polyfills";
- import "./src/features/files/text-decoder-polyfill";
+@@ -7,6 +7,7 @@ import "./src/features/files/text-decoder-polyfill";
+ import "./src/i18n/initializeI18n";
  // Record errors thrown while the rest of the app loads.
  import "./src/features/observability/observe";
 +import "./src/n4/start";

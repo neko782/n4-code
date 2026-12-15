@@ -1,5 +1,5 @@
 diff --git a/apps/web/src/components/settings/ConnectionsSettings.tsx b/apps/web/src/components/settings/ConnectionsSettings.tsx
-index 5a85b43a4072d9d22ad7d08cdadc1a5e993e970b..f917ebf29acf7a720266c184deda5daa1a5f353b 100644
+index 67522c78d435908c49163638b7c6fcbb8fe1c32d..9760590e5b3b60ee996e1e5f047538880f0c5ed3 100644
 --- a/apps/web/src/components/settings/ConnectionsSettings.tsx
 +++ b/apps/web/src/components/settings/ConnectionsSettings.tsx
 @@ -1,3 +1,6 @@
@@ -7,7 +7,7 @@ index 5a85b43a4072d9d22ad7d08cdadc1a5e993e970b..f917ebf29acf7a720266c184deda5daa
 +import { withN4Removal } from "~/n4/forgetServers";
 +import { N4DevicesSection } from "~/n4/N4DevicesSection";
  import { errorDisplayMessage, thrownErrorMessage } from "@t3tools/client-runtime/errors";
- import { m as resolveMessage } from "~/i18n/messages";
+ 
  import { managedCapabilityDenial } from "@t3tools/client-runtime/contract-labels";
 @@ -770,7 +773,7 @@ function ConnectionsSettingsContent({
      const environmentId = environment.environmentId;

@@ -1,5 +1,5 @@
 diff --git a/apps/web/src/components/settings/settingsSearch.ts b/apps/web/src/components/settings/settingsSearch.ts
-index 146829de50959ae746bb7c8767e5c2aefb885bbb..0d3797c79294ed8f1e2452aef58d05a84d4b94f2 100644
+index 07722d72f81ac38012c13d66f6f44989eac91562..13375286cf03f80578048cc6e5a2cf21c6118d30 100644
 --- a/apps/web/src/components/settings/settingsSearch.ts
 +++ b/apps/web/src/components/settings/settingsSearch.ts
 @@ -1,3 +1,4 @@

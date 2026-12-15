@@ -1,13 +1,13 @@
 diff --git a/apps/web/src/components/settings/AuthorizedClientsSettings.tsx b/apps/web/src/components/settings/AuthorizedClientsSettings.tsx
-index 868826fa8d678aca78a934bbd5778d469147d597..3b5c8fb25f0472fafab3002ace8a84fb512e33e9 100644
+index 00ee9c5cbb93d44c746a6faf330ef4eaf21269f0..7844ef85dcdb198356239f9f559066ba1542217d 100644
 --- a/apps/web/src/components/settings/AuthorizedClientsSettings.tsx
 +++ b/apps/web/src/components/settings/AuthorizedClientsSettings.tsx
 @@ -1,3 +1,4 @@
 +import { isN4Build } from "@t3tools/n4-build";
  import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
- import { m as resolveMessage } from "~/i18n/messages";
+ 
  import { managedCapabilityDenial } from "@t3tools/client-runtime/contract-labels";
-@@ -699,6 +700,7 @@ export const AuthorizedClientsHeaderAction = memo(function AuthorizedClientsHead
+@@ -701,6 +702,7 @@ export const AuthorizedClientsHeaderAction = memo(function AuthorizedClientsHead
          size="xs-multiline"
          className="max-w-full"
          variant="outline"

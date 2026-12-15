@@ -1,5 +1,5 @@
 diff --git a/apps/server/src/serviceLauncher.ts b/apps/server/src/serviceLauncher.ts
-index 5f2848d71973dae10a54c996bc1a56597ab69a12..b58ffe90d3b5b9b10d66732b9ee94bf26249da18 100644
+index e9f1363bcfa856a57cdf1bd362a465ba64ec8ff6..3fd715630c7335aa0f782f21fe047acba3be96ae 100644
 --- a/apps/server/src/serviceLauncher.ts
 +++ b/apps/server/src/serviceLauncher.ts
 @@ -1,6 +1,7 @@
@@ -10,7 +10,7 @@ index 5f2848d71973dae10a54c996bc1a56597ab69a12..b58ffe90d3b5b9b10d66732b9ee94bf2
  import * as NodeChildProcess from "node:child_process";
  import * as NodeCrypto from "node:crypto";
  import * as NodeFS from "node:fs";
-@@ -897,7 +898,8 @@ async function terminateChild(
+@@ -925,7 +926,8 @@ async function terminateChild(
  }
  
  /** Task Scheduler names are machine-wide, so each Windows account runs its own task. */

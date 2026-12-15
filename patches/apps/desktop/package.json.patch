@@ -1,5 +1,5 @@
 diff --git a/apps/desktop/package.json b/apps/desktop/package.json
-index b7b6a603803d30ea797386f9269cbedf15e8a472..cf1c9abc2395de4fcff13cbd96dffa7da1f48e7e 100644
+index 7a90f829872e787a243cbb6c346dc259089d6a94..3ded36205f400324724cb0156fa630d5f01d3b25 100644
 --- a/apps/desktop/package.json
 +++ b/apps/desktop/package.json
 @@ -18,6 +18,9 @@
