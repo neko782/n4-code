@@ -1,5 +1,6 @@
-// @effect-diagnostics nodeBuiltinImport:off - Dials the gateway's public address from this machine.
+// @effect-diagnostics nodeBuiltinImport:off globalTimers:off - Dials the gateway's public address from this machine.
 import * as NodeDns from "node:dns";
+import * as NodeNet from "node:net";
 
 import { WebSocket } from "ws";
 
@@ -35,6 +36,24 @@ export function probeGateway(
     signal.addEventListener("abort", abort);
     socket.once("open", () => settle(true));
     // Stays attached: terminating a socket that is still connecting reports an error too.
+    socket.on("error", () => settle(false));
+  });
+}
+
+/** Whether a TCP connection to `host` opens, so this machine has a working network. */
+export function canReach(host: string, port: number, signal: AbortSignal): Promise<boolean> {
+  return new Promise((resolve) => {
+    const socket = NodeNet.connect({ host, port });
+    const settle = (reached: boolean) => {
+      clearTimeout(timer);
+      signal.removeEventListener("abort", abort);
+      socket.destroy();
+      resolve(reached);
+    };
+    const abort = () => settle(false);
+    const timer = setTimeout(abort, PROBE_TIMEOUT_MS);
+    signal.addEventListener("abort", abort);
+    socket.once("connect", () => settle(true));
     socket.on("error", () => settle(false));
   });
 }

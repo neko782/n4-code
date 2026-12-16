@@ -51,7 +51,13 @@ import {
 } from "./control.ts";
 import { layerDevices, N4Devices, N4Secrets, N4SecretsError } from "./devices.ts";
 import { N4Meet } from "./meet.ts";
-import { N4Cloudflared, N4TunnelConnected, N4TunnelProbe, runTunnel } from "./tunnel.ts";
+import {
+  N4Cloudflared,
+  N4TunnelConnected,
+  N4TunnelOnline,
+  N4TunnelProbe,
+  runTunnel,
+} from "./tunnel.ts";
 
 interface Announced {
   readonly kind: string;
@@ -218,7 +224,7 @@ describe("N4Control pairing codes behind a quick tunnel", () => {
     const { control, announced, meetAnswer } = yield* harness({ meetEnabled: true });
     yield* Deferred.succeed(meetAnswer, true);
     const probed: string[] = [];
-    const tunnel = { live: false, connected: true };
+    const tunnel = { live: false, connected: true, online: true };
     const envs: Array<Record<string, unknown> | undefined> = [];
     const spawned = yield* Queue.unbounded<{
       readonly prints: (line: string) => Effect.Effect<unknown>;
@@ -267,6 +273,10 @@ describe("N4Control pairing codes behind a quick tunnel", () => {
           probed.push(url);
           return tunnel.live;
         }),
+      ),
+      Effect.provideService(
+        N4TunnelOnline,
+        Effect.sync(() => tunnel.online),
       ),
       Effect.provideService(N4TunnelConnected, (metricsAddress) =>
         Effect.sync(() => {
@@ -353,6 +363,27 @@ describe("N4Control pairing codes behind a quick tunnel", () => {
       yield* next.prints("INF |  https://other-words.trycloudflare.com  |");
       yield* TestClock.adjust("1 second");
       expect((yield* control.snapshot).publicUrls).toEqual(["wss://other-words.trycloudflare.com"]);
+    }),
+  );
+
+  it.effect("keeps a tunnel while this machine is offline, so its hostname survives", () =>
+    Effect.gen(function* () {
+      const { control, tunnel, cloudflared, spawned } = yield* startTunnel;
+      yield* cloudflared.prints(URL_LINE);
+      tunnel.live = true;
+      yield* TestClock.adjust("5 seconds");
+
+      tunnel.live = tunnel.connected = tunnel.online = false;
+      yield* TestClock.adjust("20 minutes");
+      expect(yield* Queue.size(spawned)).toBe(0);
+      expect((yield* control.snapshot).publicUrls).toEqual([PUBLIC_URL]);
+
+      // Back online, the tunnel gets its three probes to recover before it is replaced.
+      tunnel.online = true;
+      yield* TestClock.adjust("1 minute");
+      expect(yield* Queue.size(spawned)).toBe(0);
+      yield* TestClock.adjust("1 minute");
+      yield* Queue.take(spawned);
     }),
   );
 

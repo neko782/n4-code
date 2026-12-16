@@ -12,7 +12,7 @@ import * as Stream from "effect/Stream";
 import * as ChildProcess from "effect/process/ChildProcess";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
-import { cloudflaredConnected, probeGateway } from "../node/probe.ts";
+import { canReach, cloudflaredConnected, probeGateway } from "../node/probe.ts";
 import type { N4PublicReach } from "../api.ts";
 import { isReachPending, N4Control, TUNNEL_READY_WINDOW } from "./control.ts";
 
@@ -45,6 +45,15 @@ export class N4TunnelConnected extends Context.Reference<
     Effect.promise((signal) => cloudflaredConnected(metricsAddress, signal)),
 }) {}
 
+/** Whether this machine can reach Cloudflare at all, so a failing tunnel is the tunnel's fault. */
+export class N4TunnelOnline extends Context.Reference<Effect.Effect<boolean>>(
+  "@t3tools/n4-gateway/server/tunnel/N4TunnelOnline",
+  {
+    defaultValue: () =>
+      Effect.promise((signal) => canReach(QUICK_TUNNEL_EDGE, QUICK_TUNNEL_EDGE_PORT, signal)),
+  },
+) {}
+
 const TunnelConfig = Config.all({
   mode: Config.Literals(["quick", "off"], "N4_TUNNEL").pipe(Config.withDefault("quick" as const)),
   token: Config.Redacted("N4_TUNNEL_TOKEN").pipe(Config.option),
@@ -58,6 +67,7 @@ const QUICK_TUNNEL_URL = /https:\/\/(?!api\.)[a-z0-9-]+\.trycloudflare\.com/;
 // a minute, including one the phone shares. Cloudflare's edge routes by name whatever address was
 // dialled, so the probe dials this one and never looks the new name up.
 const QUICK_TUNNEL_EDGE = "trycloudflare.com";
+const QUICK_TUNNEL_EDGE_PORT = 443;
 const PROBE_INTERVAL = Duration.seconds(2);
 // Once new codes no longer wait, the probe only keeps the status honest.
 const LATE_PROBE_INTERVAL = Duration.seconds(30);
@@ -66,6 +76,8 @@ const LATE_PROBE_INTERVAL = Duration.seconds(30);
 // restarted. Before a probe ever worked, failing proves nothing: the probe may not work here, or
 // Cloudflare may be slow to create the hostname, and a restart would begin that wait again. Such a
 // quick tunnel is restarted only when cloudflared itself says this often it has no connection.
+// Nothing counts while this machine is offline: Cloudflare keeps the hostname of a tunnel that is
+// away for minutes, cloudflared reconnects to it, and a new hostname can take 20 minutes to exist.
 const STALLED_AFTER_FAILURES = 3;
 const METRICS_ADDRESS = /\bStarting metrics server on (\S+)\/metrics\b/;
 const REGISTERED = /\bRegistered tunnel connection\b/i;
@@ -118,6 +130,7 @@ export const runTunnel = Effect.fn("N4Tunnel.run")(function* (gatewayPort: numbe
 
   const probe = yield* N4TunnelProbe;
   const connected = yield* N4TunnelConnected;
+  const online = yield* N4TunnelOnline;
   // New codes wait for the tunnel only this long, however often cloudflared restarts meanwhile.
   const readyWindow = yield* FiberHandle.make();
   const openReadyWindow = Effect.gen(function* () {
@@ -190,7 +203,10 @@ export const runTunnel = Effect.fn("N4Tunnel.run")(function* (gatewayPort: numbe
       }
       // A named tunnel keeps its hostname, so cloudflared's own reconnecting is enough.
       const address = named ? undefined : yield* Ref.get(metricsAddress);
-      disconnected = address === undefined || (yield* connected(address)) ? 0 : disconnected + 1;
+      disconnected =
+        address === undefined || (yield* connected(address)) || !(yield* online)
+          ? 0
+          : disconnected + 1;
       if (disconnected >= STALLED_AFTER_FAILURES) {
         yield* Effect.logWarning("N4 tunnel never connected; restarting cloudflared", { url });
         yield* Deferred.succeed(stalled, undefined);
@@ -204,7 +220,7 @@ export const runTunnel = Effect.fn("N4Tunnel.run")(function* (gatewayPort: numbe
     let failures = 0;
     while (failures < STALLED_AFTER_FAILURES) {
       yield* Effect.sleep(LATE_PROBE_INTERVAL);
-      failures = (yield* probe(url, connectHost)) ? 0 : failures + 1;
+      failures = (yield* probe(url, connectHost)) || !(yield* online) ? 0 : failures + 1;
     }
     yield* Effect.logWarning("N4 tunnel stopped answering; restarting cloudflared", { url });
     yield* Deferred.succeed(stalled, undefined);
