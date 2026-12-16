@@ -1,5 +1,5 @@
 diff --git a/apps/server/src/binCli.ts b/apps/server/src/binCli.ts
-index 6d32c7ce7454fd9200558e49444c5d9a01c79f92..df4d7ab30db47bb8143f51ea701bdd5e4bdb57a5 100644
+index 8fd107407132388d34eff4c9050a5db374a652df..03fde2d3535291acd1a936ac7bcf117b078f97b2 100644
 --- a/apps/server/src/binCli.ts
 +++ b/apps/server/src/binCli.ts
 @@ -1,5 +1,7 @@
@@ -10,7 +10,7 @@ index 6d32c7ce7454fd9200558e49444c5d9a01c79f92..df4d7ab30db47bb8143f51ea701bdd5e
  import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
  import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
  import * as FetchHttpClient from "effect/http/FetchHttpClient";
-@@ -96,15 +98,15 @@ export const makeCli = ({ cloudEnabled = hasCloudPublicConfig } = {}) =>
+@@ -97,16 +99,16 @@ export const makeCli = ({ cloudEnabled = hasCloudPublicConfig } = {}) =>
        startCommand,
        serveCommand,
        appCommand,
@@ -18,6 +18,7 @@ index 6d32c7ce7454fd9200558e49444c5d9a01c79f92..df4d7ab30db47bb8143f51ea701bdd5e
 +      isN4Build() ? n4PairCommand : pairCommand,
        authCommand,
        environmentCommand,
+       mcpCommand,
        browserCommand,
        projectCommand,
        threadCommand,
@@ -29,7 +30,7 @@ index 6d32c7ce7454fd9200558e49444c5d9a01c79f92..df4d7ab30db47bb8143f51ea701bdd5e
        statusCommand,
        serviceCommand,
        updateCommand,
-@@ -125,8 +127,9 @@ export const makeCli = ({ cloudEnabled = hasCloudPublicConfig } = {}) =>
+@@ -127,8 +129,9 @@ export const makeCli = ({ cloudEnabled = hasCloudPublicConfig } = {}) =>
        traceCommand,
        doctorCommand,
        policyCommand,

@@ -1,5 +1,5 @@
 diff --git a/knip.jsonc b/knip.jsonc
-index b490d284389db9b6042aa569c207ebe4ccc1df9f..26778467136fc63153097e3456210bd0309e0af0 100644
+index 5e0ab18f860cb9a667a98e068395a17b1a1391e9..b2875696958556d5b4aff51bb78f70fb2c36593c 100644
 --- a/knip.jsonc
 +++ b/knip.jsonc
 @@ -167,6 +167,16 @@
