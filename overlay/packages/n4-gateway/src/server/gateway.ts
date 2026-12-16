@@ -1,4 +1,8 @@
+// @effect-diagnostics nodeBuiltinImport:off - Reads this machine's network addresses.
+import * as NodeOS from "node:os";
+
 import * as Config from "effect/Config";
+import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
@@ -11,7 +15,11 @@ import { startGateway } from "../node/gateway.ts";
 import { N4_GATEWAY_DEFAULT_PORT } from "../pairing.ts";
 import { N4Control } from "./control.ts";
 import { N4Devices } from "./devices.ts";
+import { localGatewayUrls } from "./localUrls.ts";
 import { runTunnel } from "./tunnel.ts";
+
+// Reading the interfaces is cheap, and Node has no event for a changed network.
+const LOCAL_ADDRESS_INTERVAL = Duration.seconds(10);
 
 const GatewayConfig = Config.all({
   host: Config.String("N4_GATEWAY_HOST").pipe(Config.withDefault("0.0.0.0")),
@@ -82,6 +90,16 @@ export const runGateway = Effect.gen(function* () {
   );
   yield* control.attachGateway(Option.some(gateway));
   yield* Effect.logInfo("N4 gateway listening", { host: config.host, port: gateway.port });
+  yield* Effect.suspend(() =>
+    control.setLocalUrls(localGatewayUrls(config.host, gateway.port, NodeOS.networkInterfaces())),
+  ).pipe(
+    Effect.andThen(Effect.sleep(LOCAL_ADDRESS_INTERVAL)),
+    Effect.forever,
+    // Untraced: a span every few seconds would only fill the trace log.
+    Effect.withTracerEnabled(false),
+    Effect.catchCause((cause) => Effect.logWarning("N4 local addresses stopped", { cause })),
+    Effect.forkScoped,
+  );
   yield* runTunnel(gateway.port).pipe(
     Effect.catchCause((cause) => Effect.logWarning("N4 tunnel stopped", { cause })),
     Effect.forkScoped,

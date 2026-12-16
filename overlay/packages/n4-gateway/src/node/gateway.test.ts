@@ -98,6 +98,50 @@ describe.each(
     });
   }
 
+  describe("finding a moved gateway", () => {
+    /** Accepts connections and never says a word, like an address on a network left behind. */
+    async function silent(): Promise<number> {
+      const held = new Set<NodeNet.Socket>();
+      const server = NodeNet.createServer((socket) => {
+        held.add(socket);
+        socket.on("error", () => undefined);
+      });
+      await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+      cleanups.push(
+        () =>
+          new Promise((resolve) => {
+            for (const socket of held) socket.destroy();
+            server.close(() => resolve());
+          }),
+      );
+      return (server.address() as NodeNet.AddressInfo).port;
+    }
+
+    it.each(["refuses", "never answers"])(
+      "uses whichever listed address works when the saved one %s",
+      async (how) => {
+        const { gateway } = await setup();
+        const dead = await silent();
+        const live = `ws://127.0.0.1:${gateway.port}/`;
+        const relocated: string[] = [];
+        const proxy = await startClientProxy({
+          url: how === "refuses" ? "ws://127.0.0.1:1/" : `ws://127.0.0.1:${dead}/`,
+          backend: clientBackend,
+          identity: DEVICE_ID,
+          psk: new Uint8Array(32).fill(3),
+          // A tunnel hostname that doesn't work yet, listed before the LAN address that does.
+          relocate: async () => ["ws://127.0.0.1:2/", `ws://127.0.0.1:${dead}/x`, live],
+          onRelocated: (url) => relocated.push(url),
+        });
+        cleanups.push(proxy.close);
+        const response = await fetch(`${proxy.origin}/found`);
+        expect(await response.json()).toMatchObject({ url: "/found" });
+        expect(relocated).toEqual([live]);
+        expect(gateway.connectedDevices()).toEqual([DEVICE_ID]);
+      },
+    );
+  });
+
   describe("forwarding", () => {
     it("forwards HTTP with the app's Host header untouched", async () => {
       const { gateway, proxy, confirmed } = await setup();

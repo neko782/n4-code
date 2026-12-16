@@ -88,6 +88,7 @@ const harness = (options: {
 }) =>
   Effect.gen(function* () {
     const announced: Announced[] = [];
+    const directory = { stores: true, writes: [] as Array<ReadonlyArray<string>> };
     const meetAnswer = yield* Deferred.make<boolean>();
     const store = options.store ?? new Map<string, Uint8Array>();
     const auth: Upstream = options.upstream ?? {
@@ -122,7 +123,10 @@ const harness = (options: {
             ? Effect.sync(() => announced.push({ ...subject, urls })).pipe(
                 Effect.andThen(Deferred.await(meetAnswer)),
               )
-            : Effect.succeed(true),
+            : Effect.sync(() => {
+                directory.writes.push(urls);
+                return directory.stores;
+              }),
       }),
     );
     const upstream = Layer.succeed(
@@ -160,6 +164,7 @@ const harness = (options: {
       control: Context.get(context, N4Control),
       devices: Context.get(context, N4Devices),
       announced,
+      directory,
       meetAnswer,
       store,
       auth,
@@ -214,6 +219,55 @@ describe("N4Control pairing codes", () => {
       const withoutTunnel = yield* tunnelOff.control.createPairingCode([]);
       expect(withoutTunnel.nearbyOnly).toBe(true);
       expect(tunnelOff.announced).toEqual([]);
+    }),
+  );
+});
+
+describe("N4Control directory record", () => {
+  const LAN = "ws://192.168.1.20:4774";
+
+  it.effect("names the local addresses after the tunnel, and alone while it is down", () =>
+    Effect.gen(function* () {
+      const { control, directory } = yield* harness({ meetEnabled: true });
+      yield* control.setLocalUrls([LAN]);
+      yield* control.setLocalUrls([LAN]);
+      yield* TestClock.adjust("1 second");
+      yield* control.setPublicUrls(["wss://tunnel.example"], "ready");
+      yield* TestClock.adjust("1 second");
+      yield* control.setPublicUrls([], "connecting");
+      yield* TestClock.adjust("1 second");
+      expect(directory.writes).toEqual([[LAN], ["wss://tunnel.example", LAN], [LAN]]);
+
+      yield* control.setRemotePaused(true);
+      yield* TestClock.adjust("1 second");
+      expect(directory.writes.at(-1)).toEqual([]);
+    }),
+  );
+
+  it.effect("repeats a failed write until it gets through, with the newest addresses", () =>
+    Effect.gen(function* () {
+      const { control, directory } = yield* harness({ meetEnabled: true });
+      directory.stores = false;
+      yield* control.setPublicUrls(["wss://old.example"], "ready");
+      yield* TestClock.adjust("1 minute");
+      yield* control.setPublicUrls(["wss://new.example"], "ready");
+      yield* TestClock.adjust("1 second");
+      expect(directory.writes.length).toBeGreaterThan(3);
+
+      directory.stores = true;
+      const before = directory.writes.length;
+      yield* TestClock.adjust("1 hour");
+      expect(directory.writes.slice(before)).toEqual([["wss://new.example"]]);
+    }),
+  );
+
+  it.effect("puts local addresses in a code the tunnel can't serve, still flagged nearby", () =>
+    Effect.gen(function* () {
+      const { control, announced, meetAnswer } = yield* harness({ meetEnabled: true });
+      yield* Deferred.succeed(meetAnswer, true);
+      yield* control.setLocalUrls([LAN]);
+      expect((yield* control.createPairingCode([])).nearbyOnly).toBe(true);
+      expect(announced.map(({ urls }) => urls)).toEqual([[LAN]]);
     }),
   );
 });

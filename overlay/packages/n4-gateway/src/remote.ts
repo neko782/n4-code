@@ -166,21 +166,21 @@ export interface RemoteSessionOptions {
 }
 
 /**
- * Session options for one saved server. A failed connect asks where the server is now and
- * retries there, so a changed address or tunnel hostname heals itself once a handshake there
- * succeeds.
+ * Session options for one saved server. A failed or slow connect asks where the server is now
+ * and tries every address there, so a changed address or tunnel hostname heals itself once a
+ * handshake there succeeds.
  */
 export function remoteSessionOptions(options: RemoteSessionOptions): ProxySessionOptions {
   let gatewayUrl = options.remote.gatewayUrl;
   let directoryKey = options.remote.directoryKey;
   return {
     url: () => gatewayUrl,
-    relocate: async (failedUrl) => {
+    relocate: async (triedUrl) => {
       const found = await options.locate({
         kind: "directory",
         secret: hexToBytes(directoryKey),
       });
-      return found.find((url) => url !== failedUrl);
+      return found.filter((url) => url !== triedUrl);
     },
     // Only an address the server proved itself at replaces the saved one: a discovery answer
     // alone could be stale or replayed.

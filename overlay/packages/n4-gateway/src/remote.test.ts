@@ -34,7 +34,7 @@ describe("remoteSessionOptions", () => {
   it("doesn't persist or use a located address until a handshake there succeeds", async () => {
     const moved: string[] = [];
     const options = make(["ws://new.example:3774/"], moved);
-    expect(await options.relocate!(remote.gatewayUrl)).toBe("ws://new.example:3774/");
+    expect(await options.relocate!(remote.gatewayUrl)).toEqual(["ws://new.example:3774/"]);
     expect(moved).toEqual([]);
     expect(await (options.url as () => string)()).toBe(remote.gatewayUrl);
 
@@ -45,8 +45,8 @@ describe("remoteSessionOptions", () => {
 
   it("offers no address that just failed", async () => {
     const moved: string[] = [];
-    const options = make([remote.gatewayUrl], moved);
-    expect(await options.relocate!(remote.gatewayUrl)).toBeUndefined();
+    const options = make([remote.gatewayUrl, "ws://lan.example:3774/"], moved);
+    expect(await options.relocate!(remote.gatewayUrl)).toEqual(["ws://lan.example:3774/"]);
     expect(moved).toEqual([]);
   });
 });

@@ -9,6 +9,7 @@ import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
+import * as FiberHandle from "effect/FiberHandle";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Ref from "effect/Ref";
@@ -80,6 +81,12 @@ const DEVICE_PSK_LEN = 32;
 // No heartbeats: a record outlives a week of silence, and a running server rewrites it weekly.
 const DIRECTORY_TTL = Duration.days(30);
 const DIRECTORY_REFRESH = Duration.days(7);
+// A write that failed, say because the network was down, is repeated until it gets through.
+const DIRECTORY_RETRY = Schedule.exponential(Duration.seconds(5)).pipe(
+  Schedule.modifyDelay(({ duration }) =>
+    Effect.succeed(Duration.min(duration, Duration.minutes(5))),
+  ),
+);
 
 /** The upstream server's auth, as N4 pairing and revocation use it. The server hook adapts it. */
 // N4 turns T3's relay off, so a paired device gets no authority over it (the standard scopes
@@ -247,6 +254,8 @@ export class N4Control extends Context.Service<
       urls: ReadonlyArray<string>,
       status: N4PublicReach,
     ) => Effect.Effect<void>;
+    /** Where devices on this machine's networks reach the gateway now. */
+    readonly setLocalUrls: (urls: ReadonlyArray<string>) => Effect.Effect<void>;
   }
 >()("@t3tools/n4-gateway/server/control/N4Control") {}
 
@@ -277,6 +286,7 @@ export const layerControl = Layer.effect(
       readonly status: N4PublicReach;
     }>({ urls: [], status: "ready" });
     const publicUrls = Effect.map(SubscriptionRef.get(reach), (current) => current.urls);
+    const localUrls = yield* Ref.make<ReadonlyArray<string>>([]);
     const approvals = yield* SubscriptionRef.make<{
       readonly version: number;
       readonly pending: ReadonlyArray<PendingApproval>;
@@ -289,14 +299,27 @@ export const layerControl = Layer.effect(
       secret,
     }));
 
+    // Local addresses follow the public ones: devices that can't search the LAN themselves
+    // (phones) find the server there while a tunnel is down or its hostname doesn't exist yet.
     // Paused or unreachable servers withdraw their record, so lookups stop pointing anywhere.
-    const announceDirectory = Effect.gen(function* () {
-      const urls = (yield* devices.remotePaused) ? [] : yield* publicUrls;
-      yield* meet.announce(yield* directorySubject, urls, DIRECTORY_TTL);
+    const directoryUrls = Effect.gen(function* () {
+      if (yield* devices.remotePaused) return [];
+      return [...(yield* publicUrls), ...(yield* Ref.get(localUrls))];
     });
+    // One writer, so a newer state replaces an older one still being retried.
+    const directoryWrite = yield* FiberHandle.make();
+    const announceDirectory = meet.enabled
+      ? Effect.gen(function* () {
+          return yield* meet.announce(yield* directorySubject, yield* directoryUrls, DIRECTORY_TTL);
+        }).pipe(
+          Effect.repeat({ schedule: DIRECTORY_RETRY, until: (stored) => stored }),
+          FiberHandle.run(directoryWrite),
+          Effect.asVoid,
+        )
+      : Effect.void;
     if (meet.enabled) {
       yield* Effect.gen(function* () {
-        if ((yield* publicUrls).length > 0) yield* announceDirectory;
+        if ((yield* directoryUrls).length > 0) yield* announceDirectory;
       }).pipe(
         Effect.delay(DIRECTORY_REFRESH),
         Effect.repeat(Schedule.forever),
@@ -350,11 +373,10 @@ export const layerControl = Layer.effect(
       if (Option.isSome(live)) live.value.broadcast({ directoryKey: bytesToHex(next) });
       if (meet.enabled) {
         yield* Effect.forkIn(
-          meet
-            .announce({ kind: "directory", secret: old }, [], DIRECTORY_TTL)
-            .pipe(Effect.andThen(announceDirectory)),
+          meet.announce({ kind: "directory", secret: old }, [], DIRECTORY_TTL),
           scope,
         );
+        yield* announceDirectory;
       }
     });
 
@@ -496,7 +518,7 @@ export const layerControl = Layer.effect(
         );
       }
       yield* Effect.logInfo(paused ? "N4 remote access paused" : "N4 remote access resumed");
-      yield* Effect.forkIn(announceDirectory, scope);
+      yield* announceDirectory;
       return yield* snapshot;
     });
 
@@ -516,11 +538,14 @@ export const layerControl = Layer.effect(
         Stream.filter((current) => !isReachPending(current.status)),
         Stream.runHead,
         Effect.flatMap((ready) => {
-          if (Option.isNone(ready) || ready.value.urls.length === 0) return Effect.succeed(false);
+          if (Option.isNone(ready)) return Effect.succeed(false);
           const { urls, status } = ready.value;
-          return meet
-            .announce({ kind: "pairing", secret }, urls, PAIRING_TTL)
-            .pipe(Effect.map((announced) => announced && status === "ready"));
+          return Effect.gen(function* () {
+            const all = [...urls, ...(yield* Ref.get(localUrls))];
+            if (all.length === 0) return false;
+            const announced = yield* meet.announce({ kind: "pairing", secret }, all, PAIRING_TTL);
+            return announced && status === "ready" && urls.length > 0;
+          });
         }),
       );
 
@@ -840,7 +865,13 @@ export const layerControl = Layer.effect(
         }
         if (previous.urls.join("\n") === urls.join("\n")) return;
         yield* Effect.logInfo("N4 gateway public addresses", { urls, status });
-        yield* Effect.forkIn(announceDirectory, scope);
+        yield* announceDirectory;
+      }),
+      setLocalUrls: Effect.fn("N4Control.setLocalUrls")(function* (urls: ReadonlyArray<string>) {
+        const previous = yield* Ref.getAndSet(localUrls, urls);
+        if (previous.join("\n") === urls.join("\n")) return;
+        yield* Effect.logInfo("N4 gateway local addresses", { urls });
+        yield* announceDirectory;
       }),
     });
   }),
