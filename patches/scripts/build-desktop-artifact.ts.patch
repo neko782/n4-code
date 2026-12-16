@@ -1,5 +1,5 @@
 diff --git a/scripts/build-desktop-artifact.ts b/scripts/build-desktop-artifact.ts
-index 7e07dc7bbdb6947dd62e6d433d4cca17204ab6a5..08651a3adb4cc5017ebf4fa904f82d7b90b793da 100644
+index cc006145818954a5c3b749f073f4c8fbb5620ab9..99354472581e8c8b6311ec75316dc123971696ed 100644
 --- a/scripts/build-desktop-artifact.ts
 +++ b/scripts/build-desktop-artifact.ts
 @@ -1,4 +1,5 @@

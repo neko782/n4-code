@@ -1,13 +1,13 @@
 diff --git a/apps/server/src/cli/browser.ts b/apps/server/src/cli/browser.ts
-index ad86e50088b2bfebd915c74e807c231193d5c4fa..d9743256027fab8acd03787b8b0bc72e6224e0bd 100644
+index 20862e390bb81961a866aa8e2fe472e9cb58207d..6ee05650961c9f4f78093be14b3f4ce90eedc1cb 100644
 --- a/apps/server/src/cli/browser.ts
 +++ b/apps/server/src/cli/browser.ts
 @@ -1,3 +1,4 @@
 +import { isN4Build, N4_BRAND } from "@t3tools/n4-build";
- import * as HostProcess from "@t3tools/shared/HostProcess";
- import * as Console from "effect/Console";
- import { directoryCandidateNames } from "@t3tools/shared/directoryEntries";
-@@ -53,7 +54,9 @@ const setupBaseDir = Effect.fn("browserSetup.baseDir")(function* (explicit: Opti
+ import {
+   AuthPreviewOperateScope,
+   type BrowserLinkTarget,
+@@ -74,7 +75,9 @@ const setupBaseDir = Effect.fn("browserSetup.baseDir")(function* (explicit: Opti
      .pipe(Effect.orElseSucceed(() => ""));
    const home = entry.trim().split(":")[5];
    const path = yield* Path.Path;
