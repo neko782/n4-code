@@ -1,5 +1,5 @@
 diff --git a/apps/server/src/cli/config.ts b/apps/server/src/cli/config.ts
-index 48374dbfb20ab03e6710aaf840a47be88efb74ee..e3f037f2980df60b425ab9aae267f63713a41b63 100644
+index f6f81c24ea7082fceb6a12fb265702646778474b..917d96670f30ad57ead39cf4f25783b190e3e8df 100644
 --- a/apps/server/src/cli/config.ts
 +++ b/apps/server/src/cli/config.ts
 @@ -1,3 +1,4 @@
@@ -7,7 +7,7 @@ index 48374dbfb20ab03e6710aaf840a47be88efb74ee..e3f037f2980df60b425ab9aae267f637
  import * as NetService from "@t3tools/shared/Net";
  import { isWildcardHost, normalizeHostname } from "@t3tools/shared/hostClassification";
  import {
-@@ -563,7 +564,7 @@ export const resolveServerConfig = Effect.fn("config.resolveServerConfig")(funct
+@@ -479,7 +480,7 @@ export const resolveServerConfig = Effect.fn("config.resolveServerConfig")(funct
      tailscaleServePort,
    };
  

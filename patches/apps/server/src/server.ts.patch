@@ -1,5 +1,5 @@
 diff --git a/apps/server/src/server.ts b/apps/server/src/server.ts
-index b2ca5a0264cd5bd8281a10a180ca469efbd38ed9..d49631c90fbec3d4d6ae71ff1c26229f7ad0e83e 100644
+index 7be9ed8ed0235a231165f55bc176071b96012558..21cc20fa045151987cb7ad0bae7422c40e567fc2 100644
 --- a/apps/server/src/server.ts
 +++ b/apps/server/src/server.ts
 @@ -1,3 +1,4 @@

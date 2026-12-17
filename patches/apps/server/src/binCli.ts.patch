@@ -1,44 +1,26 @@
 diff --git a/apps/server/src/binCli.ts b/apps/server/src/binCli.ts
-index 8fd107407132388d34eff4c9050a5db374a652df..03fde2d3535291acd1a936ac7bcf117b078f97b2 100644
+index d275f8c5849f751f9211085aa95f216cac5110ce..b5beaf53393fd3a71202e0a7539742bc3fb23f25 100644
 --- a/apps/server/src/binCli.ts
 +++ b/apps/server/src/binCli.ts
-@@ -1,5 +1,7 @@
- import { doctorCommand } from "./cli/doctor.ts";
- import { policyCommand } from "./cli/policy.ts";
-+import { isN4Build } from "@t3tools/n4-build";
-+import { n4Commands, n4PairCommand } from "./cli/n4.ts";
- import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
+@@ -1,3 +1,4 @@
++import { type N4CliSubcommand, withN4Subcommands } from "./cli/n4Subcommands.ts";
  import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
- import * as FetchHttpClient from "effect/http/FetchHttpClient";
-@@ -97,16 +99,16 @@ export const makeCli = ({ cloudEnabled = hasCloudPublicConfig } = {}) =>
-       startCommand,
-       serveCommand,
-       appCommand,
--      pairCommand,
-+      isN4Build() ? n4PairCommand : pairCommand,
-       authCommand,
-       environmentCommand,
-       mcpCommand,
-       browserCommand,
-       projectCommand,
-       threadCommand,
--      feedbackCommand,
-+      ...(isN4Build() ? [] : [feedbackCommand]),
-       workflowCommand,
--      upCommand,
-+      ...(isN4Build() ? [] : [upCommand]),
-       statusCommand,
-       serviceCommand,
-       updateCommand,
-@@ -127,8 +129,9 @@ export const makeCli = ({ cloudEnabled = hasCloudPublicConfig } = {}) =>
-       traceCommand,
-       doctorCommand,
-       policyCommand,
--      triageCommand,
--      cloudEnabled ? connectCommand : connectUnavailableCommand,
-+      ...(isN4Build() ? n4Commands : []),
-+      ...(isN4Build() ? [] : [triageCommand]),
-+      ...(isN4Build() ? [] : [cloudEnabled ? connectCommand : connectUnavailableCommand]),
-     ]),
-   );
+ import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
+ import * as NodeServices from "@effect/platform-node/NodeServices";
+@@ -111,6 +112,7 @@ function makeSubcommandStub(
+ }
  
+ type LoadedCliSubcommand =
++  | N4CliSubcommand
+   | typeof helpCommand
+   | typeof acpMcpBridgeCommand
+   | typeof acpMcpCallCommand
+@@ -351,7 +353,7 @@ async function buildCli({
+   readonly cloudEnabled?: boolean;
+   readonly args?: ReadonlyArray<string>;
+ } = {}) {
+-  const entries = makeSubcommandEntries(cloudEnabled);
++  const entries = withN4Subcommands(makeSubcommandEntries(cloudEnabled));
+   const selection = args === undefined ? "all" : subcommandsToLoad(args);
+ 
+   const subcommands: ReadonlyArray<CliSubcommand> = await Promise.all(

@@ -1,5 +1,5 @@
 diff --git a/apps/server/src/cloud/publicConfig.ts b/apps/server/src/cloud/publicConfig.ts
-index 9a114072c0c3e6704eba8c8d6f00f128907ce470..c908da302c14cf28d9ee680bc9cb2d3e1f1b7532 100644
+index 458453a89bd0459146721a928f0e72e4d1faf504..128e9c017fb035f399e279c3cd88a5db7f1b8381 100644
 --- a/apps/server/src/cloud/publicConfig.ts
 +++ b/apps/server/src/cloud/publicConfig.ts
 @@ -1,3 +1,4 @@
@@ -7,7 +7,7 @@ index 9a114072c0c3e6704eba8c8d6f00f128907ce470..c908da302c14cf28d9ee680bc9cb2d3e
  import {
    connectLoopbackRedirectUri,
    CONNECT_OAUTH_SCOPES,
-@@ -87,7 +88,7 @@ export function resolveRelayClientTracingConfig(
+@@ -74,7 +75,7 @@ export function resolveRelayClientTracingConfig(
    env: Readonly<Record<string, string | undefined>> = process.env,
    fallback = buildTimeRelayClientTracing,
  ) {
@@ -16,7 +16,7 @@ index 9a114072c0c3e6704eba8c8d6f00f128907ce470..c908da302c14cf28d9ee680bc9cb2d3e
      return null;
    }
  
-@@ -102,6 +103,13 @@ export function resolveRelayClientTracingConfig(
+@@ -89,6 +90,13 @@ export function resolveRelayClientTracingConfig(
  }
  
  function makeRelayUrlConfig(fallback = buildTimeRelayUrl) {

@@ -1,5 +1,5 @@
 diff --git a/packages/ssh/src/tunnel.ts b/packages/ssh/src/tunnel.ts
-index 2a95b96f42cefa8b432579a5b173db3268b66b11..cd101f41cf2e58c3111ee721ad24458b22909a00 100644
+index 734be55804d95359df3531361bb968e2826b8e11..9a4ec63591fc0bfd322fa152ee1562b481889377 100644
 --- a/packages/ssh/src/tunnel.ts
 +++ b/packages/ssh/src/tunnel.ts
 @@ -1,3 +1,4 @@
@@ -7,7 +7,7 @@ index 2a95b96f42cefa8b432579a5b173db3268b66b11..cd101f41cf2e58c3111ee721ad24458b
  import {
    DESKTOP_UPDATE_IN_PROGRESS_MARKER_FILE,
    DESKTOP_UPDATE_IN_PROGRESS_TTL_MS,
-@@ -278,7 +279,7 @@ function applyScriptPlaceholders(
+@@ -286,7 +287,7 @@ function applyScriptPlaceholders(
      // A replacer function keeps `$$` and other `$` patterns in the value literal.
      result = result.replaceAll(`@@${token}@@`, () => value);
    }
