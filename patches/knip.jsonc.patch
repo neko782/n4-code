@@ -1,10 +1,10 @@
 diff --git a/knip.jsonc b/knip.jsonc
-index 5e0ab18f860cb9a667a98e068395a17b1a1391e9..b2875696958556d5b4aff51bb78f70fb2c36593c 100644
+index 5e0ab18f860cb9a667a98e068395a17b1a1391e9..e1fdd58a9b66a83dc2b68181af0124017df55896 100644
 --- a/knip.jsonc
 +++ b/knip.jsonc
-@@ -167,6 +167,16 @@
-         "src/preload.mjs",
-       ],
+@@ -154,6 +154,16 @@
+       // React Native codegen discovers component specifications by filename.
+       "entry": ["src/*NativeComponent.ts!"],
      },
 +    "infra/n4-meet": {
 +      // Wrangler deploys src/worker.ts as the Worker entry (wrangler.jsonc).
@@ -16,6 +16,6 @@ index 5e0ab18f860cb9a667a98e068395a17b1a1391e9..b2875696958556d5b4aff51bb78f70fb
 +      // electron.test.ts spawns Electron on the entry by path; the build scripts run by hand and in CI.
 +      "entry": ["src/electron.entry.mjs", "scripts/*.ts"],
 +    },
-     "infra/relay": {
-       // Alchemy loads src/worker.ts as the Worker entry and reads its default export.
-       "entry": ["alchemy.run.ts!", "src/persistence/schema.ts!", "src/worker.ts!"],
+     "infra/task-cache": {
+       "ignore": ["vendor/**"],
+       // The bootstrap and Vite+ hook are loaded by shell/package configuration.

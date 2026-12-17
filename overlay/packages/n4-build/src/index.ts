@@ -5,8 +5,11 @@ export { N4_BRAND };
 
 type Env = Readonly<Record<string, string | undefined>>;
 
+// Declared here so packages without Node's types (browser and mobile clients) can import this.
+declare const process: { readonly env?: Env } | undefined;
+
 const processEnv = (): Env | undefined =>
-  typeof process === "undefined" ? undefined : (process.env as Env | undefined);
+  typeof process === "undefined" ? undefined : process.env;
 
 export function isN4Build(env: Env | undefined = processEnv()): boolean {
   return N4_BUILD_BAKED || env?.N4_BUILD === "1" || env?.N4_BUILD === "true";

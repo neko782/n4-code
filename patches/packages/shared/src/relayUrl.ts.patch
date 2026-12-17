@@ -1,0 +1,13 @@
+diff --git a/packages/shared/src/relayUrl.ts b/packages/shared/src/relayUrl.ts
+index 4e5f397702e9a6d8fd50fa5adb25719c9071ce05..6285da09efc1c3cdeaffa4088dd7f1142b27d6b3 100644
+--- a/packages/shared/src/relayUrl.ts
++++ b/packages/shared/src/relayUrl.ts
+@@ -1,4 +1,8 @@
++import { isN4Build } from "@t3tools/n4-build";
++
+ export function normalizeSecureRelayUrl(value: string): string | null {
++  // N4 builds never reach the relay, whatever the environment or the build says.
++  if (isN4Build()) return null;
+   try {
+     const url = new URL(value.trim());
+     if (
