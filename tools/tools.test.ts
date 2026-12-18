@@ -11,6 +11,7 @@ import {
   git,
   listFiles,
   materialize,
+  mergeAddedDependencies,
   mergeAddedImports,
   newestNightlyTag,
   newestStableTag,
@@ -166,6 +167,22 @@ test("mergeAddedImports keeps a shebang upstream adds on line 1", () => {
     mergeAddedImports(base, up, mine),
     '#!/usr/bin/env node\nimport { n4 } from "n4";\nimport { a } from "a";\nconst v = 1;\n',
   );
+});
+
+test("mergeAddedDependencies sorts N4's entries into upstream's package.json", () => {
+  const base = '{\n  "name": "x",\n  "dependencies": {\n    "@a/b": "1",\n    "effect": "2"\n  }\n}\n';
+  const up = '{\n  "name": "x",\n  "dependencies": {\n    "@a/b": "1",\n    "culori": "3",\n    "effect": "2"\n  }\n}\n';
+  const mine = '{\n  "name": "x",\n  "dependencies": {\n    "@a/b": "1",\n    "@a/n4": "workspace:*",\n    "zz": "9",\n    "effect": "2"\n  }\n}\n';
+  assert.equal(
+    mergeAddedDependencies(base, up, mine),
+    '{\n  "name": "x",\n  "dependencies": {\n    "@a/b": "1",\n    "@a/n4": "workspace:*",\n    "culori": "3",\n    "effect": "2",\n    "zz": "9"\n  }\n}\n',
+  );
+  // Anything beyond added entries is a real conflict.
+  assert.equal(mergeAddedDependencies(base, up, mine.replace('"name": "x"', '"name": "y"')), null);
+  assert.equal(mergeAddedDependencies(base, up, mine.replace('"effect": "2"', '"effect": "3"')), null);
+  // Upstream adding the same entry is fine; a different version is not.
+  assert.equal(mergeAddedDependencies(base, up.replace('"culori"', '"zz": "9",\n    "culori"'), base.replace('"effect"', '"zz": "9",\n    "effect"'))?.includes('"zz": "9"'), true);
+  assert.equal(mergeAddedDependencies(base, up.replace('"culori"', '"zz": "8",\n    "culori"'), base.replace('"effect"', '"zz": "9",\n    "effect"')), null);
 });
 
 test("the stable lock holds a commit and its tag; materialize --channel stable uses it", () => {

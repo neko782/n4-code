@@ -122,7 +122,7 @@ printMaterialize(result);
 for (const { patch, reason } of result.failures) {
   failures.push(`patch \`${patchSource(patch, result.overridden)}\`: ${reason}`);
 }
-for (const path of result.importMerged) console.log(`bump: imports auto-merged in ${path}`);
+for (const path of result.importMerged) console.log(`bump: ${path.endsWith("package.json") ? "dependencies" : "imports"} auto-merged in ${path}`);
 if (failures.length > 0) finish();
 console.log(`bump: ${channel} ${old} -> ${channel === "stable" ? ref : result.pin.slice(0, 10)}, every patch applied`);
 

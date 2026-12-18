@@ -193,6 +193,88 @@ export function mergeAddedImports(base: string, upstream: string, n4: string): s
   }
 }
 
+const DEPENDENCY_FIELDS = ["dependencies", "devDependencies", "peerDependencies", "optionalDependencies"];
+
+/**
+ * Merges one conflicted package.json whose N4 side differs from the base only by added dependency
+ * entries (such as `"@t3tools/n4-build": "workspace:*"`). Upstream's text wins; each entry goes
+ * into its object in sorted order, as the formatter keeps it. Returns null when anything else differs.
+ */
+export function mergeAddedDependencies(base: string, upstream: string, n4: string): string | null {
+  let parsed: [Record<string, unknown>, Record<string, unknown>, Record<string, unknown>];
+  try {
+    parsed = [JSON.parse(base), JSON.parse(upstream), JSON.parse(n4)];
+  } catch {
+    return null;
+  }
+  const [baseJson, upstreamJson, n4Json] = parsed;
+  const added: Array<[string, string, string]> = [];
+  const stripped: Record<string, unknown> = { ...n4Json };
+  for (const field of DEPENDENCY_FIELDS) {
+    const mine = n4Json[field] as Record<string, unknown> | undefined;
+    if (mine === undefined) continue;
+    const theirs = (baseJson[field] ?? {}) as Record<string, unknown>;
+    const kept: Record<string, unknown> = {};
+    for (const [name, version] of Object.entries(mine)) {
+      if (name in theirs) kept[name] = version;
+      else if (typeof version === "string") added.push([field, name, version]);
+      else return null;
+    }
+    if (baseJson[field] === undefined) delete stripped[field];
+    else stripped[field] = kept;
+  }
+  // Key order aside, N4's side must equal the base once its added entries are gone.
+  const canonical = (value: unknown): unknown =>
+    Array.isArray(value)
+      ? value.map(canonical)
+      : value !== null && typeof value === "object"
+        ? Object.fromEntries(
+            Object.entries(value)
+              .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+              .map(([key, inner]) => [key, canonical(inner)]),
+          )
+        : value;
+  if (added.length === 0 || JSON.stringify(canonical(stripped)) !== JSON.stringify(canonical(baseJson))) return null;
+
+  const lines = upstream.split("\n");
+  for (const [field, name, version] of added) {
+    const existing = (upstreamJson[field] as Record<string, unknown> | undefined)?.[name];
+    if (existing !== undefined) {
+      if (existing === version) continue;
+      return null;
+    }
+    const open = lines.findIndex((line) => line === `  ${JSON.stringify(field)}: {`);
+    if (open === -1) return null;
+    const close = lines.findIndex((line, index) => index > open && /^ {2}\}/.test(line));
+    if (close === -1) return null;
+    const entry = `    ${JSON.stringify(name)}: ${JSON.stringify(version)}`;
+    const keyOf = (line: string) => /^ {4}"((?:[^"\\]|\\.)*)":/.exec(line)?.[1];
+    let at = close;
+    for (let index = open + 1; index < close; index++) {
+      const key = keyOf(lines[index]!);
+      if (key === undefined) return null;
+      if (name < key) {
+        at = index;
+        break;
+      }
+    }
+    if (at === close && close > open + 1) {
+      // Appending: the entry before it needs a comma, and the new last entry has none.
+      lines[close - 1] = `${lines[close - 1]},`;
+      lines.splice(close, 0, entry);
+    } else {
+      lines.splice(at, 0, at === close ? entry : `${entry},`);
+    }
+  }
+  const merged = lines.join("\n");
+  try {
+    JSON.parse(merged);
+  } catch {
+    return null;
+  }
+  return merged;
+}
+
 // ---------------------------------------------------------------------------------------------
 // Export
 
@@ -476,7 +558,12 @@ export function materialize(options: MaterializeOptions): MaterializeResult {
     if (conflicted) {
       const stage = (n: number) => tryGit(dir, ["show", `:${n}:${path}`]);
       const [base, upstream, n4] = [stage(1), stage(2), stage(3)];
-      const text = base.ok && upstream.ok && n4.ok ? mergeAddedImports(base.stdout, upstream.stdout, n4.stdout) : null;
+      const text =
+        base.ok && upstream.ok && n4.ok
+          ? path === "package.json" || path.endsWith("/package.json")
+            ? mergeAddedDependencies(base.stdout, upstream.stdout, n4.stdout)
+            : mergeAddedImports(base.stdout, upstream.stdout, n4.stdout)
+          : null;
       if (text !== null) {
         NodeFS.writeFileSync(NodePath.join(dir, path), text);
         git(dir, ["add", "--", `:(literal)${path}`]);
@@ -552,7 +639,7 @@ function install(dir: string, log: (line: string) => void): void {
 export function printMaterialize(result: MaterializeResult): void {
   for (const warning of result.warnings) console.warn(`materialize: warning: ${warning}`);
   for (const path of result.merged) console.log(`materialize: 3-way merged ${path}`);
-  for (const path of result.importMerged) console.log(`materialize: merged N4's imports into upstream's ${path}`);
+  for (const path of result.importMerged) console.log(`materialize: merged N4's ${path.endsWith("package.json") ? "dependencies" : "imports"} into upstream's ${path}`);
   for (const patch of result.overridden) console.log(`materialize: stable pin uses ${STABLE_PATCHES_DIR}/${patch}`);
   for (const { patch, reason } of result.failures) {
     console.error(`materialize: FAILED ${patchSource(patch, result.overridden)}: ${reason}`);
