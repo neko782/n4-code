@@ -1,5 +1,5 @@
 diff --git a/apps/web/src/components/settings/AuthorizedClientsSettings.tsx b/apps/web/src/components/settings/AuthorizedClientsSettings.tsx
-index 421e55be1130e34522a9f24530aa1613046bcb6d..a066c92927f51c195578951914e729a57a8273e8 100644
+index 115ad620d688eae3dde248b5a2e9de3fa51f07ef..ba2b4cbf612b40013110a5ba4777e43486096ca1 100644
 --- a/apps/web/src/components/settings/AuthorizedClientsSettings.tsx
 +++ b/apps/web/src/components/settings/AuthorizedClientsSettings.tsx
 @@ -1,3 +1,4 @@
@@ -7,7 +7,7 @@ index 421e55be1130e34522a9f24530aa1613046bcb6d..a066c92927f51c195578951914e729a5
  import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
  
  import { managedCapabilityDenial } from "@t3tools/client-runtime/contract-labels";
-@@ -708,6 +709,7 @@ export const AuthorizedClientsHeaderAction = memo(function AuthorizedClientsHead
+@@ -714,6 +715,7 @@ export const AuthorizedClientsHeaderAction = memo(function AuthorizedClientsHead
          size="xs-multiline"
          className="max-w-full"
          variant="outline"
