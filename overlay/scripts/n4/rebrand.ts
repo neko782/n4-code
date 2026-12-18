@@ -42,7 +42,7 @@ interface Replacement {
 const r = (file: string, pairs: ReadonlyArray<readonly [string, string]>) =>
   pairs.map(([from, to]): Replacement => ({ file, from, to }));
 
-export const IDENTITY_REPLACEMENTS: ReadonlyArray<Replacement> = [
+const IDENTITY_REPLACEMENTS: ReadonlyArray<Replacement> = [
   // tsdown still writes dist-exe/t3; only the archived copy is renamed.
   ...r("scripts/build-cli-archive.ts", [
     ['"dist-exe", executableName', '"dist-exe", input.platform === "win" ? "t3.exe" : "t3"'],
@@ -150,6 +150,12 @@ export const IDENTITY_REPLACEMENTS: ReadonlyArray<Replacement> = [
   ]),
   ...r("apps/web/src/components/GitHubStarPrompt.tsx", [
     ['REPOSITORY = "pingdotgg/t3code"', `REPOSITORY = "${N4_BRAND.releaseRepository}"`],
+  ]),
+  ...r("packages/client-runtime/src/githubStarPrompt.ts", [
+    [
+      'GITHUB_STAR_PROMPT_REPOSITORY = "pingdotgg/t3code"',
+      `GITHUB_STAR_PROMPT_REPOSITORY = "${N4_BRAND.releaseRepository}"`,
+    ],
   ]),
   ...r("apps/desktop/src/app/DesktopStartupRecovery.ts", [
     [
@@ -276,7 +282,29 @@ export const IDENTITY_REPLACEMENTS: ReadonlyArray<Replacement> = [
 // rename upstream fails the rebrand instead of being skipped.
 const NEWER_THAN_STABLE: ReadonlySet<string> = new Set([
   "apps/desktop/src/window/DesktopFrontendPages.ts",
+  "packages/client-runtime/src/githubStarPrompt.ts",
 ]);
+
+// Upstream moved these strings since the stable pin: the old file, then the file that took them
+// over. The old file's replacements apply only while the new file is missing. Remove an entry, and
+// the old file's replacements, once stable has the new file.
+const MOVED_SINCE_STABLE: ReadonlyMap<string, string> = new Map([
+  [
+    "apps/web/src/components/GitHubStarPrompt.tsx",
+    "packages/client-runtime/src/githubStarPrompt.ts",
+  ],
+]);
+
+/** The identity replacements that apply at this tree's pin, nightly or stable. */
+export function pinReplacements(
+  exists: (file: string) => boolean = (file) => NodeFS.existsSync(at(file)),
+): ReadonlyArray<Replacement> {
+  return IDENTITY_REPLACEMENTS.filter(({ file }) => {
+    if (NEWER_THAN_STABLE.has(file)) return exists(file);
+    const movedTo = MOVED_SINCE_STABLE.get(file);
+    return movedTo === undefined || !exists(movedTo);
+  });
+}
 
 export function applyReplacements(
   replacements: ReadonlyArray<Replacement>,
@@ -704,12 +732,7 @@ async function main(): Promise<void> {
   }
   const catalogsBefore = new Map(CATALOG_APPS.map((app) => [app, readCatalogs(app)]));
   console.log(`rebrand: renamed the command in ${rewriteCommandFiles()} files`);
-  applyReplacements(
-    IDENTITY_REPLACEMENTS.filter(
-      ({ file }) => !NEWER_THAN_STABLE.has(file) || NodeFS.existsSync(at(file)),
-    ),
-    { read, write },
-  );
+  applyReplacements(pinReplacements(), { read, write });
   console.log(`rebrand: ${IDENTITY_REPLACEMENTS.length} identity replacements`);
   console.log(`rebrand: renamed ${T3_NAME} in ${rewriteDisplayNames()} files`);
   rekeyCatalogs(catalogsBefore);

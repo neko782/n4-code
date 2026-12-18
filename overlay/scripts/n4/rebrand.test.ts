@@ -7,7 +7,7 @@ import { describe, expect, it } from "vite-plus/test";
 import {
   applyReplacements,
   findT3Names,
-  IDENTITY_REPLACEMENTS,
+  pinReplacements,
   readN4MarkPath,
   rekeyCatalog,
   renameCommandFiles,
@@ -21,7 +21,7 @@ const ROOT = NodePath.resolve(NodePath.dirname(NodeURL.fileURLToPath(import.meta
 describe("rebrand", () => {
   it("still matches every upstream identity string", () => {
     const written = new Map<string, string>();
-    applyReplacements(IDENTITY_REPLACEMENTS, {
+    applyReplacements(pinReplacements(), {
       read: (file) => NodeFS.readFileSync(NodePath.join(ROOT, file), "utf8"),
       write: (file, contents) => written.set(file, contents),
     });
