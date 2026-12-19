@@ -1,5 +1,5 @@
 diff --git a/apps/server/src/serviceLauncher.ts b/apps/server/src/serviceLauncher.ts
-index 8b3bf0526a4e44ce8b23d2ab19852eff750dad6f..ba9b4c0205e928ca54637838827b59bbaaa9e226 100644
+index f8296c816b96a0a9d328bb7f797bd8b0fb6b7a3b..136487c0f9007c3cd49a3317daa72d1422c8a058 100644
 --- a/apps/server/src/serviceLauncher.ts
 +++ b/apps/server/src/serviceLauncher.ts
 @@ -1,6 +1,7 @@

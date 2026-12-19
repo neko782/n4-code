@@ -1,5 +1,5 @@
 diff --git a/apps/web/src/components/settings/ConnectionsSettings.tsx b/apps/web/src/components/settings/ConnectionsSettings.tsx
-index 67522c78d435908c49163638b7c6fcbb8fe1c32d..9760590e5b3b60ee996e1e5f047538880f0c5ed3 100644
+index e847fbcc0c2bc1363629b91d847bd7fd23ffb37d..c4baf6372c4304015a8330224845ae3f410a97a2 100644
 --- a/apps/web/src/components/settings/ConnectionsSettings.tsx
 +++ b/apps/web/src/components/settings/ConnectionsSettings.tsx
 @@ -1,3 +1,6 @@
