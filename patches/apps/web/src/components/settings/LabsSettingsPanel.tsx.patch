@@ -1,13 +1,13 @@
 diff --git a/apps/web/src/components/settings/LabsSettingsPanel.tsx b/apps/web/src/components/settings/LabsSettingsPanel.tsx
-index 1cb8ae8670dc6f5979b73d5ab30d846877c18e80..97e2860ddf67de099367849fac1af82f910638a0 100644
+index f22987b0abbf1b3758c104a3ee8787c446c2db98..1530fb52e542ebfe2c4dd972f9824022bad7ba29 100644
 --- a/apps/web/src/components/settings/LabsSettingsPanel.tsx
 +++ b/apps/web/src/components/settings/LabsSettingsPanel.tsx
 @@ -1,3 +1,4 @@
 +import { isN4Build } from "@t3tools/n4-build";
- import { msg } from "gt-react";
  import {
    backgroundCompactionDescription,
-@@ -319,6 +320,7 @@ function GuestLinksRow() {
+   managedCapabilityDenial,
+@@ -315,6 +316,7 @@ function GuestLinksRow() {
      <SettingsRow
        serverScoped
        {...searchableSetting("guest-links")}
