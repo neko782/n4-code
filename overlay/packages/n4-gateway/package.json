@@ -24,6 +24,10 @@
       "types": "./src/desktop.ts",
       "import": "./src/desktop.ts"
     },
+    "./web": {
+      "types": "./src/web/index.ts",
+      "import": "./src/web/index.ts"
+    },
     "./meet": {
       "types": "./src/meet.ts",
       "import": "./src/meet.ts"

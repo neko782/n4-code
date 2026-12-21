@@ -25,6 +25,21 @@ app ──TCP──▶ client proxy 127.0.0.1:<port> ══ WebSocket carrying T
   `TLS_CHACHA20_POLY1305_SHA256`, no certificates, tickets or early data. Its README explains each
   choice. Inside TLS every message is `length (u32 BE) ‖ payload`.
 
+## Web app
+
+A browser can't listen on loopback or open UDP sockets, so [`src/web`](src/web) puts the app's end in
+the page: each server gets a stand-in address, `https://<device id>.n4.invalid`, and `fetch` and
+`WebSocket` for it run HTTP/1.1 and RFC 6455 over streams of the same TLS session
+(`createProxySessions`). A service worker (`apps/web/n4-sw.js`) hands the page what the browser loads
+itself, such as images. The gateway and the server are unchanged. The server sees the stand-in host
+and `X-Forwarded-Proto: https`, so its URLs and DPoP checks match the page's.
+
+- Servers are found through n4-meet or a typed address, never the LAN. A page served over HTTPS may
+  only open `wss:`, so it reaches a server through its tunnel (or on the same machine).
+- Keys live in the browser's IndexedDB, readable by any script of the site's origin. The site is
+  its own origin, allows no scripts but its own (CSP), and is trusted the way an installed app is,
+  except that it can change on every visit.
+
 ## Gateway rules
 
 - Plain HTTP to the public port gets no response. A WebSocket upgrade gets `101` and then only the
