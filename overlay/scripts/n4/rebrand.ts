@@ -173,10 +173,8 @@ const IDENTITY_REPLACEMENTS: ReadonlyArray<Replacement> = [
       'TERMS = "https://t3.codes/terms-of-service#liability"',
       `TERMS = "${REPO_URL}/blob/main/LICENSE"`,
     ],
-    [
-      '<p>${escapeHtml(m(msg("Use at your own risk. T3 Tools’ liability is limited.")))} <a href="${TERMS}">${escapeHtml(m(msg("Terms of Service")))}</a></p>',
-      '<p><a href="${TERMS}">LICENSE</a></p>',
-    ],
+    ['escapeHtml(m(msg("Use at your own risk. T3 Tools’ liability is limited.")))', '""'],
+    ['escapeHtml(m(msg("Terms of Service")))', '"LICENSE"'],
   ]),
   ...r("apps/server/src/cli/install.ts", [
     ["Keep using npx t3.", "Run it by that path instead."],
