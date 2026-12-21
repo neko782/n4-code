@@ -1,5 +1,5 @@
 diff --git a/apps/server/src/cli/browser.ts b/apps/server/src/cli/browser.ts
-index 20862e390bb81961a866aa8e2fe472e9cb58207d..6ee05650961c9f4f78093be14b3f4ce90eedc1cb 100644
+index 9d96862a806ec64545f138e89832c6b28526d12d..ea3519c476b6f6656290b553580ba1a088bda877 100644
 --- a/apps/server/src/cli/browser.ts
 +++ b/apps/server/src/cli/browser.ts
 @@ -1,3 +1,4 @@
@@ -17,4 +17,4 @@ index 20862e390bb81961a866aa8e2fe472e9cb58207d..6ee05650961c9f4f78093be14b3f4ce9
 +    : yield* resolveBaseDir(undefined);
  });
  
- const aptOffers = Effect.fn("browserSetup.aptOffers")(function* (name: string) {
+ // One `apt-cache policy` call for every name: each call loads the whole package cache, which takes about a second.

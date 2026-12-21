@@ -1,5 +1,5 @@
 diff --git a/apps/server/src/cloud/selfUpdate.ts b/apps/server/src/cloud/selfUpdate.ts
-index 701fb7684a2b232150e4cde9b7c2c7ceadf1a0c0..1749e8315788cdaf8281ed39d285e80b277febfe 100644
+index 7e45985f849293aacffd9852b6e9ce21d605b770..dab8e300516fc082140c5193d9d58f6e543d4969 100644
 --- a/apps/server/src/cloud/selfUpdate.ts
 +++ b/apps/server/src/cloud/selfUpdate.ts
 @@ -1,3 +1,4 @@
@@ -7,7 +7,7 @@ index 701fb7684a2b232150e4cde9b7c2c7ceadf1a0c0..1749e8315788cdaf8281ed39d285e80b
  import {
    DESKTOP_UPDATE_IN_PROGRESS_MARKER_FILE,
    ServerSelfUpdateError,
-@@ -56,6 +57,8 @@ export function resolveServerSelfUpdateCapability(input: {
+@@ -60,6 +61,8 @@ export function resolveServerSelfUpdateCapability(input: {
    readonly desktopManaged: boolean;
    readonly launcherManaged: boolean;
  }): ServerSelfUpdateCapability | null {

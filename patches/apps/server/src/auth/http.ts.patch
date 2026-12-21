@@ -1,5 +1,5 @@
 diff --git a/apps/server/src/auth/http.ts b/apps/server/src/auth/http.ts
-index f3292c2c55fbb22a4e667ce02e3e292131144c28..7b5f96308084264d33bd5ba510bf1d0ad0cced01 100644
+index 9950038bc4771e91dcdf560b6f61dd08f3f17f27..0e7bd78e5fba0f6a3c9d8f6d916f0c80db627bc8 100644
 --- a/apps/server/src/auth/http.ts
 +++ b/apps/server/src/auth/http.ts
 @@ -1,3 +1,4 @@

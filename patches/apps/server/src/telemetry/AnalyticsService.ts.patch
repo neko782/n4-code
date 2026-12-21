@@ -1,5 +1,5 @@
 diff --git a/apps/server/src/telemetry/AnalyticsService.ts b/apps/server/src/telemetry/AnalyticsService.ts
-index fda1e240e5176acb95ba45f934670726deac06cc..8c05e832c3636065357a04a1581e898317aa751c 100644
+index 9f33f7d37c2c8f26f8647856803b14f1424354df..02956405d1fce5d24a5bc9759a140dc4851d46f3 100644
 --- a/apps/server/src/telemetry/AnalyticsService.ts
 +++ b/apps/server/src/telemetry/AnalyticsService.ts
 @@ -1,4 +1,5 @@

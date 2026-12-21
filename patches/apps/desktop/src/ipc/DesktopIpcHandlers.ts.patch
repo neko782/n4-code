@@ -1,5 +1,5 @@
 diff --git a/apps/desktop/src/ipc/DesktopIpcHandlers.ts b/apps/desktop/src/ipc/DesktopIpcHandlers.ts
-index b70247085150ca609597e3a3175004ca80b2a6e0..7a87464680a3504a00ebd2e571eabdd15d9c9c9f 100644
+index d848a7bd2910bd44a0c3d7d9d12beac13c22161e..0976f537a5c28264c40beda5f6bfe4283da67830 100644
 --- a/apps/desktop/src/ipc/DesktopIpcHandlers.ts
 +++ b/apps/desktop/src/ipc/DesktopIpcHandlers.ts
 @@ -1,4 +1,5 @@
@@ -16,7 +16,7 @@ index b70247085150ca609597e3a3175004ca80b2a6e0..7a87464680a3504a00ebd2e571eabdd1
  import { installNotificationBadge } from "./methods/notificationBadge.ts";
  import { getClientSettings, setClientSettings } from "./methods/clientSettings.ts";
  import { getConnectionCatalog, setConnectionCatalog } from "./methods/connectionCatalog.ts";
-@@ -105,6 +107,7 @@ export const installDesktopIpcHandlers = Effect.fn("desktop.ipc.installHandlers"
+@@ -106,6 +108,7 @@ export const installDesktopIpcHandlers = Effect.fn("desktop.ipc.installHandlers"
    const ipc = yield* DesktopIpc.DesktopIpc;
    yield* installNotificationBadge();
    yield* PreviewIpc.installPreviewEventForwarding();
