@@ -6,6 +6,8 @@ import { backends } from "@t3tools/n4-tls/testkit";
 import { afterEach, describe, expect, it } from "vite-plus/test";
 import { WebSocket, WebSocketServer } from "ws";
 
+import type { CarrierSocket } from "../mux.ts";
+import { createProxySessions } from "../proxyCore.ts";
 import { startClientProxy, type RunningClientProxy } from "./clientProxy.ts";
 import { startGateway, type RunningGateway } from "./gateway.ts";
 import { probeGateway } from "./probe.ts";
@@ -97,6 +99,71 @@ describe.each(
       socket.once("error", reject);
     });
   }
+
+  describe("coming back to the app", () => {
+    /** A loopback proxy like the phone's, reaching the gateway through a path that can go dead. */
+    async function phone() {
+      const { gateway } = await setup();
+      const path: Array<{ dead: boolean }> = [];
+      const relay = NodeNet.createServer((near) => {
+        const link = { dead: false };
+        path.push(link);
+        const far = NodeNet.connect(gateway.port, "127.0.0.1");
+        near.on("data", (bytes) => link.dead || far.write(bytes));
+        far.on("data", (bytes) => link.dead || near.write(bytes));
+        for (const [socket, other] of [
+          [near, far],
+          [far, near],
+        ] as const) {
+          socket.on("error", () => undefined);
+          socket.on("close", () => other.destroy());
+        }
+      });
+      await new Promise<void>((resolve) => relay.listen(0, "127.0.0.1", resolve));
+      const sessions = createProxySessions({
+        url: `ws://127.0.0.1:${(relay.address() as NodeNet.AddressInfo).port}/`,
+        backend: clientBackend,
+        identity: DEVICE_ID,
+        psk: new Uint8Array(32).fill(3),
+        createSocket: (url) => new WebSocket(url) as unknown as CarrierSocket,
+      });
+      const server = NodeNet.createServer({ allowHalfOpen: true }, sessions.attach);
+      await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+      cleanups.push(async () => {
+        sessions.reset("test over");
+        server.close();
+        relay.close();
+      });
+      const { port } = server.address() as NodeNet.AddressInfo;
+      return { sessions, path, port };
+    }
+
+    it("keeps a live connection open", async () => {
+      const { sessions, path, port } = await phone();
+      const socket = await openWebSocket(`ws://127.0.0.1:${port}/`);
+      sessions.check();
+      const response = await fetch(`http://127.0.0.1:${port}/during`);
+      expect(await response.json()).toMatchObject({ url: "/during" });
+      const echoed = new Promise((resolve) => socket.once("message", (data) => resolve(`${data}`)));
+      socket.send("still here");
+      expect(await echoed).toBe("still here");
+      expect(path).toHaveLength(1);
+      socket.close();
+    });
+
+    it("replaces a connection that died without a word", async () => {
+      const { sessions, path, port } = await phone();
+      const socket = await openWebSocket(`ws://127.0.0.1:${port}/`);
+      const dropped = new Promise((resolve) => socket.once("close", resolve));
+      socket.on("error", () => undefined);
+      path[0]!.dead = true;
+      sessions.check();
+      const response = await fetch(`http://127.0.0.1:${port}/during`);
+      expect(await response.json()).toMatchObject({ url: "/during" });
+      await dropped;
+      expect(path).toHaveLength(2);
+    });
+  });
 
   describe("finding a moved gateway", () => {
     /** Accepts connections and never says a word, like an address on a network left behind. */

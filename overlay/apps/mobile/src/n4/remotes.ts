@@ -228,14 +228,15 @@ async function persist(deviceId: string, change: Partial<SavedRemote>): Promise<
 }
 
 /**
- * iOS suspends the app's sockets in the background. On return, drop each TLS session (its
- * WebSocket is likely dead) and relisten where the OS closed the loopback listener.
+ * The OS may kill the app's sockets in the background, often without saying so. On return, drop
+ * each TLS session that no longer answers and relisten where the loopback listener was closed.
  */
 function handleResume(): void {
+  // Before anything async: the app reconnects right away and must wait for these checks.
+  for (const running of proxies.values()) running.sessions.check();
   void (async () => {
     const remotes = await readRemotes();
     for (const running of proxies.values()) {
-      running.sessions.reset("app resumed");
       const remote = remotes.find((saved) => saved.deviceId === running.deviceId);
       if (running.server !== null || remote === undefined) continue;
       // Another app may have taken the port while this one was suspended.

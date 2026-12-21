@@ -2,10 +2,10 @@
 import * as NodeEvents from "node:events";
 
 import type { TlsConnection } from "@t3tools/n4-tls";
-import { afterEach, describe, expect, it } from "vite-plus/test";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { MuxSession, type MuxStream } from "./mux.ts";
-import { encodeFrame, encodeUint32, FrameType, STREAM_WINDOW } from "./protocol.ts";
+import { decodeFrame, encodeFrame, encodeUint32, FrameType, STREAM_WINDOW } from "./protocol.ts";
 import { bridgeSocket, type ProxiedSocket } from "./proxyCore.ts";
 
 const sessions: MuxSession[] = [];
@@ -111,5 +111,85 @@ describe("bridged socket backpressure", () => {
     expect(socket.paused).toBe(true);
     drained?.();
     expect(socket.paused).toBe(true);
+  });
+});
+
+describe("staying open across a pause", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  /** A session on a fake clock; `pings` are the bodies it asked the peer to echo. */
+  function pausable(role: "client" | "gateway") {
+    vi.useFakeTimers();
+    const pings: Uint8Array[] = [];
+    const connection = {
+      write: (message: Uint8Array) => {
+        const frame = decodeFrame(message.subarray(4));
+        if (frame.type === FrameType.Ping) pings.push(frame.body);
+      },
+      close: () => undefined,
+    } as unknown as TlsConnection;
+    const session = new MuxSession({ role, connection });
+    sessions.push(session);
+    const pong = (body = pings.at(-1)!) =>
+      session.receive(encodeFrame(FrameType.Pong, 0, new Uint8Array(body)));
+    /** Time passes with no timer running, as in a suspended app. */
+    const pause = (ms: number) => vi.setSystemTime(vi.getMockedSystemTime()!.getTime() + ms);
+    return { session, pings, pong, pause };
+  }
+
+  it("keeps a session whose peer answers the check", async () => {
+    const { session, pong } = pausable("client");
+    const alive = session.check();
+    pong();
+    expect(await alive).toBe(true);
+    vi.advanceTimersByTime(5_000);
+    expect(session.isClosed).toBe(false);
+  });
+
+  it("closes a session that only delivers older answers", async () => {
+    const { session, pong } = pausable("client");
+    const alive = session.check();
+    pong(new Uint8Array(0));
+    vi.advanceTimersByTime(2_000);
+    expect(await alive).toBe(false);
+    expect(session.isClosed).toBe(true);
+  });
+
+  it("asks again when paused during a check", async () => {
+    const { session, pings, pong, pause } = pausable("client");
+    const alive = session.check();
+    pause(60_000);
+    vi.advanceTimersByTime(2_000);
+    expect(session.isClosed).toBe(false);
+    expect(pings).toHaveLength(2);
+    pong();
+    expect(await alive).toBe(true);
+  });
+
+  it("checks after a long pause instead of calling it silence", () => {
+    const { session, pong, pause } = pausable("client");
+    pause(600_000);
+    vi.advanceTimersByTime(20_000);
+    expect(session.isClosed).toBe(false);
+    pong();
+    vi.advanceTimersByTime(2_000);
+    expect(session.isClosed).toBe(false);
+  });
+
+  it("still closes a client whose peer went silent", () => {
+    const { session } = pausable("client");
+    vi.advanceTimersByTime(60_000);
+    expect(session.isClosed).toBe(true);
+  });
+
+  it("lets a gateway wait minutes for a paused phone, pinging it", () => {
+    const { session, pings } = pausable("gateway");
+    vi.advanceTimersByTime(290_000);
+    expect(session.isClosed).toBe(false);
+    expect(pings.length).toBeGreaterThan(10);
+    vi.advanceTimersByTime(30_000);
+    expect(session.isClosed).toBe(true);
   });
 });

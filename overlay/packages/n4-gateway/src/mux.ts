@@ -27,7 +27,11 @@ export interface CarrierSocket {
 
 const PING_INTERVAL_MS = 20_000;
 const CLIENT_IDLE_TIMEOUT_MS = 50_000;
-const GATEWAY_IDLE_TIMEOUT_MS = 70_000;
+// Long enough for a phone whose OS paused the app to come back to a working session.
+const GATEWAY_IDLE_TIMEOUT_MS = 5 * 60_000;
+// A keepalive tick this late means the OS paused this side, so silence says nothing about the peer.
+const PAUSED_AFTER_MS = PING_INTERVAL_MS + 5_000;
+const CHECK_TIMEOUT_MS = 2_000;
 
 export function carrierBytes(data: unknown): Uint8Array {
   if (data instanceof ArrayBuffer) return new Uint8Array(data);
@@ -175,6 +179,10 @@ export class MuxSession {
   #lastRemoteStreamId = 0;
   #closed = false;
   #lastReceivedAt = Date.now();
+  #lastTickAt = Date.now();
+  #checks = 0;
+  #checking: Promise<boolean> | undefined;
+  #endCheck: ((alive: boolean) => void) | undefined;
   readonly #timer: ReturnType<typeof setInterval>;
 
   constructor(options: MuxSessionOptions) {
@@ -182,12 +190,56 @@ export class MuxSession {
     this.identity = options.identity;
     options.connection.onData = (plaintext) => this.receive(plaintext);
     options.connection.onClose = (reason) => this.close(reason);
+    this.#timer = setInterval(() => this.#tick(), PING_INTERVAL_MS);
+  }
+
+  #tick(): void {
+    const now = Date.now();
+    const paused = now - this.#lastTickAt > PAUSED_AFTER_MS;
+    this.#lastTickAt = now;
+    if (paused) {
+      this.#lastReceivedAt = now;
+      if (this.#options.role === "client") {
+        void this.check();
+        return;
+      }
+    }
     const idleTimeout =
-      options.role === "client" ? CLIENT_IDLE_TIMEOUT_MS : GATEWAY_IDLE_TIMEOUT_MS;
-    this.#timer = setInterval(() => {
-      if (Date.now() - this.#lastReceivedAt > idleTimeout) this.close("idle timeout");
-      else if (options.role === "client") this.send(FrameType.Ping, 0);
-    }, PING_INTERVAL_MS);
+      this.#options.role === "client" ? CLIENT_IDLE_TIMEOUT_MS : GATEWAY_IDLE_TIMEOUT_MS;
+    if (now - this.#lastReceivedAt > idleTimeout) this.close("idle timeout");
+    // Both sides ping: Android stops a backgrounded app's timers but still delivers messages, so
+    // the gateway's pings keep a session going that the phone itself no longer can.
+    else this.send(FrameType.Ping, 0);
+  }
+
+  /**
+   * Asks the peer for a sign of life and closes the session if none comes in time. Only the
+   * answer to this very question counts: frames may have queued up before the path died.
+   */
+  check(): Promise<boolean> {
+    if (this.#closed) return Promise.resolve(false);
+    if (this.#checking) return this.#checking;
+    this.#checking = new Promise((resolve) => {
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      this.#endCheck = (alive) => {
+        clearTimeout(timer);
+        this.#endCheck = undefined;
+        this.#checking = undefined;
+        resolve(alive);
+      };
+      const ask = () => {
+        const askedAt = Date.now();
+        this.#checks += 1;
+        timer = setTimeout(() => {
+          // Paused again while waiting: the answer may be about to arrive, so ask afresh.
+          if (Date.now() - askedAt > CHECK_TIMEOUT_MS * 2) ask();
+          else this.close("no answer after a pause");
+        }, CHECK_TIMEOUT_MS);
+        this.send(FrameType.Ping, 0, encodeUint32(this.#checks));
+      };
+      ask();
+    });
+    return this.#checking;
   }
 
   get isClosed(): boolean {
@@ -245,6 +297,7 @@ export class MuxSession {
     if (this.#closed) return;
     this.#closed = true;
     clearInterval(this.#timer);
+    this.#endCheck?.(false);
     for (const stream of this.#streams.values()) stream.close(reason);
     this.#options.connection.close();
     this.#options.onClose?.(reason);
@@ -256,6 +309,9 @@ export class MuxSession {
         this.send(FrameType.Pong, 0, frame.body);
         return;
       case FrameType.Pong:
+        if (frame.body.length === 4 && decodeUint32(frame.body) === this.#checks) {
+          this.#endCheck?.(true);
+        }
         return;
       case FrameType.Open:
         this.#acceptStream(frame.streamId);

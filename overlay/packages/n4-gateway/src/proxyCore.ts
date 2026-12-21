@@ -85,7 +85,12 @@ export interface ProxySessionOptions {
 export interface ProxySessions {
   /** Bridges a freshly accepted loopback socket into the shared session, opening it if needed. */
   readonly attach: (socket: ProxiedSocket) => void;
-  /** Drops the current session so the next connection opens a new one, as after an app resume. */
+  /**
+   * Keeps the current session only if the gateway still answers on it, as after an app resume.
+   * Connections made meanwhile wait for the verdict rather than land in a dead session.
+   */
+  readonly check: () => void;
+  /** Drops the current session so the next connection opens a new one. */
   readonly reset: (reason: string) => void;
 }
 
@@ -111,6 +116,8 @@ const firstSuccess = <T>(attempts: ReadonlyArray<Promise<T>>): Promise<T> =>
  */
 export function createProxySessions(options: ProxySessionOptions): ProxySessions {
   let session: Promise<MuxSession> | undefined;
+  let established: MuxSession | undefined;
+  let checking: Promise<unknown> | undefined;
 
   const current = (): Promise<MuxSession> => {
     if (session) return session;
@@ -129,6 +136,7 @@ export function createProxySessions(options: ProxySessionOptions): ProxySessions
         onClose: (reason) => {
           if (winner === undefined || winner !== live) return;
           if (session === opened) session = undefined;
+          if (established === live) established = undefined;
           options.onSessionClosed?.(reason);
         },
       });
@@ -138,6 +146,7 @@ export function createProxySessions(options: ProxySessionOptions): ProxySessions
       }
       if (live.isClosed) throw new Error("session closed");
       winner = live;
+      if (session === opened) established = live;
       for (const [other, loser] of sockets) if (other !== url) loser.close();
       return live;
     };
@@ -174,10 +183,18 @@ export function createProxySessions(options: ProxySessionOptions): ProxySessions
     return opened;
   };
 
+  const reset = (reason: string) => {
+    const dropped = session;
+    session = undefined;
+    established = undefined;
+    void dropped?.then((live) => live.close(reason)).catch(() => undefined);
+  };
+
   return {
     attach: (socket) => {
       socket.pause();
-      current()
+      Promise.resolve(checking)
+        .then(current)
         .then((live) => {
           if (socket.destroyed) return;
           bridgeSocket(live.openStream(), socket);
@@ -185,10 +202,14 @@ export function createProxySessions(options: ProxySessionOptions): ProxySessions
         })
         .catch(() => socket.destroy());
     },
-    reset: (reason) => {
-      const dropped = session;
-      session = undefined;
-      void dropped?.then((live) => live.close(reason)).catch(() => undefined);
+    check: () => {
+      // A connect cut off half way has nothing to keep; its handshake would only time out later.
+      if (established === undefined) return reset("paused while connecting");
+      const check: Promise<unknown> = established.check().finally(() => {
+        if (checking === check) checking = undefined;
+      });
+      checking = check;
     },
+    reset,
   };
 }

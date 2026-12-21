@@ -146,12 +146,16 @@ Each message inside TLS is `type (u8) ‖ stream id (u32 BE) ‖ body`.
 | 3    | Credit    | u32             | Returns window once data reached the socket.             |
 | 4    | End       | —               | Half-close; a stream ends when both sides sent End.      |
 | 5    | Reset     | —               | Abort; also the answer to an Open over the limit.        |
-| 6/7  | Ping/Pong | opaque          | Client pings every 20 s; idle sessions close.            |
+| 6/7  | Ping/Pong | opaque          | Both sides ping every 20 s; a Pong echoes the body.      |
 | 8    | Control   | JSON            | Gateway only, stream 0: a rotated directory key.         |
 
 Each stream starts with a 256 KiB window per direction. A sender that runs out of credit pauses
 its socket; a receiver that gets more than it granted, an Open for a reused id, or any malformed
 frame tears the whole session down. A TLS alert or a failed record does the same.
+
+A client closes a session after 50 s of silence, a gateway after 5 minutes, so a phone whose app the
+OS paused can return to it. A client that was paused itself (an app resume, a laptop waking) first
+sends a Ping of its own and closes the session only if that goes unanswered for 2 s.
 
 ## Leak test
 
