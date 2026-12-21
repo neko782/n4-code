@@ -23,6 +23,8 @@ interface Env {
 }
 
 const SWEEP_INTERVAL_MS = 60 * 60 * 1000;
+/** Records are sealed and named by a hash of their secret, so any page may look one up. */
+const LOOKUP_HEADERS = { "access-control-allow-origin": "*", "cache-control": "no-store" };
 const ROUTE = /^\/v1\/([0-9a-f]{32})$/;
 
 type Row = { seq: number; expires_at: number; blob: ArrayBuffer };
@@ -122,9 +124,9 @@ export default {
       const record = await directory.lookup(id);
       return record
         ? new Response(new Uint8Array(record), {
-            headers: { "content-type": "application/octet-stream", "cache-control": "no-store" },
+            headers: { ...LOOKUP_HEADERS, "content-type": "application/octet-stream" },
           })
-        : new Response("Not found", { status: 404 });
+        : new Response("Not found", { status: 404, headers: LOOKUP_HEADERS });
     }
 
     if (request.method === "PUT") {
