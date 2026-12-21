@@ -55,12 +55,18 @@ try {
   await recorded(pairing);
   console.log(`pairing record ${meetId(pairing)} is on ${meetUrl}`);
 
-  const { response: paired, gatewayUrl } = await pairRemote({
+  const pairingDone = pairRemote({
     code: issued.code,
     name: "live-meet check",
     discoveryPort: silentLan,
     lookup,
   });
+  const allowed = until("the pairing request", async () => {
+    const [request] = (await api("/api/n4/pairing/requests")).requests;
+    if (request) await api("/api/n4/pairing/answer", { id: request.id, allow: true });
+    return request !== undefined;
+  });
+  const [{ response: paired, gatewayUrl }] = await Promise.all([pairingDone, allowed]);
   console.log(`paired as ${paired.deviceId} through ${gatewayUrl}`);
 
   const directory = { kind: "directory", secret: hexToBytes(paired.directoryKey) } as const;
