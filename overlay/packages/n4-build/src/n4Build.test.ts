@@ -2,8 +2,9 @@
 import * as NodePath from "node:path";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
+import { remoteDeviceScript } from "../../../apps/server/src/device/sshDeviceScript.ts";
 import { buildRemoteLaunchScript } from "../../ssh/src/tunnel.ts";
-import { isN4Build, n4LoopbackConfig } from "./index.ts";
+import { isN4Build, n4LoopbackConfig, remoteHomeScript } from "./index.ts";
 import { resolveN4Home } from "./node.ts";
 
 describe("n4 build flag", () => {
@@ -33,7 +34,7 @@ describe("n4LoopbackConfig", () => {
   });
 });
 
-describe("SSH launch script", () => {
+describe("SSH scripts", () => {
   afterEach(() => vi.unstubAllEnvs());
 
   it("keeps an N4 build out of ~/.t3 on the remote machine", () => {
@@ -41,5 +42,12 @@ describe("SSH launch script", () => {
     const script = buildRemoteLaunchScript({ archiveVersion: "1.2.3" });
     expect(script).toContain('DEFAULT_SERVER_HOME="$HOME/.n4"');
     expect(script).not.toMatch(/\.t3\b/);
+  });
+
+  it("keeps the device host out of ~/.t3 on the remote machine", () => {
+    vi.stubEnv("N4_BUILD", "1");
+    const script = remoteHomeScript(remoteDeviceScript("owner", "start"));
+    expect(script).toMatch(/os\.homedir\(\), ["']\.n4["']/);
+    expect(script).not.toMatch(/["'/]\.t3\b/);
   });
 });

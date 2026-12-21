@@ -1,12 +1,21 @@
 diff --git a/apps/server/src/device/SshDeviceHost.ts b/apps/server/src/device/SshDeviceHost.ts
-index 2e83a1afb28cc12ee350951a1d1d34fc82f08fbd..04fab778ca0a74b410dedf80221d36902c94813d 100644
+index 2e83a1afb28cc12ee350951a1d1d34fc82f08fbd..54ef21967cd530eceaf580eb5140a645864a0efd 100644
 --- a/apps/server/src/device/SshDeviceHost.ts
 +++ b/apps/server/src/device/SshDeviceHost.ts
 @@ -1,3 +1,4 @@
-+import { remoteHomeDirName } from "@t3tools/n4-build";
++import { remoteHomeDirName, remoteHomeScript } from "@t3tools/n4-build";
  import {
    type DeviceHostSummary,
    DevicePlatformAvailability,
+@@ -112,7 +113,7 @@ const bootstrap = (
+     remoteCommandArgs: commandArgs(
+       'command -v node >/dev/null 2>&1 || { echo "Node is missing from the non-interactive SSH PATH" >&2; exit 1; }; exec node',
+     ),
+-    stdin: remoteDeviceScript(owner, mode),
++    stdin: remoteHomeScript(remoteDeviceScript(owner, mode)),
+     timeoutMs: mode === "start" || mode === "agent-start" ? 1_300_000 : 45_000,
+   }).pipe(
+     Effect.mapError(
 @@ -307,7 +308,7 @@ export const make = Effect.fn("SshDeviceHost.make")(function* (
          preHostArgs: identityArgs(config),
          // Match the hub cwd so relative executables and PATH entries resolve identically.

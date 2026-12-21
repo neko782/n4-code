@@ -22,12 +22,13 @@ export const N4_UNOFFICIAL_NOTICE =
 export const remoteHomeDirName = (upstream: string): string =>
   isN4Build() ? N4_BRAND.homeDirName : upstream;
 
-/** The remote shell scripts of packages/ssh, moved to N4's home folder in N4 builds. */
+/** The scripts of packages/ssh and the device host that run on a remote machine, moved to N4's home folder in N4 builds. */
 export const remoteHomeScript = (script: string): string =>
   isN4Build()
     ? script
         .replaceAll("$HOME/.t3", `$HOME/${N4_BRAND.homeDirName}`)
         .replaceAll("readlink .t3", `readlink ${N4_BRAND.homeDirName}`)
+        .replaceAll(/(os\.homedir\(\), )(["'])\.t3\2/g, `$1$2${N4_BRAND.homeDirName}$2`)
     : script;
 
 interface ListenConfig {
