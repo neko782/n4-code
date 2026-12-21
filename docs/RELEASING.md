@@ -2,7 +2,8 @@
 
 N4 Code is an unofficial fork based on the T3 Code source code, not affiliated with T3 Tools, Inc.
 
-CI publishes GitHub Releases on `neko782/n4-code` for two channels. Nothing goes to app stores,
+CI publishes GitHub Releases on `neko782/n4-code` for two channels, and the web app on the
+repository's GitHub Pages. Nothing goes to app stores,
 EAS, npm or AUR, and nothing touches T3's release feeds. The versioning and URLs below live in one
 module, `overlay/packages/n4-build/src/release.ts`, which the workflows (through
 `tools/release.ts`), the desktop updater and the mobile update check all use.
@@ -48,6 +49,10 @@ that way. They use the workflow's own `GITHUB_TOKEN`.
   `patches-stable/` overrides and publishes `X.Y.Z-n4.K` as the latest release. Run it by hand to
   ship an N4 fix on the same upstream release (it picks the next `K`).
 
+- **N4 web** (`web.yml`, dispatch only): builds the web app from the newest stable and nightly
+  releases' commits and publishes both to GitHub Pages (see [Web app](#web-app)). The nightly and the
+  stable release start it as soon as their release is up; run it by hand to redeploy.
+
 - **N4 Mac retry** (`mac-retry.yml`, every half hour): GitHub cancels a job when no hosted Mac is
   free for too long. This reruns such jobs in the newest nightly and stable release runs.
 
@@ -58,7 +63,7 @@ the nightly builds upstream's latest nightly commit, and anything in its depende
 the job's files, environment and memory. So:
 
 - **Those jobs get `contents: read` and no secrets.** That is `check` in both bump workflows and
-  every build job (`desktop`, `cli`, `mac`, `android`, `ios`). Their checkouts don't keep the token
+  every build job (`desktop`, `cli`, `mac`, `android`, `ios`, and `build` in N4 web). Their checkouts don't keep the token
   (`persist-credentials: false`), and none of them can write issues: one `report` job per workflow
   files "build or release fails" when any job failed.
 - **Pushing is split from bumping.** `check` uploads its result (`n4-bump`: the patch of
@@ -74,6 +79,8 @@ the job's files, environment and memory. So:
   `android-sign` checks out only `.github/actions/sign-android`, restores no cache, zipaligns and
   signs it with the SDK's `apksigner` (v2 and v3 schemes, build-tools pinned in the action), and
   uploads `n4-android-apk` with `N4-Code-<version>.apk`, which the release picks up.
+- **Only `deploy` can publish the site.** It holds `pages: write`, checks out nothing and moves the
+  two builds' files into place.
 - **Stable builds restore no cache.** Nightly keeps its pnpm store and Gradle/ccache caches under
   `n4-pnpm-nightly-*` and `n4-android-nightly-*`; stable builds and the stable bump use none. (Any
   job on `main` could write any cache key, so keying alone would not keep a bad nightly out.)
@@ -160,6 +167,26 @@ own. Redeploy only when `infra/n4-meet` or the record format in `packages/n4-gat
 changes, and before releasing builds that need the change. Check it with
 `node packages/n4-gateway/scripts/live-meet.ts`, which pairs and connects a throwaway server and
 device through it.
+
+## Web app
+
+<https://n4.uwunya.org> (`webAppUrl` in `brand.ts`) is two parts:
+
+- **GitHub Pages** (`https://neko782.github.io/n4-code/`) holds the builds as `latest/` (stable) and
+  `nightly/`. CI writes it with the workflow's own token. The app doesn't run from that address.
+- **The `infra/n4-web` Worker** serves them from Pages: `latest/`, or `nightly/` for a browser that
+  chose it in Settings. It gives the app an origin of its own, since the browser keeps servers' keys
+  per origin and every `github.io` project of an account shares one, and adds headers Pages can't
+  send. It is deployed by hand, only when `infra/n4-web` changes:
+
+```sh
+cd infra/n4-web             # in a materialized tree
+bunx wrangler@4 deploy --domain n4.uwunya.org
+```
+
+A fork sets `PAGES_URL` in its `wrangler.jsonc` and `webAppUrl`, and turns Pages on once with
+**Settings → Pages → Source: GitHub Actions**. A release from before the web app existed has no build
+script, so its channel is built from `main`.
 
 ## One-time setup when the repo goes public
 

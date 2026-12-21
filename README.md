@@ -15,6 +15,8 @@ another computer without trusting anyone in between.
   List, rename, pause or unpair devices at any time.
 - **Works anywhere.** Devices find the server on your network, or through a free Cloudflare tunnel
   when you are away. The tunnel only ever sees encrypted bytes.
+- **Runs in the browser too.** The [web app](https://n4.uwunya.org) needs no install and uses the same
+  encrypted channel.
 - **No account.** No sign-in, no analytics, and nothing calls T3's services. Your data lives in
   `~/.n4`, apart from any T3 Code install.
 
@@ -30,6 +32,7 @@ Downloads are on the [Releases page](https://github.com/neko782/n4-code/releases
 | Linux    | `N4-Code-x86_64.AppImage`      | `chmod +x` it and run it. It updates itself in place.                                          |
 | Android  | `N4-Code-<version>.apk`        | Allow installs from your browser when asked. N4 Code downloads and verifies updates for you.    |
 | iOS      | SideStore or AltStore source   | See below.                                                                                     |
+| Web      | [n4.uwunya.org](https://n4.uwunya.org) | Nothing to install. See below.                                                         |
 
 **macOS.** The app is not notarized, so the first launch is blocked. Open it once with
 right-click → **Open**, or run `xattr -dr com.apple.quarantine "/Applications/N4 Code.app"`.
@@ -45,13 +48,24 @@ Your Apple ID signs the app, and the store refreshes and updates it. Home screen
 Activities and push notifications are not available in this build. N4 Code also shows a notice
 when a new version is out.
 
+**Web.** [n4.uwunya.org](https://n4.uwunya.org) connects a browser to a computer that already runs N4
+Code, with the same end-to-end encryption as the apps: the site only delivers the app and never sees
+your data. It reaches your computer through its tunnel, so keep that on. Two things to know:
+
+- You trust the site each time you open it, since it sends the code that holds your keys. The
+  installed apps don't have that weakness.
+- The keys stay in that browser. Clearing its site data unpairs it, so don't pair a browser you share.
+
+Choose **Settings → General** to switch the web app between stable and nightly.
+
 ## Pair a device
 
 1. On the computer running N4 Code, open **Settings → Sharing & access**, turn on remote access
    and choose **Pair a device**. A QR code and an `n4pair:` code appear; they work once, for about
    ten minutes.
 2. On your phone, open N4 Code, choose **Pair with a server** and scan the code (or paste it). On
-   another computer, open the code in its N4 Code.
+   another computer, open the code in its N4 Code, or paste it into the
+   [web app](https://n4.uwunya.org).
 3. The device finds the server on your network or through its tunnel and shows a six-digit code.
    The computer asks whether to allow the device and shows its code too. Allow only if the two
    codes match; a different code means someone else is in the middle.

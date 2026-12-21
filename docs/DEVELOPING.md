@@ -16,7 +16,7 @@ This repo holds only what N4 changes. Upstream is never copied here.
 | `patches/`               | One `<upstream path>.patch` per upstream file N4 changes, shared by both channels   |
 | `patches-stable/`        | Stable-only replacements for a shared patch that cannot apply at the stable pin     |
 | `tools/`                 | `materialize`, `export`, `bump` and CI's `release`, plain Node (24+), no dependencies |
-| `.github/`               | Nightly and stable workflows and the composite actions they share                   |
+| `.github/`               | Nightly, stable and web workflows and the composite actions they share                   |
 
 Not stored: `pnpm-lock.yaml` and the translation catalogs (`apps/*/src/i18n/translations/*.json`).
 Materialize regenerates them with `pnpm install` and `scripts/n4/i18n.ts`, and export skips them.
