@@ -14,6 +14,7 @@ import {
   ADDON,
   addonBuilt,
   backends,
+  clientBackends,
   clientExchange,
   clientHandshake,
   connectedPair,
@@ -39,7 +40,7 @@ async function echoServer(backend: Parameters<typeof startEchoServer>[0]): Promi
 }
 
 const pairs = backends().flatMap((server) =>
-  backends().map((client) => ({ server, client, name: `${client.name} → ${server.name}` })),
+  clientBackends().map((client) => ({ server, client, name: `${client.name} → ${server.name}` })),
 );
 
 describe.each(pairs)("interop $name", ({ server, client }) => {
@@ -298,55 +299,60 @@ describe.runIf(opensslCli).each(backends())("$name server against openssl s_clie
   });
 });
 
-describe.runIf(opensslCli).each(backends())("$name client against openssl s_server", (backend) => {
-  const serve = async (args: ReadonlyArray<string>) => {
-    const server = await sServer(args);
-    cleanups.push(server.close);
-    return server;
-  };
+describe.runIf(opensslCli).each(clientBackends())(
+  "$name client against openssl s_server",
+  (backend) => {
+    const serve = async (args: ReadonlyArray<string>) => {
+      const server = await sServer(args);
+      cleanups.push(server.close);
+      return server;
+    };
 
-  it("completes with the policy", async () => {
-    const server = await serve([...psk, "-nocert", "-groups", N4_TLS.group]);
-    await expect(clientHandshake(backend, server.port)).resolves.toMatchObject({
-      group: N4_TLS.group,
-      cipher: N4_TLS.ciphersuite,
+    it("completes with the policy", async () => {
+      const server = await serve([...psk, "-nocert", "-groups", N4_TLS.group]);
+      await expect(clientHandshake(backend, server.port)).resolves.toMatchObject({
+        group: N4_TLS.group,
+        cipher: N4_TLS.ciphersuite,
+      });
     });
-  });
 
-  it("exports what OpenSSL's own exporter does for the same connection", async () => {
-    const server = await serve([
-      ...psk,
-      "-nocert",
-      "-groups",
-      N4_TLS.group,
-      "-keymatexport",
-      EXPORTER_LABEL,
-      "-keymatexportlen",
-      "32",
-    ]);
-    let exported = "";
-    await clientHandshake(backend, server.port, {
-      onSecure: (connection) => {
-        exported = Buffer.from(connection.exportKeyingMaterial(EXPORTER_LABEL, 32)).toString("hex");
-      },
+    it("exports what OpenSSL's own exporter does for the same connection", async () => {
+      const server = await serve([
+        ...psk,
+        "-nocert",
+        "-groups",
+        N4_TLS.group,
+        "-keymatexport",
+        EXPORTER_LABEL,
+        "-keymatexportlen",
+        "32",
+      ]);
+      let exported = "";
+      await clientHandshake(backend, server.port, {
+        onSecure: (connection) => {
+          exported = Buffer.from(connection.exportKeyingMaterial(EXPORTER_LABEL, 32)).toString(
+            "hex",
+          );
+        },
+      });
+      await expect.poll(() => server.output()).toMatch(/Keying material: [0-9A-F]{64}/);
+      expect(/Keying material: ([0-9A-F]{64})/.exec(server.output())?.[1]?.toLowerCase()).toBe(
+        exported,
+      );
     });
-    await expect.poll(() => server.output()).toMatch(/Keying material: [0-9A-F]{64}/);
-    expect(/Keying material: ([0-9A-F]{64})/.exec(server.output())?.[1]?.toLowerCase()).toBe(
-      exported,
-    );
-  });
 
-  it.each([
-    ["only offers another group", [...psk, "-nocert", "-groups", "X25519"]],
-    ["only offers AES-256", [...psk, "-nocert", "-ciphersuites", "TLS_AES_256_GCM_SHA384"]],
-    ["has a different PSK", ["-psk_identity", IDENTITY, "-psk", "bb".repeat(32), "-nocert"]],
-    ["presents a certificate instead of the PSK", ["-groups", N4_TLS.group]],
-  ])("fails when the server %s", async (_name, args) => {
-    const extra = args.includes("-nocert") ? [] : certificateArgs();
-    const server = await serve([...args, ...extra]);
-    await expect(clientHandshake(backend, server.port)).rejects.toThrow();
-  });
-});
+    it.each([
+      ["only offers another group", [...psk, "-nocert", "-groups", "X25519"]],
+      ["only offers AES-256", [...psk, "-nocert", "-ciphersuites", "TLS_AES_256_GCM_SHA384"]],
+      ["has a different PSK", ["-psk_identity", IDENTITY, "-psk", "bb".repeat(32), "-nocert"]],
+      ["presents a certificate instead of the PSK", ["-groups", N4_TLS.group]],
+    ])("fails when the server %s", async (_name, args) => {
+      const extra = args.includes("-nocert") ? [] : certificateArgs();
+      const server = await serve([...args, ...extra]);
+      await expect(clientHandshake(backend, server.port)).rejects.toThrow();
+    });
+  },
+);
 
 function certificateArgs(): string[] {
   const dir = NodePath.join(import.meta.dirname, "fixtures");

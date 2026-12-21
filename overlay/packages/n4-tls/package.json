@@ -12,6 +12,10 @@
       "types": "./src/node.ts",
       "import": "./src/node.ts"
     },
+    "./wasm": {
+      "types": "./src/wasm.ts",
+      "import": "./src/wasm.ts"
+    },
     "./testkit": {
       "types": "./src/tls.testkit.ts",
       "import": "./src/tls.testkit.ts"
@@ -21,7 +25,8 @@
     "typecheck": "effect-tsgo tsrs --noEmit",
     "test": "vp test run --config ../../vite.config.ts --dir .",
     "build:addon": "node scripts/build-addon.ts",
-    "build:openssl": "node scripts/build-openssl.ts"
+    "build:openssl": "node scripts/build-openssl.ts",
+    "build:wasm": "node scripts/build-wasm.ts"
   },
   "devDependencies": {
     "@types/node": "catalog:",

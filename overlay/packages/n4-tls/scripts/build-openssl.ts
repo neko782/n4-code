@@ -2,6 +2,7 @@
 // @effect-diagnostics nodeBuiltinImport:off globalFetch:off globalConsole:off - A one-shot build step; plain Node keeps it easy to audit.
 // Static OpenSSL from the pinned official release: `node scripts/build-openssl.ts <target>...`
 // into out/openssl/<target>. Android needs ANDROID_NDK_ROOT; Windows runs in a VS developer shell.
+// `wasm32` (the web app) needs Emscripten's emcc on PATH; scripts/build-wasm.ts links it.
 // `cli` builds this host's `openssl` command from the same source into out/openssl-cli/bin, for
 // the s_client/s_server policy tests.
 import * as NodeChildProcess from "node:child_process";
@@ -36,6 +37,11 @@ const TARGETS: Record<string, { configure: string; flags?: string[] }> = {
   "iossim-x64": {
     configure: "iossimulator-x86_64-xcrun",
     flags: ["-mios-simulator-version-min=15.1"],
+  },
+  // Seeds only from getentropy(), which is the browser's crypto.getRandomValues.
+  wasm32: {
+    configure: "linux-generic32",
+    flags: ["no-asm", "no-threads", "--with-rand-seed=getrandom"],
   },
 };
 
@@ -125,6 +131,13 @@ function androidEnv(): NodeJS.ProcessEnv {
   };
 }
 
+const emscriptenEnv = (): NodeJS.ProcessEnv => ({
+  ...process.env,
+  CC: "emcc",
+  AR: "emar",
+  RANLIB: "emranlib",
+});
+
 /** Everything that shapes a build, so changing any of it rebuilds the cached copy. */
 const buildStamp = (configureArgs: ReadonlyArray<string>, makeTargets: ReadonlyArray<string>) =>
   NodeCrypto.createHash("sha256")
@@ -196,7 +209,11 @@ async function configureAndMake(
   });
 
   const windows = target.startsWith("win32");
-  const env = target.startsWith("android") ? androidEnv() : process.env;
+  const env = target.startsWith("android")
+    ? androidEnv()
+    : target === "wasm32"
+      ? emscriptenEnv()
+      : process.env;
   NodeChildProcess.execFileSync("perl", ["Configure", ...args], {
     cwd: work,
     env,

@@ -48,6 +48,10 @@ error or a shutdown.
     sets `N4_TLS_ADDON` to its path; `defaultNodeBackend()` picks it under Electron.
   - an Expo module for Android (JNI, [`android/`](android)) and iOS (Swift, [`ios/`](ios)), client
     only. The mobile app loads it with `requireNativeModule("N4Tls")`.
+- **WebAssembly** ([`src/wasm.ts`](src/wasm.ts)) for the web app, client only: the same C driver and
+  the same OpenSSL, compiled by [`scripts/build-wasm.ts`](scripts/build-wasm.ts) into one module
+  without generated JavaScript. OpenSSL is seeded from `crypto.getRandomValues` alone. WebAssembly
+  promises no constant-time execution, so timing protection is weaker here than in native builds.
 
 OpenSSL is 3.5 LTS built from the official tarball, pinned by version and SHA-256 in
 [`scripts/build-openssl.ts`](scripts/build-openssl.ts), with only TLS 1.3 code paths needed (no
@@ -61,6 +65,7 @@ that in a real Electron.
 ```sh
 node scripts/build-openssl.ts linux-x64            # out/openssl/<target>; any target in the script
 node scripts/build-addon.ts [linux-x64]            # out/addon/<platform>-<arch>/n4tls.node
+node scripts/build-wasm.ts                         # out/wasm/n4tls.wasm; needs Emscripten's emcc
 node scripts/build-openssl.ts ios-xcframework      # macOS only, before `pod install`
 ```
 
@@ -75,4 +80,4 @@ The Android module's Gradle build runs `build-openssl.ts` for its ABIs itself (n
 TLS 1.2, a wrong PSK, an unknown identity and a server certificate are refused; a ticket from a
 revoked device can't resume; no early data is accepted; both ends export the same keying
 material, which matches `s_server -keymatexport`. Addon cases run when `out/addon` holds a
-build for this machine.
+build for this machine, and the WebAssembly client's when `out/wasm` holds one.

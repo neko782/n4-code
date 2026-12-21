@@ -7,6 +7,7 @@ import * as NodePath from "node:path";
 import { acceptTls, connectTls, type TlsConnection } from "./connection.ts";
 import type { TlsBackend, TlsInfo } from "./engine.ts";
 import { addonBackend, nodeTlsBackend } from "./node.ts";
+import { wasmBackend } from "./wasm.ts";
 
 export const ADDON = NodePath.resolve(
   import.meta.dirname,
@@ -22,6 +23,14 @@ export const addonBuilt = NodeFS.existsSync(ADDON);
 /** Every backend this process can run. The addon needs `vp run build:addon` first. */
 export function backends(): ReadonlyArray<TlsBackend> {
   return addonBuilt ? [nodeTlsBackend, addonBackend(ADDON)] : [nodeTlsBackend];
+}
+
+const WASM = NodePath.resolve(import.meta.dirname, "..", "out", "wasm", "n4tls.wasm");
+const wasm = NodeFS.existsSync(WASM) ? await wasmBackend(NodeFS.readFileSync(WASM)) : undefined;
+
+/** `backends()` plus the web app's, which can only connect. It needs `vp run build:wasm` first. */
+export function clientBackends(): ReadonlyArray<TlsBackend> {
+  return wasm ? [...backends(), wasm] : backends();
 }
 
 /**
