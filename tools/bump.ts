@@ -239,7 +239,7 @@ if (checks) {
     "N4 tests",
     dir,
     vp,
-    ["test", "run", "--passWithNoTests", "packages/n4-", "scripts/n4", "infra/n4-meet"],
+    ["test", "run", "--passWithNoTests", "packages/n4-", "scripts/n4", "infra/n4-"],
     { HOME: home, N4CODE_HOME: NodePath.join(home, "n4") },
   );
   check("i18n:check", dir, vp, ["run", "i18n:check"]);

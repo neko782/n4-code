@@ -1,0 +1,8 @@
+{
+  "name": "n4-web",
+  "main": "src/worker.ts",
+  "compatibility_date": "2026-11-01",
+  "workers_dev": false,
+  // Where n4-code's web.yml publishes the builds, one folder per channel.
+  "vars": { "PAGES_URL": "https://neko782.github.io/n4-code" },
+}

@@ -1,0 +1,14 @@
+{
+  "name": "@t3tools/n4-web",
+  "private": true,
+  "license": "0BSD",
+  "type": "module",
+  "scripts": {
+    "typecheck": "effect-tsgo tsrs --noEmit",
+    "test": "vp test run --config ../../vite.config.ts --dir ."
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4.20260601.1",
+    "vite-plus": "catalog:"
+  }
+}
