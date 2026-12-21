@@ -1,0 +1,10 @@
+diff --git a/apps/web/src/main.tsx b/apps/web/src/main.tsx
+index 21a4ca668d954908af26b87e224e9f2efc891511..9b8473df347d772246aad6bb6c705d351ab1f10b 100644
+--- a/apps/web/src/main.tsx
++++ b/apps/web/src/main.tsx
+@@ -1,4 +1,5 @@
+ import "./i18n/initializeI18n";
++import "./n4/webApp";
+ import React from "react";
+ import ReactDOM from "react-dom/client";
+ 

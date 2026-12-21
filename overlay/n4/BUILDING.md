@@ -37,7 +37,7 @@ builds deploys `infra/n4-meet` to its own free Cloudflare account and changes `m
 ## Changing names and IDs
 
 Names, bundle IDs (`org.uwunya.n4code` for the desktop app, iOS and Android), the URL scheme
-(`n4code`) and `meetUrl` live in `packages/n4-build/src/brand.ts`. A fork that distributes builds
+(`n4code`), `meetUrl` and `webAppUrl` live in `packages/n4-build/src/brand.ts`. A fork that distributes builds
 changes them there. Icons and the wordmark come from `n4/assets/`.
 
 ## Translations
@@ -66,6 +66,8 @@ release, change the version and hash there.
   uses. Nothing to do by hand.
 - **iOS:** on macOS run `node packages/n4-tls/scripts/build-openssl.ts ios-xcframework` before
   `pod install` (or `expo prebuild`); the podspec fails without it.
+- **Web app:** `node packages/n4-tls/scripts/build-wasm.ts` with Emscripten's `emcc` on PATH;
+  `scripts/n4/build-web.ts` runs it.
 - **Policy tests:** `node packages/n4-tls/scripts/build-openssl.ts cli` builds the same release's
   `openssl` command into `packages/n4-tls/out/openssl-cli/bin`. The `s_client`/`s_server` tests use
   it (or `N4_OPENSSL_CLI`) before the one on PATH, and skip when none is 3.5 or newer.
@@ -76,6 +78,7 @@ release, change the version and hash there.
 N4_BUILD=1 node scripts/n4/rebrand.ts     # rewrites this checkout; run it in a throwaway tree
 node packages/n4-tls/scripts/build-addon.ts linux-x64
 vp run dist:desktop:linux
+N4_BUILD=1 node scripts/n4/build-web.ts --channel nightly --version 0.0.0   # the web app, apps/web/dist
 ```
 
 Never export or commit the rebranded tree.

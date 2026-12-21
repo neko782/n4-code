@@ -1,0 +1,18 @@
+diff --git a/apps/web/src/components/HostedEmptyState.tsx b/apps/web/src/components/HostedEmptyState.tsx
+index 5d2ab1b73ba298d287d4bda124758c17f08c68e8..baf42ea9bc598542dee99e6ec8474002fe2d0663 100644
+--- a/apps/web/src/components/HostedEmptyState.tsx
++++ b/apps/web/src/components/HostedEmptyState.tsx
+@@ -1,3 +1,5 @@
++import { isN4Build } from "@t3tools/n4-build";
++import { N4PairingSteps } from "~/n4/N4PairingSteps";
+ import { useAuth } from "@clerk/react";
+ import type { EnvironmentId } from "@t3tools/contracts";
+ import { Link } from "@tanstack/react-router";
+@@ -123,6 +125,7 @@ function T3ConnectSteps() {
+ }
+ 
+ function PairingSteps() {
++  if (isN4Build()) return <N4PairingSteps />;
+   return (
+     <>
+       <SetupStep number={1}>

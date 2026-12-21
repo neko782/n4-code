@@ -15,6 +15,8 @@ import { Input } from "~/components/ui/input";
 import { connectPairing as connectPairingAtom } from "~/connection/onboarding";
 import { useAtomCommand } from "~/state/use-atom-command";
 
+import { n4Bridge } from "./bridge";
+
 type FailureReason = Extract<N4PairServerResult, { type: "failed" }>["reason"];
 
 function failureText(gt: ReturnType<typeof useGT>, reason: FailureReason): string {
@@ -22,7 +24,9 @@ function failureText(gt: ReturnType<typeof useGT>, reason: FailureReason): strin
     case "invalid-code":
       return gt`That is not an N4 pairing code. It starts with n4pair:.`;
     case "not-found":
-      return gt`No server with this code answered on this network. Enter the server's address.`;
+      return window.desktopBridge
+        ? gt`No server with this code answered on this network. Enter the server's address.`
+        : gt`No server with this code was found. Check that its tunnel is on, then try again or enter its tunnel address.`;
     case "bad-address":
       return gt`That address doesn't look like a server address.`;
     case "rejected":
@@ -40,7 +44,7 @@ function failureText(gt: ReturnType<typeof useGT>, reason: FailureReason): strin
   }
 }
 
-/** Pairs this desktop with an N4 server and saves it as an environment behind a loopback proxy. */
+/** Pairs this desktop or browser with an N4 server and saves it as an environment. */
 export function AddN4ServerFields(props: {
   readonly expectedEnvironmentId?: EnvironmentId | undefined;
   readonly addLabel: string;
@@ -48,7 +52,7 @@ export function AddN4ServerFields(props: {
 }) {
   const gt = useGT();
   const m = useMessages();
-  const bridge = window.desktopBridge?.n4;
+  const bridge = n4Bridge();
   const connectPairing = useAtomCommand(connectPairingAtom, { reportFailure: false });
   const [code, setCode] = useState("");
   const [address, setAddress] = useState("");
@@ -129,7 +133,11 @@ export function AddN4ServerFields(props: {
           <Input
             value={address}
             onChange={(event) => setAddress(event.target.value)}
-            placeholder={gt`Found automatically on this network`}
+            placeholder={
+              window.desktopBridge
+                ? gt`Found automatically on this network`
+                : gt`Found automatically`
+            }
             disabled={pending}
             spellCheck={false}
           />

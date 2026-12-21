@@ -8,6 +8,7 @@ import type { EnvironmentId } from "@t3tools/contracts";
 import { isN4Build } from "@t3tools/n4-build";
 
 import { appAtomRegistry } from "../rpc/atomRegistry";
+import { n4Bridge } from "./bridge";
 import { n4Environment } from "./state";
 
 const UNPAIR_WAIT_MS = 3_000;
@@ -20,7 +21,7 @@ async function unpairN4Self(
   environmentId: EnvironmentId,
   entry: ConnectionCatalogEntry,
 ): Promise<void> {
-  const bridge = window.desktopBridge?.n4;
+  const bridge = n4Bridge();
   if (bridge === undefined) return;
   let fingerprint: string | null = null;
   for (const route of connectionRoutes(entry)) {
@@ -43,7 +44,7 @@ async function unpairN4Self(
 
 /** Stops the desktop proxies behind a removed environment and drops their keys. */
 async function forgetN4Servers(entry: ConnectionCatalogEntry): Promise<void> {
-  const bridge = window.desktopBridge?.n4;
+  const bridge = n4Bridge();
   if (bridge === undefined) return;
   for (const route of connectionRoutes(entry)) {
     const httpBaseUrl = routeHttpBaseUrl(route);
