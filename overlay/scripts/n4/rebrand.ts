@@ -190,7 +190,7 @@ const IDENTITY_REPLACEMENTS: ReadonlyArray<Replacement> = [
   ]),
   // How an installed n4 recognises its own versions and launchers; update and uninstall rely on it.
   ...r("apps/server/src/cloud/pinnedRuntime.ts", [
-    [String.raw`[\\/]t3(?:\.exe)?$/i`, String.raw`[\\/]${cliName}(?:\.exe)?$/i`],
+    [String.raw`t3(?:\.exe)?$/i`, String.raw`${cliName}(?:\.exe)?$/i`],
   ]),
   ...r("apps/server/src/cli/invocation.ts", [
     [String.raw`\/versions\/[^/]+\/t3$/`, String.raw`\/versions\/[^/]+\/${cliName}$/`],
