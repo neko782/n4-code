@@ -488,6 +488,23 @@ jobs:
           ref: ${{ needs.bump.outputs.ref }}
           github-token: ${{ github.token }}
 
+  # The web app is this release's commit built for browsers, in a run of its own (web.yml): a
+  # failure there leaves the site as it was and never holds a release back.
+  web:
+    name: Start the web app's deployment
+    needs: release
+    if: ${{ !github.event.repository.private }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      # gh workflow run: a workflow_dispatch from GITHUB_TOKEN does start a run.
+      actions: write
+    steps:
+      - name: Start N4 web
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run web.yml --repo "$GITHUB_REPOSITORY" --ref main
+
   release-mac:
     name: Add macOS to the release
     needs: [bump, release, mac]
@@ -566,7 +583,7 @@ jobs:
   # get no token that can write issues.
   report:
     name: Report a failure
-    needs: [check, bump, desktop, cli, mac, android, android-sign, ios, release, release-mac, release-ios]
+    needs: [check, bump, desktop, cli, mac, android, android-sign, ios, release, web, release-mac, release-ios]
     if: ${{ !github.event.repository.private && failure() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5

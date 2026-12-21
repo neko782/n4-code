@@ -1,0 +1,163 @@
+name: N4 web
+
+# Builds the web app for the newest stable and nightly releases and publishes both to GitHub Pages,
+# as latest/ and nightly/. The infra/n4-web Worker serves them on the web app's own domain. N4
+# nightly and N4 stable release start it once their release is up; run it by hand to redeploy. See
+# docs/RELEASING.md.
+# Every job is skipped while the repository is private, so a private repo spends no runner minutes.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: n4-web
+  cancel-in-progress: false
+
+env:
+  N4_BUILD: "1"
+  DO_NOT_TRACK: "1"
+
+jobs:
+  prepare:
+    name: Pick the releases
+    if: ${{ !github.event.repository.private }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      builds: ${{ steps.builds.outputs.builds }}
+    steps:
+      - id: builds
+        name: Pick the newest release of each channel
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          latest="$(gh release view --json tagName --jq .tagName)"
+          nightly="$(gh release list --limit 30 --json tagName,isDraft \
+            --jq '[.[] | select((.isDraft | not) and (.tagName | test("-nightly\\."))) | .tagName][0] // empty')"
+          entry() {
+            # Releases from before the web app existed are built from main instead.
+            ref="$3"
+            gh api "repos/$GH_REPO/contents/overlay/scripts/n4/build-web.ts?ref=$ref" --silent 2>/dev/null || ref=main
+            jq -nc --arg web "$1" --arg channel "$2" --arg version "${3#v}" --arg ref "$ref" '$ARGS.named'
+          }
+          [[ "$latest" =~ ^v[0-9.]+-n4\.[0-9]+$ ]] || { echo "::error::bad stable tag $latest"; exit 1; }
+          [[ "$nightly" =~ ^v[0-9.]+-nightly\.[0-9.]+$ ]] || { echo "::error::bad nightly tag $nightly"; exit 1; }
+          builds="$({ entry latest stable "$latest"; entry nightly nightly "$nightly"; } | jq -sc .)"
+          echo "builds=$builds" >> "$GITHUB_OUTPUT"
+          echo "$builds" >> "$GITHUB_STEP_SUMMARY"
+
+  # Runs upstream code, so it holds a read-only token and no secrets.
+  build:
+    name: Web app (${{ matrix.build.web }})
+    needs: prepare
+    if: ${{ !github.event.repository.private }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    strategy:
+      matrix:
+        build: ${{ fromJSON(needs.prepare.outputs.builds) }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+          ref: ${{ matrix.build.ref }}
+      - name: Materialize
+        uses: ./.github/actions/materialize
+        with:
+          channel: ${{ matrix.build.channel }}
+      - name: Build
+        uses: ./.github/actions/build-web
+        with:
+          version: ${{ matrix.build.version }}
+          channel: ${{ matrix.build.web }}
+
+  # Publishes to Pages. It runs no upstream code and checks out nothing; it only moves files.
+  deploy:
+    name: Publish to GitHub Pages
+    needs: build
+    if: ${{ !github.event.repository.private }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+    steps:
+      - name: Download the stable build
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: n4-web-latest
+          path: site/latest
+      - name: Download the nightly build
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: n4-web-nightly
+          path: site/nightly
+      - name: Check the builds
+        run: |
+          set -euo pipefail
+          for channel in latest nightly; do
+            for file in index.html n4-sw.js n4tls.wasm; do test -s "site/$channel/$file"; done
+          done
+          du -sh site/*
+      - name: Upload the site
+        uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: site
+      - name: Deploy
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+
+  done:
+    name: Close the failure issue
+    needs: deploy
+    if: ${{ !github.event.repository.private }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/actions/close-issue
+      - name: Close the web issue
+        uses: ./.github/actions/close-issue
+        with:
+          title: "N4 web: build or deployment fails"
+          comment: "The web app built and deployed."
+          github-token: ${{ github.token }}
+
+  report:
+    name: Report a failure
+    needs: [prepare, build, deploy]
+    if: ${{ !github.event.repository.private && failure() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/actions/report-failure
+      - name: Report the failure
+        uses: ./.github/actions/report-failure
+        with:
+          title: "N4 web: build or deployment fails"
+          body: "The web app was not updated; the last deployment stays up. The next release tries again."
+          needs: ${{ toJSON(needs) }}
+          github-token: ${{ github.token }}
