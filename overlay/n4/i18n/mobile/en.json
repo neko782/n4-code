@@ -70,5 +70,9 @@
   "674c3b7003fb7fb9": "Opening a tunnel so devices can connect from anywhere.",
   "2b6ba841f903cd32": "Waiting for Cloudflare to switch the tunnel on. This can take a minute or two.",
   "b8393f474b5e165e": "Publishing the code so your device can find it.",
-  "fa13c206cdc4f82d": "Scan the code from Settings → Sharing & access or the n4 pair command"
+  "fa13c206cdc4f82d": "Scan the code from Settings → Sharing & access or the n4 pair command",
+  "b14f3ea04823081f": "just now",
+  "e8218ab1e3f848fe": [["count"], "m ago"],
+  "2ca22ce96f00d9a1": [["count"], "h ago"],
+  "fa500368c74b6c98": [["count"], "d ago"]
 }

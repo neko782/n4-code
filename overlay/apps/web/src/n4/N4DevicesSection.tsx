@@ -32,9 +32,9 @@ import { requestConfirmDialog } from "~/confirmDialog";
 import { useNowSecond } from "~/hooks/useNowSecond";
 import { useEnvironmentQuery } from "~/state/query";
 import { useAtomCommand } from "~/state/use-atom-command";
-import { formatRelativeTimeLabel } from "~/timestampFormat";
 
 import { PairDeviceDialog } from "./PairDeviceDialog";
+import { n4RelativeTime } from "./relativeTime";
 import { n4Environment } from "./state";
 import { openPairDeviceDialog, usePairDeviceDialogTarget } from "./pairDialogStore";
 
@@ -205,7 +205,7 @@ function DeviceRow({
   const seen = device.online
     ? gt`Connected`
     : device.lastSeenAt
-      ? gt`Last seen ${{ time: formatRelativeTimeLabel(device.lastSeenAt, nowMs, m) }}`
+      ? gt`Last seen ${{ time: n4RelativeTime(device.lastSeenAt, m, nowMs) }}`
       : gt`Never connected`;
 
   return (
@@ -225,7 +225,7 @@ function DeviceRow({
             {seen}
             <span aria-hidden> · </span>
             <T>
-              Paired <Var>{formatRelativeTimeLabel(device.pairedAt, nowMs, m)}</Var>
+              Paired <Var>{n4RelativeTime(device.pairedAt, m, nowMs)}</Var>
             </T>
           </p>
         </div>

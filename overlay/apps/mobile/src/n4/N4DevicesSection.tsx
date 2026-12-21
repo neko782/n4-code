@@ -22,10 +22,10 @@ import { ListActionRow } from "../components/ui/ListActionRow";
 import { ListRow } from "../components/ui/ListRow";
 import { SettingsSection } from "../features/settings/components/SettingsSection";
 import { SettingsSwitchRow } from "../features/settings/components/SettingsSwitchRow";
-import { relativeTime } from "../lib/time";
 import { useEnvironmentQuery } from "../state/query";
 import { useEnvironmentScope } from "../state/session";
 import { useAtomCommand } from "../state/use-atom-command";
+import { n4RelativeTime } from "./relativeTime";
 import { n4Environment } from "./state";
 
 const QR_SIZE = 200;
@@ -158,7 +158,7 @@ function DeviceRow({
   const seen = device.online
     ? gt`Connected`
     : device.lastSeenAt
-      ? gt`Last seen ${{ time: relativeTime(device.lastSeenAt, undefined, messages) }}`
+      ? gt`Last seen ${{ time: n4RelativeTime(device.lastSeenAt, messages) }}`
       : gt`Never connected`;
 
   const openActions = () =>

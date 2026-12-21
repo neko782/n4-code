@@ -70,5 +70,9 @@
   "674c3b7003fb7fb9": "Ein Tunnel wird geöffnet, damit sich Geräte von überall verbinden können.",
   "2b6ba841f903cd32": "Warten, bis Cloudflare den Tunnel freischaltet. Das kann ein bis zwei Minuten dauern.",
   "b8393f474b5e165e": "Der Code wird veröffentlicht, damit dein Gerät ihn findet.",
-  "fa13c206cdc4f82d": "Scanne den Code aus Einstellungen → Teilen & Zugriff oder vom Befehl n4 pair"
+  "fa13c206cdc4f82d": "Scanne den Code aus Einstellungen → Teilen & Zugriff oder vom Befehl n4 pair",
+  "b14f3ea04823081f": "gerade eben",
+  "e8218ab1e3f848fe": ["vor ", ["count"], " Min."],
+  "2ca22ce96f00d9a1": ["vor ", ["count"], " Std."],
+  "fa500368c74b6c98": ["vor ", ["count"], " T."]
 }

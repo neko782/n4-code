@@ -78,5 +78,9 @@
   "674c3b7003fb7fb9": "Otwieranie tunelu, aby urządzenia mogły łączyć się z dowolnego miejsca.",
   "2b6ba841f903cd32": "Oczekiwanie, aż Cloudflare włączy tunel. Może to potrwać minutę lub dwie.",
   "b8393f474b5e165e": "Publikowanie kodu, aby urządzenie mogło go znaleźć.",
-  "fa13c206cdc4f82d": "Zeskanuj kod z Ustawienia → Udostępnianie i dostęp lub z polecenia n4 pair"
+  "fa13c206cdc4f82d": "Zeskanuj kod z Ustawienia → Udostępnianie i dostęp lub z polecenia n4 pair",
+  "b14f3ea04823081f": "właśnie teraz",
+  "e8218ab1e3f848fe": [["count"], "m temu"],
+  "2ca22ce96f00d9a1": [["count"], "h temu"],
+  "fa500368c74b6c98": [["count"], "d temu"]
 }

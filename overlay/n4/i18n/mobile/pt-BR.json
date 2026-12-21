@@ -70,5 +70,9 @@
   "674c3b7003fb7fb9": "Abrindo um túnel para que os dispositivos possam se conectar de qualquer lugar.",
   "2b6ba841f903cd32": "Aguardando a Cloudflare ativar o túnel. Isso pode levar um ou dois minutos.",
   "b8393f474b5e165e": "Publicando o código para que o seu dispositivo o encontre.",
-  "fa13c206cdc4f82d": "Escaneie o código em Configurações → Compartilhamento e acesso ou do comando n4 pair"
+  "fa13c206cdc4f82d": "Escaneie o código em Configurações → Compartilhamento e acesso ou do comando n4 pair",
+  "b14f3ea04823081f": "agora mesmo",
+  "e8218ab1e3f848fe": ["há ", ["count"], "min"],
+  "2ca22ce96f00d9a1": ["há ", ["count"], "h"],
+  "fa500368c74b6c98": ["há ", ["count"], "d"]
 }

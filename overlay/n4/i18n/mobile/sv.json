@@ -70,5 +70,9 @@
   "674c3b7003fb7fb9": "Öppnar en tunnel så att enheter kan ansluta varifrån som helst.",
   "2b6ba841f903cd32": "Väntar på att Cloudflare ska slå på tunneln. Det kan ta en minut eller två.",
   "b8393f474b5e165e": "Publicerar koden så att din enhet hittar den.",
-  "fa13c206cdc4f82d": "Skanna koden från Inställningar → Delning och åtkomst eller kommandot n4 pair"
+  "fa13c206cdc4f82d": "Skanna koden från Inställningar → Delning och åtkomst eller kommandot n4 pair",
+  "b14f3ea04823081f": "nyss",
+  "e8218ab1e3f848fe": [["count"], " min sedan"],
+  "2ca22ce96f00d9a1": [["count"], " h sedan"],
+  "fa500368c74b6c98": [["count"], " d sedan"]
 }
