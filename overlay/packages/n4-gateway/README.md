@@ -31,7 +31,9 @@ A browser can't listen on loopback or open UDP sockets, so [`src/web`](src/web) 
 the page: each server gets a stand-in address, `https://<device id>.n4.invalid`, and `fetch` and
 `WebSocket` for it run HTTP/1.1 and RFC 6455 over streams of the same TLS session
 (`createProxySessions`). A service worker (`apps/web/n4-sw.js`) hands the page what the browser loads
-itself, such as images. The gateway and the server are unchanged. The server sees the stand-in host
+itself, such as images. Sandboxed frames bypass service workers, so `apps/web/src/n4/DocumentFrame.tsx`
+fetches an HTML preview, inlines the files beside it and shows it through `apps/web/n4-frame.html`.
+The gateway and the server are unchanged. The server sees the stand-in host
 and `X-Forwarded-Proto: https`, so its URLs and DPoP checks match the page's.
 
 - Servers are found through n4-meet or a typed address, never the LAN. A page served over HTTPS may

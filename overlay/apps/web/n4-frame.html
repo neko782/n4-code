@@ -1,0 +1,15 @@
+<!doctype html>
+<meta charset="utf-8" />
+<!-- Shows a server's HTML file in the hosted web app, which posts it here once this has loaded (see
+     src/n4/DocumentFrame.tsx). Only in a sandboxed frame: on this site's own origin the file's
+     scripts could read the servers' keys. -->
+<script>
+  if (self.origin === "null") {
+    addEventListener("message", (event) => {
+      if (event.data?.type !== "n4-document") return;
+      document.open();
+      document.write(event.data.html);
+      document.close();
+    });
+  }
+</script>

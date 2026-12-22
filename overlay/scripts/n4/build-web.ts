@@ -78,7 +78,9 @@ async function main(): Promise<void> {
   NodeFS.rmSync(NodePath.join(dist, ".well-known"), { recursive: true });
   NodeFS.copyFileSync(wasm, NodePath.join(dist, "n4tls.wasm"));
   NodeFS.chmodSync(NodePath.join(dist, "n4tls.wasm"), 0o644);
-  NodeFS.copyFileSync(NodePath.join(ROOT, "apps/web/n4-sw.js"), NodePath.join(dist, "n4-sw.js"));
+  for (const file of ["n4-sw.js", "n4-frame.html"]) {
+    NodeFS.copyFileSync(NodePath.join(ROOT, "apps/web", file), NodePath.join(dist, file));
+  }
   const index = NodePath.join(dist, "index.html");
   NodeFS.writeFileSync(index, withContentSecurityPolicy(NodeFS.readFileSync(index, "utf8")));
   console.log(`n4: web app ${version} (${channel}) in ${dist}`);
