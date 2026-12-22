@@ -1,5 +1,5 @@
 diff --git a/apps/web/src/cloud/publicConfig.ts b/apps/web/src/cloud/publicConfig.ts
-index 06506fffb47017ebb6e57182debbdb213099cef8..feb114dbbc5d2f1d6499735672cf083314350607 100644
+index 1f575abcbebbd29029646bf7b614d20eb19eb489..1b1624ca5d6c62c49a4499c6ecaaec36bb20e5d9 100644
 --- a/apps/web/src/cloud/publicConfig.ts
 +++ b/apps/web/src/cloud/publicConfig.ts
 @@ -1,3 +1,4 @@
@@ -7,7 +7,7 @@ index 06506fffb47017ebb6e57182debbdb213099cef8..feb114dbbc5d2f1d6499735672cf0833
  import {
    clerkFrontendApiHostnameFromPublishableKey,
    relayClerkTokenOptions,
-@@ -43,6 +44,7 @@ function normalizeSecureUrl(value: string): string | null {
+@@ -45,6 +46,7 @@ function normalizeSecureUrl(value: string): string | null {
  }
  
  function resolveConnectConfig() {
@@ -15,8 +15,8 @@ index 06506fffb47017ebb6e57182debbdb213099cef8..feb114dbbc5d2f1d6499735672cf0833
    const clerkPublishableKey = trimNonEmpty(import.meta.env.VITE_CLERK_PUBLISHABLE_KEY);
    const clerkJwtTemplate = trimNonEmpty(import.meta.env.VITE_CLERK_JWT_TEMPLATE);
    const relayUrl = trimNonEmpty(import.meta.env.VITE_T3CODE_RELAY_URL);
-@@ -81,6 +83,7 @@ export function setServerRelayTelemetry(allowed: boolean | null): void {
- }
+@@ -110,6 +112,7 @@ export function setClientLabsReader(read: () => ReadonlyArray<string>): void {
+ export const getClientLabs = () => (clientTelemetryTier === "full" ? readClientLabs() : []);
  
  export function relayTelemetryEnabled(): boolean | null {
 +  if (isN4Build()) return false;
