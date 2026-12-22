@@ -55,6 +55,8 @@
   "4bc4acda26034f18": ["Nightly ", ["_gt_1"], ". Consulta GitHub Releases al abrir la app."],
   "d94cceb208eb331e": ["Estable ", ["_gt_1"], ". Consulta GitHub Releases al abrir la app."],
   "25f32bd7c7dd868d": "Tienes la versión más reciente.",
+  "8831e7343384517d": "La conexión se mantiene durante unos minutos",
+  "5e59366ea6bcfdb6": "Conexión en segundo plano",
   "7f1a7fbfe42a71bc": "N4 Code {version} está disponible",
   "625c661bd526f281": "¿Descargarla, comprobar su suma de verificación y abrir el instalador?",
   "7c16da895b8f6c2a": "Actualizar",

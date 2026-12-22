@@ -174,6 +174,10 @@ A client closes a session after 50 s of silence, a gateway after 5 minutes, so a
 OS paused can return to it. A client that was paused itself (an app resume, a laptop waking) first
 sends a Ping of its own and closes the session only if that goes unanswered for 2 s.
 
+Android cuts a background app off the network within seconds and destroys its sockets. The mobile
+app's `modules/n4-background` therefore runs a `shortService` foreground service for about 3 minutes
+after the app leaves the screen, if a session is open. iOS has no counterpart.
+
 ## Leak test
 
 `src/leak.test.ts` starts a real N4 server, sends a paired device's authenticated HTTP and

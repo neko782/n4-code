@@ -30,6 +30,7 @@ import { AppState } from "react-native";
 import TcpSocket from "react-native-tcp-socket";
 
 import { whenProtectedDataAvailable } from "../lib/protectedData";
+import { holdConnection, releaseConnection } from "./background";
 
 /** Keys stay on this device and readable only while it is unlocked once since boot. */
 const STORE_OPTIONS = { keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY };
@@ -260,9 +261,14 @@ function handleResume(): void {
 export function installN4Proxies(): () => void {
   let backgrounded = false;
   const subscription = AppState.addEventListener("change", (state) => {
-    if (state === "background") backgrounded = true;
+    if (state === "background") {
+      backgrounded = true;
+      const open = [...proxies.values()].some((running) => running.sessions.isOpen());
+      if (open) void holdConnection();
+    }
     if (state === "active" && backgrounded) {
       backgrounded = false;
+      releaseConnection();
       handleResume();
     }
   });

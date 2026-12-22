@@ -92,6 +92,8 @@ export interface ProxySessions {
   readonly check: () => void;
   /** Drops the current session so the next connection opens a new one. */
   readonly reset: (reason: string) => void;
+  /** Whether a session is open now. */
+  readonly isOpen: () => boolean;
 }
 
 // An address on a network this device has left often swallows connects instead of refusing them.
@@ -211,5 +213,6 @@ export function createProxySessions(options: ProxySessionOptions): ProxySessions
       checking = check;
     },
     reset,
+    isOpen: () => established !== undefined,
   };
 }
