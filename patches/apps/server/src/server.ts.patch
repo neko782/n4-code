@@ -1,5 +1,5 @@
 diff --git a/apps/server/src/server.ts b/apps/server/src/server.ts
-index cc2db00fc68830055037ba78a5be4db505dfe32c..018a827e9b3b9c42771213f6c3cba3d730a7469b 100644
+index ce40b97199e76d003abacf61d77fdec11d4a6214..a50b94b936347602864a3928774c01d8e3d40e4e 100644
 --- a/apps/server/src/server.ts
 +++ b/apps/server/src/server.ts
 @@ -1,3 +1,4 @@
@@ -7,7 +7,7 @@ index cc2db00fc68830055037ba78a5be4db505dfe32c..018a827e9b3b9c42771213f6c3cba3d7
  import * as ProviderEventLoggers from "@t3tools/provider-core/server/ProviderEventLoggers";
  import * as DatabaseMigrationProgress from "./persistence/DatabaseMigrationProgress.ts";
  import type { RelayManagedEndpointRuntimeConfig } from "@t3tools/contracts/relay";
-@@ -1018,6 +1019,7 @@ const layerMakeRoutes = Layer.mergeAll(
+@@ -1028,6 +1029,7 @@ const layerMakeRoutes = Layer.mergeAll(
      ServerBrowserStream.routeLayer,
      PreviewTunnel.routeLayer,
      ServerHttp.layerStaticAndDevRoute,
@@ -15,7 +15,7 @@ index cc2db00fc68830055037ba78a5be4db505dfe32c..018a827e9b3b9c42771213f6c3cba3d7
      Ws.layer,
      speechStreamRouteLayer,
      SpeechSynthesisStreams.speechSynthesisAudioRouteLayer,
-@@ -1469,6 +1471,7 @@ const layerMakeServer = Layer.unwrap(
+@@ -1479,6 +1481,7 @@ const layerMakeServer = Layer.unwrap(
        layerRuntimeState.pipe(Layer.provide(layerLauncher)),
        layerCloudDesiredLinkReconcile,
        HeapSnapshot.layer,

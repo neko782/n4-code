@@ -1,5 +1,5 @@
 diff --git a/apps/web/src/components/settings/AuthorizedClientsSettings.tsx b/apps/web/src/components/settings/AuthorizedClientsSettings.tsx
-index 115ad620d688eae3dde248b5a2e9de3fa51f07ef..ba2b4cbf612b40013110a5ba4777e43486096ca1 100644
+index 932bbbe3cc5588b3043b535ba0d96ec587cc86e0..51116ff07c9190993070cc47fea9327f3959d994 100644
 --- a/apps/web/src/components/settings/AuthorizedClientsSettings.tsx
 +++ b/apps/web/src/components/settings/AuthorizedClientsSettings.tsx
 @@ -1,3 +1,4 @@

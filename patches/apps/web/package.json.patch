@@ -1,5 +1,5 @@
 diff --git a/apps/web/package.json b/apps/web/package.json
-index 153c7bcdf4c5c40706b729b235a7f73cae641028..ba1425b29e39dcd08f8d6042bdbb4850f347e817 100644
+index 9884b9ec9508e2b1712ce18927b5fc58787df3d3..661af4e5db5bfac0b6a7c3d6ccc5edbe1da835c5 100644
 --- a/apps/web/package.json
 +++ b/apps/web/package.json
 @@ -38,6 +38,10 @@

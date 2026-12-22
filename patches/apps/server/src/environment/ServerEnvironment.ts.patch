@@ -1,5 +1,5 @@
 diff --git a/apps/server/src/environment/ServerEnvironment.ts b/apps/server/src/environment/ServerEnvironment.ts
-index db6fc39abd4ef402fab69042dc10d16b7c249adc..634b2f5137252bb82b417fee6f67f877ea9ef3fb 100644
+index eb9450be5246c02433dd5115dd0becefb60b140a..649b49e55ae8ff83c0716c0c4b826ae995da05c6 100644
 --- a/apps/server/src/environment/ServerEnvironment.ts
 +++ b/apps/server/src/environment/ServerEnvironment.ts
 @@ -1,3 +1,4 @@
@@ -7,7 +7,7 @@ index db6fc39abd4ef402fab69042dc10d16b7c249adc..634b2f5137252bb82b417fee6f67f877
  import {
    EnvironmentId,
    ORCHESTRATION_PROTOCOL_VERSION,
-@@ -332,6 +333,7 @@ export const make = Effect.gen(function* () {
+@@ -333,6 +334,7 @@ export const make = Effect.gen(function* () {
        htmlPreviewTheme: true,
        agentFeedback: true,
        wsAckWindow: MAX_SOCKET_ACK_WINDOW,
