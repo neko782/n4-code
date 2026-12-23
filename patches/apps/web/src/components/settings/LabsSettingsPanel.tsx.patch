@@ -1,5 +1,5 @@
 diff --git a/apps/web/src/components/settings/LabsSettingsPanel.tsx b/apps/web/src/components/settings/LabsSettingsPanel.tsx
-index 017a17b10246efa118a6b85e911a129a41b55501..04138a5c9f0c2f056da2f185b82c89fcd22b0a60 100644
+index 0916c27e773ef34257707fd10ca8d9ec30dc3c48..1affe5c65674801112dffcde15a95d79f35acc02 100644
 --- a/apps/web/src/components/settings/LabsSettingsPanel.tsx
 +++ b/apps/web/src/components/settings/LabsSettingsPanel.tsx
 @@ -1,3 +1,4 @@
@@ -7,7 +7,7 @@ index 017a17b10246efa118a6b85e911a129a41b55501..04138a5c9f0c2f056da2f185b82c89fc
  import {
    backgroundCompactionDescription,
    managedCapabilityDenial,
-@@ -315,6 +316,7 @@ function GuestLinksRow() {
+@@ -273,6 +274,7 @@ function GuestLinksRow() {
      <SettingsRow
        serverScoped
        {...searchableSetting("guest-links")}

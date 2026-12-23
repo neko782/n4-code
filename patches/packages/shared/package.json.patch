@@ -1,12 +1,12 @@
 diff --git a/packages/shared/package.json b/packages/shared/package.json
-index 7902e5444be75d9f17571745039ef09e9134d352..bb057244712a9649c526bd80e2ee7444e64dd0b6 100644
+index f195e0c59051f31f934fe038d631964bc0cc043a..aff4bb08a48eef9ff92d7fc3c8fb1638e65818a0 100644
 --- a/packages/shared/package.json
 +++ b/packages/shared/package.json
-@@ -842,6 +842,7 @@
+@@ -219,6 +219,7 @@
      "@noble/curves": "catalog:",
      "@noble/hashes": "catalog:",
      "@t3tools/contracts": "workspace:*",
 +    "@t3tools/n4-build": "workspace:*",
      "culori": "catalog:",
      "effect": "catalog:",
-     "ffi-rs": "1.3.2",
+     "ffi-rs": "1.3.7",

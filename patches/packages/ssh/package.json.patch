@@ -1,8 +1,8 @@
 diff --git a/packages/ssh/package.json b/packages/ssh/package.json
-index 3559edf69d520bb38ab37c1c9da8ea333b846c95..e5f7d272da1d9e813774cfb050630c3bdce490c6 100644
+index 732314e6e36c7405583d1a6a6e8d07473011825b..ce6bf205c0f7600d5d191de19eaea4066306a9d1 100644
 --- a/packages/ssh/package.json
 +++ b/packages/ssh/package.json
-@@ -29,6 +29,7 @@
+@@ -14,6 +14,7 @@
    },
    "dependencies": {
      "@t3tools/contracts": "workspace:*",

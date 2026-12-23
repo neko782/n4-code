@@ -1,14 +1,15 @@
 diff --git a/apps/desktop/src/ipc/DesktopIpcHandlers.ts b/apps/desktop/src/ipc/DesktopIpcHandlers.ts
-index d848a7bd2910bd44a0c3d7d9d12beac13c22161e..0976f537a5c28264c40beda5f6bfe4283da67830 100644
+index b1d3b03e8dc9531d2b72e8f75ece1e6a5bab8ab8..2f60825f7113fc64ca182277f98417c0bda889c0 100644
 --- a/apps/desktop/src/ipc/DesktopIpcHandlers.ts
 +++ b/apps/desktop/src/ipc/DesktopIpcHandlers.ts
-@@ -1,4 +1,5 @@
+@@ -1,5 +1,6 @@
+ import { copyFile, removeStaleCopies } from "./methods/copyFile.ts";
  import { startFileDrag } from "./methods/fileDrag.ts";
 +import { isN4Build } from "@t3tools/n4-build";
  import * as Effect from "effect/Effect";
  
  import { receiveProviderAuthCallback, cancelProviderAuthCallback } from "./methods/providerAuth.ts";
-@@ -8,6 +9,7 @@ import {
+@@ -9,6 +10,7 @@ import {
    appleSpeechTranscribe,
  } from "./methods/appleSpeech.ts";
  import * as DesktopIpc from "./DesktopIpc.ts";
@@ -16,7 +17,7 @@ index d848a7bd2910bd44a0c3d7d9d12beac13c22161e..0976f537a5c28264c40beda5f6bfe428
  import { installNotificationBadge } from "./methods/notificationBadge.ts";
  import { getClientSettings, setClientSettings } from "./methods/clientSettings.ts";
  import { getConnectionCatalog, setConnectionCatalog } from "./methods/connectionCatalog.ts";
-@@ -106,6 +108,7 @@ export const installDesktopIpcHandlers = Effect.fn("desktop.ipc.installHandlers"
+@@ -107,6 +109,7 @@ export const installDesktopIpcHandlers = Effect.fn("desktop.ipc.installHandlers"
    const ipc = yield* DesktopIpc.DesktopIpc;
    yield* installNotificationBadge();
    yield* PreviewIpc.installPreviewEventForwarding();

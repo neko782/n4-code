@@ -1,5 +1,5 @@
 diff --git a/third-party-licenses.config.json b/third-party-licenses.config.json
-index 449c80ac45bdaac6b56138ddeac5586eea32a6b3..eec6f430155587d285684a2449c13262201c6c87 100644
+index d8c2bdc5cda0669bdd42ccf3523d06248a33bd9f..e45399f010e3045d6a832c175ed6531a6d5a80be 100644
 --- a/third-party-licenses.config.json
 +++ b/third-party-licenses.config.json
 @@ -1,5 +1,25 @@

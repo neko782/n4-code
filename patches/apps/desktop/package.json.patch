@@ -1,8 +1,8 @@
 diff --git a/apps/desktop/package.json b/apps/desktop/package.json
-index 53c06fee4eed077afc43a4b00e813bc9f9241d28..d7c5a3dae6c3d8a35f7b5845b1ef0c9505b6f1f2 100644
+index 468e9e0b230067f389148685a308cfe7d70cce2d..1c69aa2b45e25561569f11f1119e9c251d240ef8 100644
 --- a/apps/desktop/package.json
 +++ b/apps/desktop/package.json
-@@ -18,6 +18,9 @@
+@@ -17,6 +17,9 @@
      "@napi-rs/keyring": "^1.3.0",
      "@t3tools/client-runtime": "workspace:*",
      "@t3tools/contracts": "workspace:*",
