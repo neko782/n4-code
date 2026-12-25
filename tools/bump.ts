@@ -168,6 +168,9 @@ function hasTypecheck(pkg: string): boolean {
 const n4Paths = new Set([
   ...listFiles(NodePath.join(N4_ROOT, "overlay")),
   ...listFiles(NodePath.join(N4_ROOT, "patches")).map((path) => path.replace(/\.patch$/, "")),
+  ...(channel === "stable" ? listFiles(NodePath.join(N4_ROOT, STABLE_PATCHES_DIR)) : []).map((path) =>
+    path.replace(/\.patch$/, ""),
+  ),
 ]);
 
 /**

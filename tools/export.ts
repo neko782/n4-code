@@ -44,8 +44,10 @@ if (overridePath !== undefined) {
   // The pin the tree was materialized at: the stable pin, or the release a stable bump moves to.
   const stable = recorded !== "" ? recorded : git(dir, ["rev-parse", "--verify", `${readLock(N4_ROOT, "stable")}^{commit}`]);
   const target = NodePath.join(N4_ROOT, STABLE_PATCHES_DIR, `${overridePath}.patch`);
-  const patch = diffPath(dir, stable, overridePath);
-  const missing = !tryGit(dir, ["cat-file", "-e", `${stable}:${overridePath}`]).ok;
+  const missing =
+    !tryGit(dir, ["cat-file", "-e", `${stable}:${overridePath}`]).ok &&
+    !NodeFS.existsSync(NodePath.join(dir, overridePath));
+  const patch = missing ? Buffer.alloc(0) : diffPath(dir, stable, overridePath);
   if (patch.length === 0 && missing && NodeFS.existsSync(NodePath.join(N4_ROOT, "patches", `${overridePath}.patch`))) {
     NodeFS.mkdirSync(NodePath.dirname(target), { recursive: true });
     NodeFS.writeFileSync(target, "");
