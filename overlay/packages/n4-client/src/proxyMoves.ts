@@ -3,7 +3,7 @@ import {
   routeHttpBaseUrl,
   type ConnectionCatalogEntry,
 } from "@t3tools/client-runtime/connection";
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 
 import type { N4ProxyMove } from "@t3tools/n4-gateway/desktop";
 

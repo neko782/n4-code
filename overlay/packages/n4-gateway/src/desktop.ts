@@ -71,7 +71,7 @@ export interface N4DesktopBridge {
   readonly settleProxyMoves: (moves: ReadonlyArray<N4ProxyMove>) => Promise<void>;
 }
 
-declare module "@t3tools/contracts" {
+declare module "@t3tools/contracts/ipc" {
   interface DesktopBridge {
     readonly n4?: N4DesktopBridge;
   }

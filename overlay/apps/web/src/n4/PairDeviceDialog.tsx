@@ -1,7 +1,8 @@
 import { useAtomValue } from "@effect/atom-react";
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { N4PairingRequests, N4PublicReach } from "@t3tools/n4-gateway/api";
-import { AsyncResult, Atom } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 import { T, useGT, Var } from "gt-react";
 import { CopyIcon } from "lucide-react";
 import { useState } from "react";

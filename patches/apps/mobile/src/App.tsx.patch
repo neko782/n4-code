@@ -1,5 +1,5 @@
 diff --git a/apps/mobile/src/App.tsx b/apps/mobile/src/App.tsx
-index 74e191b02ac860f11d3e1ee40bba960d2ec2d2ae..93693a241bfb95efc994d493f33554d06a56c16a 100644
+index 9db2af65d174eaa5afd19f6a1452814eb57e8f46..45d720a950285f893063fe5efa0d3441b67aa3c6 100644
 --- a/apps/mobile/src/App.tsx
 +++ b/apps/mobile/src/App.tsx
 @@ -1,3 +1,4 @@
@@ -7,11 +7,11 @@ index 74e191b02ac860f11d3e1ee40bba960d2ec2d2ae..93693a241bfb95efc994d493f33554d0
  import { installPermissionUpdateNotice } from "./features/connection/permissionUpdateNotice";
  import { installComposerAttachmentUploads } from "./state/composer-attachment-uploads";
  import { installThreadOutboxDelivery } from "./state/threadOutboxDelivery";
-@@ -295,6 +296,7 @@ const appServiceDisposers = [
-   installAgentNotificationNavigation(linkToAppPath),
-   installAppShortcuts(linkToAppPath),
-   installAppUpdateChecks(),
+@@ -286,6 +287,7 @@ const appServiceDisposers = [
+     move: (from, to) => moveComposerDraftContent(scopedThreadKey(from), scopedThreadKey(to)),
+   }),
+   installAppearanceRuntime(),
 +  installN4UpdateCheck(),
-   installShowcaseCapture(rootPathnameFromState),
- ];
- disposeOnFoundationReplace(typeof module === "undefined" ? undefined : module.hot, () => {
+   installAgentThreadRowLayout(),
+   installSubscriptionUsageRefresh(),
+   installPermissionUpdateNotice(),

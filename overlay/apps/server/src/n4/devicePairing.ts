@@ -1,4 +1,4 @@
-import { EnvironmentHttpForbiddenError } from "@t3tools/contracts";
+import { EnvironmentHttpForbiddenError } from "@t3tools/contracts/environmentConnectHttp";
 import { isN4Build } from "@t3tools/n4-build";
 import { parseN4SessionLabel } from "@t3tools/n4-gateway";
 import * as Effect from "effect/Effect";

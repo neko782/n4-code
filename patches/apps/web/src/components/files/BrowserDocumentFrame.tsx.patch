@@ -1,13 +1,13 @@
 diff --git a/apps/web/src/components/files/BrowserDocumentFrame.tsx b/apps/web/src/components/files/BrowserDocumentFrame.tsx
-index d4e2316faa617107918c95e518f7c861f023b138..a9d1b7ca1adf74258c794c9c9511f1a9e7943d6b 100644
+index 892e1cfc9b21e70659d45f86009548142bd5e40b..e2b4908dc82d1eed0aba9b98d97b58c086f6fd36 100644
 --- a/apps/web/src/components/files/BrowserDocumentFrame.tsx
 +++ b/apps/web/src/components/files/BrowserDocumentFrame.tsx
 @@ -1,3 +1,4 @@
 +import { DocumentFrame } from "~/n4/DocumentFrame";
- import { useAtomValue } from "@effect/atom-react";
+ import { ASSISTANT_CITATION_MAX_TEXT_LENGTH } from "@t3tools/contracts/assistantCitations";
+ import { AssistantSelectionMenu } from "../chat/AssistantSelectionMenu";
  import {
-   type KeybindingCommand,
-@@ -136,7 +137,7 @@ function PdfDocumentRevision(props: {
+@@ -148,7 +149,7 @@ function PdfDocumentRevision(props: {
      !(navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
    return native ? (
      // oxlint-disable-next-line react/iframe-missing-sandbox -- Chromium's PDF plugin requires an unsandboxed frame; src is an exact-file asset grant.
@@ -16,7 +16,7 @@ index d4e2316faa617107918c95e518f7c861f023b138..a9d1b7ca1adf74258c794c9c9511f1a9
        src={`${src.split("#", 1)[0]}#navpanes=0&view=FitH`}
        title={props.title}
        className="block h-full min-h-0 w-full flex-1 border-0 bg-white"
-@@ -326,7 +327,7 @@ function FileDocument(props: {
+@@ -338,7 +339,7 @@ function FileDocument(props: {
      <div className="relative min-h-0 flex-1">
        {[next, frames.shown].map((revision) =>
          revision === null ? null : (
@@ -25,7 +25,7 @@ index d4e2316faa617107918c95e518f7c861f023b138..a9d1b7ca1adf74258c794c9c9511f1a9
              key={revision.key}
              ref={revision === next ? nextFrame : shownFrame}
              src={revision.src}
-@@ -535,7 +536,7 @@ export function HtmlRenderDocument(props: {
+@@ -584,7 +585,7 @@ export function HtmlRenderDocument(props: {
    }, [frameRef]);
    return (
      <>

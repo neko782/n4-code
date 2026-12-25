@@ -1,5 +1,5 @@
 diff --git a/apps/mobile/src/features/keyboard/CommandPalette.tsx b/apps/mobile/src/features/keyboard/CommandPalette.tsx
-index ca83fd3163f143f19495b13348dba11f7d4bbb2d..2cba0a19c4f086930c7b87ef4f88d96081cd9d35 100644
+index 23d082105121d88aacbb914657b8df6a8d3b638a..abe94aadbe741eee1b59f07bd2aa56a1579c6034 100644
 --- a/apps/mobile/src/features/keyboard/CommandPalette.tsx
 +++ b/apps/mobile/src/features/keyboard/CommandPalette.tsx
 @@ -1,3 +1,4 @@

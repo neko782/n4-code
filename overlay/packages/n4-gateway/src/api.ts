@@ -1,9 +1,11 @@
 import {
-  EnvironmentAuthenticatedAuth,
   EnvironmentHttpBadRequestError,
-  EnvironmentInternalError,
   EnvironmentScopeRequiredError,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/environmentConnectHttp";
+import {
+  EnvironmentAuthenticatedAuth,
+  EnvironmentInternalError,
+} from "@t3tools/contracts/environmentHttp";
 import * as Schema from "effect/Schema";
 import * as HttpApi from "effect/http-api/HttpApi";
 import * as HttpApiEndpoint from "effect/http-api/HttpApiEndpoint";

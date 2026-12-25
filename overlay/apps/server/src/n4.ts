@@ -1,9 +1,6 @@
-import {
-  AuthAccessReadScope,
-  AuthAccessWriteScope,
-  EnvironmentHttpBadRequestError,
-  type EnvironmentInternalError,
-} from "@t3tools/contracts";
+import { AuthAccessReadScope, AuthAccessWriteScope } from "@t3tools/contracts/auth";
+import { EnvironmentHttpBadRequestError } from "@t3tools/contracts/environmentConnectHttp";
+import type { EnvironmentInternalError } from "@t3tools/contracts/environmentHttp";
 import { isN4Build } from "@t3tools/n4-build";
 import { parseN4SessionLabel } from "@t3tools/n4-gateway";
 import { N4HttpApi } from "@t3tools/n4-gateway/api";

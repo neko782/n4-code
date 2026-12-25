@@ -1,5 +1,5 @@
 import { StackActions, useIsFocused, useNavigation } from "@react-navigation/native";
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { useCameraPermissions } from "expo-camera";
 import * as Haptics from "expo-haptics";
 import { T, useGT } from "gt-react-native";

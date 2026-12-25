@@ -1,0 +1,17 @@
+diff --git a/apps/mobile/src/features/app-store/storeUpdate.ts b/apps/mobile/src/features/app-store/storeUpdate.ts
+index c5b1c5e05db31fe61bb0cfed709646d67f5a0d05..31854a9700c77bd7b9da3d6c7a51f82da734bf0c 100644
+--- a/apps/mobile/src/features/app-store/storeUpdate.ts
++++ b/apps/mobile/src/features/app-store/storeUpdate.ts
+@@ -1,3 +1,4 @@
++import { isN4Build } from "@t3tools/n4-build";
+ import {
+   createHourlyCheck,
+   fetchAppStoreUpdate,
+@@ -40,6 +41,7 @@ async function readStoreUpdate(): Promise<string | null> {
+ }
+ 
+ export function installStoreUpdateChecks(): () => void {
++  if (isN4Build()) return () => undefined;
+   const check = createHourlyCheck(async () => {
+     appAtomRegistry.set(storeUpdateAtom, await readStoreUpdate());
+   });

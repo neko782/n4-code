@@ -1,12 +1,12 @@
 diff --git a/apps/web/src/hostedPairing.ts b/apps/web/src/hostedPairing.ts
-index 6a0998e6b39d9fac532c439165c95fade4c15545..bd4358058488c7d85a5b2fc20159cc40f1c250c8 100644
+index 9f38c643c78febc4c8850ca4ea0954a59031acb5..db8cc53e5d3e3030e57da51444a3069e1b871b10 100644
 --- a/apps/web/src/hostedPairing.ts
 +++ b/apps/web/src/hostedPairing.ts
 @@ -1,3 +1,4 @@
 +import { isN4Build } from "@t3tools/n4-build";
  import { DEFAULT_HOSTED_APP_URL } from "@t3tools/shared/connectAuth";
  
- import { getPairingTokenFromUrl, setPairingTokenOnUrl } from "@t3tools/shared/remote";
+ import { getPairingTokenFromUrl } from "@t3tools/shared/remote";
 @@ -32,6 +33,7 @@ function originFromUrl(value: string): string | null {
  }
  

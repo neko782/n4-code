@@ -1,4 +1,4 @@
-import { AuthSessionId } from "@t3tools/contracts";
+import { AuthSessionId } from "@t3tools/contracts/baseSchemas";
 import { n4SessionLabel } from "@t3tools/n4-gateway";
 import { afterEach, beforeEach, describe, expect, it } from "@effect/vitest";
 import * as DateTime from "effect/DateTime";

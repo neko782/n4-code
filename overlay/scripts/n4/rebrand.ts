@@ -75,9 +75,10 @@ const IDENTITY_REPLACEMENTS: ReadonlyArray<Replacement> = [
     ['T3CODE_TELEMETRY_ENABLED: "false",', 'N4_TUNNEL: "off",'],
   ]),
   // Upstream builds Windows on Linux, where Electron cannot prepare the server's bytecode cache. N4
-  // builds it on Windows, and the cache adds one file per server chunk (243 when this was set).
+  // builds it on Windows, and the cache adds one file per server chunk (243 when this was set), on
+  // top of whatever upstream allows.
   ...r("scripts/build-desktop-artifact.ts", [
-    ["WINDOWS_PACKAGED_PAYLOAD_FILE_LIMIT = 80;", "WINDOWS_PACKAGED_PAYLOAD_FILE_LIMIT = 600;"],
+    ["WINDOWS_PACKAGED_PAYLOAD_FILE_LIMIT = ", "WINDOWS_PACKAGED_PAYLOAD_FILE_LIMIT = 520 + "],
   ]),
   // The server inside a WSL distro keeps its data in N4's home there, as over SSH.
   ...r("apps/desktop/src/wsl/DesktopWslEnvironment.ts", [

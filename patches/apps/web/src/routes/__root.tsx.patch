@@ -1,12 +1,12 @@
 diff --git a/apps/web/src/routes/__root.tsx b/apps/web/src/routes/__root.tsx
-index 40996cdbbdad6b3a5c1164f8da93c07384c2bfd1..4bef6c5a65fcd96ee329ce1dcc55c6f0ff42dcd3 100644
+index ba416ab79af48d99df9d43ead32acf3d2030ff5d..d5b31fd2f14313e8ada623066393704d22809db0 100644
 --- a/apps/web/src/routes/__root.tsx
 +++ b/apps/web/src/routes/__root.tsx
 @@ -1,3 +1,4 @@
 +import { N4NewDeviceNotice } from "../n4/N4NewDeviceNotice";
  import { useBroadcastMode } from "~/hooks/useBroadcastMode";
  import { reportClientError } from "~/lib/clientErrorReporting";
- import { type ServerLifecycleWelcomePayload } from "@t3tools/contracts";
+ import type { ServerLifecycleWelcomePayload } from "@t3tools/contracts/server";
 @@ -225,6 +226,7 @@ function RootRouteBranch() {
        <ConnectDeviceApprovalCoordinator />
        {isElectron ? <DesktopHostRequestNotice /> : null}

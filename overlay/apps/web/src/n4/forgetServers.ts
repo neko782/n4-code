@@ -4,7 +4,7 @@ import {
   routeHttpBaseUrl,
 } from "@t3tools/client-runtime/connection";
 import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { isN4Build } from "@t3tools/n4-build";
 
 import { appAtomRegistry } from "../rpc/atomRegistry";

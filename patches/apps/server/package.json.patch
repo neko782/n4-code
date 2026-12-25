@@ -1,8 +1,8 @@
 diff --git a/apps/server/package.json b/apps/server/package.json
-index 0597b748718d3ad2671464646dafce63ca8b02d0..ec5522be17d82f47bd9b0e4b2d76c92b2d29800d 100644
+index 6bd5cbdc6fb40fb59756889ebec9cdc726a80ac1..e53c44baebe6f2cfbc51cb5d993b49d2a4dfb6eb 100644
 --- a/apps/server/package.json
 +++ b/apps/server/package.json
-@@ -96,6 +96,8 @@
+@@ -98,6 +98,8 @@
      "@opencode-ai/sdk": "^1.3.15",
      "@t3tools/audio-cpp": "workspace:*",
      "@t3tools/contracts": "workspace:*",

@@ -1,10 +1,10 @@
 diff --git a/apps/server/src/cloud/bootService.ts b/apps/server/src/cloud/bootService.ts
-index af59b6de9635b72be1f554789e4152a8a597b2e3..9f901400e5fcffea0950afa0fa28d5a358053849 100644
+index 22c1be66f16c116ed85057fea4659ed71598f351..93b597fa59095bf3f50614eece8209f81a26a3c7 100644
 --- a/apps/server/src/cloud/bootService.ts
 +++ b/apps/server/src/cloud/bootService.ts
 @@ -1,3 +1,4 @@
 +import { isN4Build, N4_BRAND } from "@t3tools/n4-build";
- import { DESKTOP_UPDATE_RESTART_MARKER_FILE } from "@t3tools/contracts";
+ import { DESKTOP_UPDATE_RESTART_MARKER_FILE } from "@t3tools/contracts/desktopBootstrap";
  import * as HostProcess from "@t3tools/shared/HostProcess";
  import * as Config from "effect/Config";
 @@ -65,11 +66,14 @@ export {

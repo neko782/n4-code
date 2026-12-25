@@ -1,5 +1,5 @@
 diff --git a/apps/mobile/app.config.ts b/apps/mobile/app.config.ts
-index 6b412060dbf2931feb6c3af92e9872217bc097da..6a9cf2fe46674e3d00c0b68a615c94dda8791e7d 100644
+index 995e4d7c43ab0f3ce315d25f6897463b4a397476..6ef1c5ba6ce4cc3f216128d45fe469dc7d7270a6 100644
 --- a/apps/mobile/app.config.ts
 +++ b/apps/mobile/app.config.ts
 @@ -2,6 +2,7 @@ import type { ExpoConfig } from "expo/config";

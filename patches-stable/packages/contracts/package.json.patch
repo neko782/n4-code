@@ -1,0 +1,31 @@
+diff --git a/packages/contracts/package.json b/packages/contracts/package.json
+index 1f1130493f953555a5014f03ad2f8020b486479f..1d2c75c19a9520cd1e57bb741dffdacd94172895 100644
+--- a/packages/contracts/package.json
++++ b/packages/contracts/package.json
+@@ -11,6 +11,26 @@
+       "types": "./src/index.ts",
+       "import": "./src/index.ts"
+     },
++    "./auth": {
++      "types": "./src/auth.ts",
++      "import": "./src/auth.ts"
++    },
++    "./baseSchemas": {
++      "types": "./src/baseSchemas.ts",
++      "import": "./src/baseSchemas.ts"
++    },
++    "./environmentConnectHttp": {
++      "types": "./src/environmentHttp.ts",
++      "import": "./src/environmentHttp.ts"
++    },
++    "./environmentHttp": {
++      "types": "./src/environmentHttp.ts",
++      "import": "./src/environmentHttp.ts"
++    },
++    "./ipc": {
++      "types": "./src/ipc.ts",
++      "import": "./src/ipc.ts"
++    },
+     "./settings": {
+       "types": "./src/settings.ts",
+       "import": "./src/settings.ts"

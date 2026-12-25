@@ -1,5 +1,5 @@
 diff --git a/apps/server/src/policy/ManagedPolicy.ts b/apps/server/src/policy/ManagedPolicy.ts
-index 49f5e8135d7524d6ef94634a12c6fc7df2c0d6f4..a704e541cf18e696bb89b3f35506a6cc29dc221c 100644
+index 0982ea5a2467cecdad391f021cc8257701021793..7b125965f2bd3bccfe1c402d86a9c6c4c2b313ab 100644
 --- a/apps/server/src/policy/ManagedPolicy.ts
 +++ b/apps/server/src/policy/ManagedPolicy.ts
 @@ -4,6 +4,7 @@
@@ -9,7 +9,7 @@ index 49f5e8135d7524d6ef94634a12c6fc7df2c0d6f4..a704e541cf18e696bb89b3f35506a6cc
 +import { isN4Build, N4_BRAND } from "@t3tools/n4-build";
  import * as NodeModule from "node:module";
  
- import { ManagedPolicyDocument, type ManagedPolicySummary } from "@t3tools/contracts";
+ import { ManagedPolicyDocument, type ManagedPolicySummary } from "@t3tools/contracts/managedPolicy";
 @@ -74,6 +75,7 @@ export function deniedBy(
    policy: Pick<ManagedPolicy["Service"], "document">,
    capability: "webhookTasks" | "telemetry" | "previewTunnel" | "worktreeLayoutCommands",

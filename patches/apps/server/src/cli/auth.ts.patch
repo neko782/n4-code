@@ -1,5 +1,5 @@
 diff --git a/apps/server/src/cli/auth.ts b/apps/server/src/cli/auth.ts
-index b1483ef5701ca94a8fa4f399bbef2f072ef75c3a..d70ea4084dd5e9111f4ecb54b208ca21e10c263b 100644
+index bf1746efb52153755f930e977cc522cb51196cc1..e9340065e1e61df18d951a58cce42ced50457363 100644
 --- a/apps/server/src/cli/auth.ts
 +++ b/apps/server/src/cli/auth.ts
 @@ -1,3 +1,4 @@
@@ -7,7 +7,7 @@ index b1483ef5701ca94a8fa4f399bbef2f072ef75c3a..d70ea4084dd5e9111f4ecb54b208ca21
  import {
    AuthAccessWriteScope,
    AuthRevokePairingLinkInput,
-@@ -382,5 +383,9 @@ const sessionCommand = Command.make("session").pipe(
+@@ -385,5 +386,9 @@ const sessionCommand = Command.make("session").pipe(
  
  export const authCommand = Command.make("auth").pipe(
    Command.withDescription("Manage the local auth control plane for headless deployments."),

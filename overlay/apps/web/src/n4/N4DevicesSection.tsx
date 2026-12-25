@@ -4,7 +4,7 @@ import {
   squashAtomCommandFailure,
   type AtomCommandResult,
 } from "@t3tools/client-runtime/state/runtime";
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { isN4Build } from "@t3tools/n4-build";
 import type { N4DeviceSummary } from "@t3tools/n4-gateway/api";
 import { T, useGT, useMessages, Var } from "gt-react";

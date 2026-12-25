@@ -3,7 +3,7 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { N4PairServerResult } from "@t3tools/n4-gateway/desktop";
 import { T, useGT, useMessages, Var } from "gt-react";
 import { PlusIcon } from "lucide-react";

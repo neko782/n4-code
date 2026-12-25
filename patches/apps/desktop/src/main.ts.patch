@@ -1,5 +1,5 @@
 diff --git a/apps/desktop/src/main.ts b/apps/desktop/src/main.ts
-index dfa08269dc564a12b6eb1e0f4c217f19672a4565..c64922510566f28bf6fc2baf2aba1e59e45ec611 100644
+index 5c868df5d62bf100eab1510663bdba9ebf00bbd4..668ff5f54eaa19e88ac6c61e0f1e1b017d4e7951 100644
 --- a/apps/desktop/src/main.ts
 +++ b/apps/desktop/src/main.ts
 @@ -1,9 +1,11 @@
@@ -8,7 +8,7 @@ index dfa08269dc564a12b6eb1e0f4c217f19672a4565..c64922510566f28bf6fc2baf2aba1e59
  import { handleStdioError } from "./app/stdioErrors.ts";
  
  for (const stream of [process.stdout, process.stderr]) {
-   stream.on("error", handleStdioError);
+   stream.on("error", (error) => handleStdioError(error, stream.fd));
  }
 +prepareN4Desktop();
  

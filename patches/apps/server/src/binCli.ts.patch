@@ -1,5 +1,5 @@
 diff --git a/apps/server/src/binCli.ts b/apps/server/src/binCli.ts
-index a07f7ce070d61753d623eb5051703a4ff5a8be33..21fd7eec81a4919a01ca7ce3d98ab4d08ef52cf0 100644
+index abf6d3d7520fab13282461f067090c97408a2822..1a4e8c04b536e57155ca30a0f33707be1c691488 100644
 --- a/apps/server/src/binCli.ts
 +++ b/apps/server/src/binCli.ts
 @@ -1,3 +1,4 @@
@@ -7,7 +7,7 @@ index a07f7ce070d61753d623eb5051703a4ff5a8be33..21fd7eec81a4919a01ca7ce3d98ab4d0
  import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
  import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
  import * as NodeServices from "@effect/platform-node/NodeServices";
-@@ -118,6 +119,7 @@ function makeSubcommandStub(
+@@ -119,6 +120,7 @@ function makeSubcommandStub(
  }
  
  type LoadedCliSubcommand =
@@ -15,7 +15,7 @@ index a07f7ce070d61753d623eb5051703a4ff5a8be33..21fd7eec81a4919a01ca7ce3d98ab4d0
    | typeof helpCommand
    | typeof acpMcpBridgeCommand
    | typeof acpMcpCallCommand
-@@ -364,7 +366,7 @@ async function buildCli({
+@@ -365,7 +367,7 @@ async function buildCli({
    readonly cloudEnabled?: boolean;
    readonly args?: ReadonlyArray<string>;
  } = {}) {

@@ -1,5 +1,5 @@
 diff --git a/packages/shared/src/authScopeOptions.ts b/packages/shared/src/authScopeOptions.ts
-index 515bc1f2660a2d54beaed8d1e469dc919abf297b..ea720acb2ed32a7d1467a9fa8954ccefd9d86c6e 100644
+index 9a5a1bf1a7c5ecc7c39f1e14c9035e317c678be8..c9bb1070781be9695215f5edd8142a1ec69b450b 100644
 --- a/packages/shared/src/authScopeOptions.ts
 +++ b/packages/shared/src/authScopeOptions.ts
 @@ -1,3 +1,4 @@

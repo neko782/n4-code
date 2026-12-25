@@ -1,5 +1,5 @@
 diff --git a/scripts/build-desktop-artifact.ts b/scripts/build-desktop-artifact.ts
-index 8b853d8833b5c6360e28a763569c5c624441bc9d..4cd85c37669b0fae323384f1d2c0c76e5445ef91 100644
+index 877ff7f5f6a6b34cbb9b91397ae2dbd07d35f1da..fac106553c1c6327d2271db89ac4ae4f3eb8afa9 100644
 --- a/scripts/build-desktop-artifact.ts
 +++ b/scripts/build-desktop-artifact.ts
 @@ -1,4 +1,5 @@
@@ -8,7 +8,7 @@ index 8b853d8833b5c6360e28a763569c5c624441bc9d..4cd85c37669b0fae323384f1d2c0c76e
  // oxlint-disable effecttsgo/node-builtin-import -- Node's typed junction API avoids Windows symlink privileges while keeping the probe isolated.
  
  import * as NodeFSP from "node:fs/promises";
-@@ -2978,6 +2979,7 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
+@@ -2998,6 +2999,7 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
          }),
      extraResources: [
        ...DESKTOP_EXTRA_RESOURCES,

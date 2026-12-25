@@ -1,0 +1,17 @@
+diff --git a/apps/mobile/src/features/app-store/reviewPrompt.ts b/apps/mobile/src/features/app-store/reviewPrompt.ts
+index 91ab677c9a76998cd900f411089424380e92b338..d589ffbd8bc51e61313ba50fcf334980c7a6cb30 100644
+--- a/apps/mobile/src/features/app-store/reviewPrompt.ts
++++ b/apps/mobile/src/features/app-store/reviewPrompt.ts
+@@ -1,3 +1,4 @@
++import { isN4Build } from "@t3tools/n4-build";
+ import { createReviewPrompt } from "@t3tools/client-runtime/app-store";
+ import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
+ import * as AsyncResult from "effect/reactivity/AsyncResult";
+@@ -8,6 +9,7 @@ import { mobilePreferencesAtom, saveMobilePreferences } from "../../state/prefer
+ 
+ export const reviewPrompt = createReviewPrompt({
+   load: () => {
++    if (isN4Build()) return undefined;
+     const preferences = appAtomRegistry.get(mobilePreferencesAtom);
+     return AsyncResult.isSuccess(preferences)
+       ? (preferences.value.reviewPrompt ?? null)

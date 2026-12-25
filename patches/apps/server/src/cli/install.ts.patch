@@ -1,5 +1,5 @@
 diff --git a/apps/server/src/cli/install.ts b/apps/server/src/cli/install.ts
-index 6a3b1dbbd26648570e6725f751536dd94629876b..6bc0c6689bc391f61e39c9df383948b93f0fd193 100644
+index a958c66439cb0ff09ac2d96a014b7616be3c22be..124a92233e90d4b13d64cd71a18bcbbd755e2286 100644
 --- a/apps/server/src/cli/install.ts
 +++ b/apps/server/src/cli/install.ts
 @@ -1,3 +1,4 @@
@@ -7,7 +7,7 @@ index 6a3b1dbbd26648570e6725f751536dd94629876b..6bc0c6689bc391f61e39c9df383948b9
  import * as HostProcess from "@t3tools/shared/HostProcess";
  import { pathSetupCommand, resolveCommandPath } from "@t3tools/shared/shell";
  import * as Console from "effect/Console";
-@@ -55,7 +56,7 @@ export const installCli = Effect.fn("cli.install.install")(function* () {
+@@ -56,7 +57,7 @@ export const installCli = Effect.fn("cli.install.install")(function* () {
    const platform = yield* HostProcess.Platform;
    const environment = yield* HostProcess.Environment;
    const home = yield* HostProcess.HomeDirectory;

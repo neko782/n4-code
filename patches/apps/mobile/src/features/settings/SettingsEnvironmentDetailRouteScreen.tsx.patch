@@ -1,21 +1,18 @@
 diff --git a/apps/mobile/src/features/settings/SettingsEnvironmentDetailRouteScreen.tsx b/apps/mobile/src/features/settings/SettingsEnvironmentDetailRouteScreen.tsx
-index 2e145cc338d02ac3dd5a2479d0f1f3853204ee8e..940ee79a6e74402ec2af806f712ddb50329060c8 100644
+index 0ce6a67a40ca4b8a08b36b766d2ea47f51c65431..ed46d2f2bdcfae50e03a58d69a0e1c24474fcd6d 100644
 --- a/apps/mobile/src/features/settings/SettingsEnvironmentDetailRouteScreen.tsx
 +++ b/apps/mobile/src/features/settings/SettingsEnvironmentDetailRouteScreen.tsx
-@@ -33,6 +33,8 @@ import { useAtomCommand } from "../../state/use-atom-command";
- import { useRemoteConnections } from "../../state/use-remote-environment-registry";
- import { ConnectionEnvironmentRow } from "../connection/ConnectionEnvironmentRow";
- import { EnvironmentRoutesSection } from "./EnvironmentRoutesSection";
+@@ -1,3 +1,5 @@
 +import { isN4Build } from "@t3tools/n4-build";
 +import { N4DevicesSection } from "../../n4/N4DevicesSection";
- import { OutdatedServerUpdateSection } from "./OutdatedServerUpdateSection";
- import { ListActionRow as SettingsActionRow } from "../../components/ui/ListActionRow";
- import { SettingsScreen } from "./components/SettingsScreen";
-@@ -249,6 +251,7 @@ function EnvironmentDetail({ environmentId }: { readonly environmentId: Environm
-                 navigation.navigate("SettingsEnvironmentNew", { routeFor: environmentId })
-               }
-             />
+ import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
+ import { isProviderCheckPending } from "@t3tools/client-runtime/state/provider-instance-display";
+ import { serverUpdateFailureText, splitMoreInfoLink } from "@t3tools/client-runtime/state/server";
+@@ -245,6 +247,7 @@ function EnvironmentDetail({ environmentId }: { readonly environmentId: Environm
+                 }
+               />
+             </SettingsSection>
 +            {isN4Build() && connected ? <N4DevicesSection environmentId={environmentId} /> : null}
-             {outdated ? (
-               <OutdatedServerUpdateSection
-                 environmentId={environmentId}
+             <EnvironmentRoutesSection
+               environmentId={environmentId}
+               connected={connected}
