@@ -344,7 +344,9 @@ const COMMAND_ROOTS = [
 const COMMAND_FILE_NAME = new RegExp(
   [
     "(?<=[\"'`/\\]])t3(?=(?:\\\\?\\.(?:exe|cmd))?[\"'`<)])",
-    '(?<=["`])t3(?=-\\$(?:\\{version\\}|T3_ARCHIVE_VERSION))',
+    '(?<=["`])t3(?=-\\$(?:\\{(?:version|appVersion)\\}|T3_ARCHIVE_VERSION))',
+    // The Linux archive's top-level directory.
+    "(?<=`)t3(?=-linux-\\$\\{arch\\}`)",
     "(?<=command -v |\\[1m)t3\\b",
     "(?<= )t3(?=\\.cmd )",
   ].join("|"),

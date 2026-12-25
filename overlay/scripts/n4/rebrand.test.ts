@@ -149,6 +149,8 @@ describe("rebrand", () => {
       ['/([\\\\/]t3\\.exe" "__service-launcher")/', '/([\\\\/]n4\\.exe" "__service-launcher")/'],
       ['exec "$T3_RUNTIME_DIR/t3" "$@"', 'exec "$T3_RUNTIME_DIR/n4" "$@"'],
       ["`t3-${version}-${key}`", "`n4-${version}-${key}`"],
+      ["`t3-${appVersion}-linux-${arch}.tar.gz`", "`n4-${appVersion}-linux-${arch}.tar.gz`"],
+      ["`t3-linux-${arch}`", "`n4-linux-${arch}`"],
     ] as const) {
       expect(renameCommandFiles(from)).toBe(to);
     }
