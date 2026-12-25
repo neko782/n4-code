@@ -437,7 +437,8 @@ describe("N4 pairing and device control (real server)", () => {
     try {
       const session = await fetch(`${proxy.origin}/api/auth/session`);
       expect(session.status).toBe(200);
-      expect(moved).toEqual([publicUrl]);
+      // The record also lists the LAN addresses, all dialled at once; whichever answers first wins.
+      expect(moved.map((url) => new URL(url).port)).toEqual([String(real!.gatewayPort)]);
     } finally {
       await proxy.close();
     }
