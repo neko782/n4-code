@@ -8,7 +8,8 @@
 //
 // --stable-override writes only patches-stable/<path>.patch: the change to <path> in a tree
 // materialized for the stable channel (at upstream-stable.lock or the release a stable bump moves
-// to), for a file the shared patch cannot serve there. An empty change deletes the override.
+// to), for a file the shared patch cannot serve there or only stable needs changed. An empty change
+// deletes the override, or writes an empty one when there is a shared patch for a file stable lacks.
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
 
@@ -44,7 +45,12 @@ if (overridePath !== undefined) {
   const stable = recorded !== "" ? recorded : git(dir, ["rev-parse", "--verify", `${readLock(N4_ROOT, "stable")}^{commit}`]);
   const target = NodePath.join(N4_ROOT, STABLE_PATCHES_DIR, `${overridePath}.patch`);
   const patch = diffPath(dir, stable, overridePath);
-  if (patch.length === 0) {
+  const missing = !tryGit(dir, ["cat-file", "-e", `${stable}:${overridePath}`]).ok;
+  if (patch.length === 0 && missing && NodeFS.existsSync(NodePath.join(N4_ROOT, "patches", `${overridePath}.patch`))) {
+    NodeFS.mkdirSync(NodePath.dirname(target), { recursive: true });
+    NodeFS.writeFileSync(target, "");
+    console.log(`export: the stable pin has no ${overridePath}; wrote an empty ${STABLE_PATCHES_DIR}/${overridePath}.patch`);
+  } else if (patch.length === 0) {
     NodeFS.rmSync(target, { force: true });
     console.log(`export: no change to ${overridePath} at the stable pin; removed ${STABLE_PATCHES_DIR}/${overridePath}.patch`);
   } else {

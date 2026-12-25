@@ -247,3 +247,33 @@ test("a stable override replaces a patch the stable pin cannot take, only on the
   const nightly = materialize({ dir, n4Root: root, upstreamUrl: upstream, generate: false, force: true, log: quiet });
   assert.deepEqual(nightly.overridden, []);
 });
+
+test("a stable-only patch applies, and an empty override skips a file only while stable lacks it", () => {
+  const root = NodePath.join(scratch, "n4-stable-only");
+  NodeFS.cpSync(n4, root, { recursive: true });
+  write(upstream, { "src/app.ts": APP, "src/stable.ts": "export const a = 1;\n" });
+  const stablePin = commit(upstream, "a release before upstream added src/late.ts");
+  write(upstream, { "src/late.ts": "export const late = 1;\n" });
+  const laterPin = commit(upstream, "a release with src/late.ts");
+  writeLock(root, stablePin, "stable", "v9.9.8");
+  const dir = NodePath.join(scratch, "stable-only-tree");
+  const run = (pin: string, channel: "stable" | "nightly") =>
+    materialize({ dir, n4Root: root, channel, pin, upstreamUrl: upstream, generate: false, force: true, log: quiet });
+  run(stablePin, "nightly");
+  write(dir, { "src/stable.ts": "export const a = 2;\n" });
+  write(root, { "patches-stable/src/stable.ts.patch": diffPath(dir, stablePin, "src/stable.ts").toString("utf8") });
+  run(laterPin, "nightly");
+  write(dir, { "src/late.ts": "export const late = 2;\n" });
+  write(root, { "patches/src/late.ts.patch": diffPath(dir, laterPin, "src/late.ts").toString("utf8") });
+
+  assert.deepEqual(run(stablePin, "stable").failures.map((f) => f.patch), ["src/late.ts.patch"]);
+  write(root, { "patches-stable/src/late.ts.patch": "" });
+  const ok = run(stablePin, "stable");
+  assert.deepEqual(ok.failures, []);
+  assert.deepEqual(ok.overridden, ["src/late.ts.patch", "src/stable.ts.patch"]);
+  assert.equal(NodeFS.readFileSync(NodePath.join(dir, "src/stable.ts"), "utf8"), "export const a = 2;\n");
+
+  assert.match(run(laterPin, "stable").failures[0]?.reason ?? "", /empty override skips src\/late\.ts/);
+  assert.deepEqual(run(laterPin, "nightly").failures, []);
+  assert.equal(NodeFS.readFileSync(NodePath.join(dir, "src/stable.ts"), "utf8"), "export const a = 1;\n");
+});

@@ -85,7 +85,9 @@ export function hasLock(n4Root: string, channel: Channel): boolean {
 /**
  * `patches-stable/<path>.patch` replaces `patches/<path>.patch` when materializing the stable pin,
  * for the rare upstream file that differs too much between the two pins for one patch to serve
- * both. Export never writes it; `export.ts --stable-override <path>` does.
+ * both. One without a shared patch is a change only stable needs. An empty one means N4 changes
+ * nothing there, because upstream added the file after its last stable release.
+ * Export never writes it; `export.ts --stable-override <path>` does.
  */
 export const STABLE_PATCHES_DIR = "patches-stable";
 
@@ -416,7 +418,7 @@ export interface MaterializeResult {
   readonly failures: ReadonlyArray<PatchFailure>;
   readonly merged: ReadonlyArray<string>;
   readonly importMerged: ReadonlyArray<string>;
-  /** Patches replaced by their patches-stable/ copy (stable channel only). */
+  /** Patches taken from patches-stable/ (stable channel only). */
   readonly overridden: ReadonlyArray<string>;
   readonly warnings: ReadonlyArray<string>;
 }
@@ -543,11 +545,20 @@ export function materialize(options: MaterializeOptions): MaterializeResult {
   const overridden: string[] = [];
   const patchDir = NodePath.join(n4Root, "patches");
   const stableDir = NodePath.join(n4Root, STABLE_PATCHES_DIR);
-  for (const patch of listFiles(patchDir).filter((path) => path.endsWith(".patch"))) {
+  const stablePatches = new Set(options.channel === "stable" ? listFiles(stableDir) : []);
+  const patches = [...new Set([...listFiles(patchDir), ...stablePatches])].sort();
+  for (const patch of patches.filter((path) => path.endsWith(".patch"))) {
     const path = patch.slice(0, -".patch".length);
-    const override = options.channel === "stable" && NodeFS.existsSync(NodePath.join(stableDir, patch));
+    const override = stablePatches.has(patch);
     if (override) overridden.push(patch);
     const source = NodePath.join(override ? stableDir : patchDir, patch);
+    if (override && NodeFS.statSync(source).size === 0) {
+      // Only for a file the pin lacks: once stable has it, N4's change must not go missing.
+      if (tryGit(dir, ["cat-file", "-e", `${pin}:${path}`]).ok) {
+        failures.push({ patch, reason: `the empty override skips ${path}, which this pin now has; delete it or write a real one` });
+      }
+      continue;
+    }
     const applied = tryGit(dir, ["apply", "--3way", "--whitespace=nowarn", source]);
     const output = `${applied.stdout}${applied.stderr}`.trim();
     if (applied.ok) {

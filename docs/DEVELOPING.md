@@ -71,6 +71,8 @@ node tools/export.ts ../n4-stable --stable-override <path>
 ```
 
 That writes `patches-stable/<path>.patch`, used instead of `patches/<path>.patch` only when
-materializing the stable channel. An empty change deletes the override. Once upstream releases a
+materializing the stable channel. An empty change deletes the override. A file only stable needs
+changed gets an override with no shared patch, and a shared patch for a file upstream added after its
+last stable release gets an empty override, which fails once stable has the file. Once upstream releases a
 stable version with the change, delete the override (a stable bump that applies the shared patch
 cleanly is the signal).
