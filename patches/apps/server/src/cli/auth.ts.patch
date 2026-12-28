@@ -1,5 +1,5 @@
 diff --git a/apps/server/src/cli/auth.ts b/apps/server/src/cli/auth.ts
-index bf1746efb52153755f930e977cc522cb51196cc1..e9340065e1e61df18d951a58cce42ced50457363 100644
+index 8ba1457e20d1a2e02977a321a07b25b5cf228cd1..859c15bc0ab1235d68bf499342eb2340e62c4ea9 100644
 --- a/apps/server/src/cli/auth.ts
 +++ b/apps/server/src/cli/auth.ts
 @@ -1,3 +1,4 @@

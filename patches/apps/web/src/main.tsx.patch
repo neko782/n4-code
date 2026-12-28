@@ -1,8 +1,9 @@
 diff --git a/apps/web/src/main.tsx b/apps/web/src/main.tsx
-index 21a4ca668d954908af26b87e224e9f2efc891511..9b8473df347d772246aad6bb6c705d351ab1f10b 100644
+index 24088c47fd1a8be2981fe1692c728aa73dd4f068..3ae4705ffd0993d57fa496850dc0c2a6fb351d0b 100644
 --- a/apps/web/src/main.tsx
 +++ b/apps/web/src/main.tsx
-@@ -1,4 +1,5 @@
+@@ -1,5 +1,6 @@
+ import "./browserPolyfills";
  import "./i18n/initializeI18n";
 +import "./n4/webApp";
  import React from "react";

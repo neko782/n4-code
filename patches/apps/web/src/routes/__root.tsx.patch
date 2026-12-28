@@ -1,5 +1,5 @@
 diff --git a/apps/web/src/routes/__root.tsx b/apps/web/src/routes/__root.tsx
-index ba416ab79af48d99df9d43ead32acf3d2030ff5d..d5b31fd2f14313e8ada623066393704d22809db0 100644
+index f2caa88f241c471aa5f0af398e3214b30033ab0b..0f70fc3d7a9258c2830ea526ea96ed3f79a9da84 100644
 --- a/apps/web/src/routes/__root.tsx
 +++ b/apps/web/src/routes/__root.tsx
 @@ -1,3 +1,4 @@

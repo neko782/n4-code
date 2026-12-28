@@ -1,5 +1,5 @@
 diff --git a/apps/desktop/src/main.ts b/apps/desktop/src/main.ts
-index 5c868df5d62bf100eab1510663bdba9ebf00bbd4..668ff5f54eaa19e88ac6c61e0f1e1b017d4e7951 100644
+index 39cfe8b03087ae5feca55cfd4f9ec7e5eeac139d..83107f33fbdddeeb3888004196934ffb99936313 100644
 --- a/apps/desktop/src/main.ts
 +++ b/apps/desktop/src/main.ts
 @@ -1,9 +1,11 @@
@@ -22,7 +22,7 @@ index 5c868df5d62bf100eab1510663bdba9ebf00bbd4..668ff5f54eaa19e88ac6c61e0f1e1b01
  import * as DesktopSshPasswordPrompts from "./ssh/DesktopSshPasswordPrompts.ts";
  import * as DesktopState from "./app/DesktopState.ts";
  import * as DesktopLegacyLocalStorage from "./app/DesktopLegacyLocalStorage.ts";
-@@ -159,6 +162,7 @@ const layerDesktopFoundation = Layer.mergeAll(
+@@ -160,6 +163,7 @@ const layerDesktopFoundation = Layer.mergeAll(
    DesktopAppSettings.layer,
    DesktopClientSettings.layer,
    DesktopConnectionCatalogStore.layer.pipe(Layer.provideMerge(DesktopSavedEnvironments.layer)),

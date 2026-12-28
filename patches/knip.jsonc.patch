@@ -1,8 +1,8 @@
 diff --git a/knip.jsonc b/knip.jsonc
-index c4d9a46126c1421987f9f9ce4583515efee6f9db..141cb60d7073177c94cc1866e375378d4c5dc22e 100644
+index e12d0bc52f44a2fe4c70d13a325fa754c601569e..c2b97dc840d2b2f99e8cbe2cd968c8984f1c8c75 100644
 --- a/knip.jsonc
 +++ b/knip.jsonc
-@@ -156,6 +156,16 @@
+@@ -166,6 +166,16 @@
        // React Native codegen discovers component specifications by filename.
        "entry": ["src/*NativeComponent.ts!"],
      },

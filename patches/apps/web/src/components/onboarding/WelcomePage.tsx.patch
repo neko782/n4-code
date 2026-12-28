@@ -1,5 +1,5 @@
 diff --git a/apps/web/src/components/onboarding/WelcomePage.tsx b/apps/web/src/components/onboarding/WelcomePage.tsx
-index 6d54b351567c27ac118b2ef5daa9a58208f69a16..a5d5bf69823bd1757c284a8c98a8505428068ff4 100644
+index 3fe9cc9245715541b32081a33dac1f8dc50fd8b9..b1b38068c8506163aefaacf31b8e94d05ff9a163 100644
 --- a/apps/web/src/components/onboarding/WelcomePage.tsx
 +++ b/apps/web/src/components/onboarding/WelcomePage.tsx
 @@ -56,6 +56,7 @@ import { usePersistEnvironmentProviderInstanceMutation } from "../../hooks/useSe

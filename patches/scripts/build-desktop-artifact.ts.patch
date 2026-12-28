@@ -1,5 +1,5 @@
 diff --git a/scripts/build-desktop-artifact.ts b/scripts/build-desktop-artifact.ts
-index 877ff7f5f6a6b34cbb9b91397ae2dbd07d35f1da..fac106553c1c6327d2271db89ac4ae4f3eb8afa9 100644
+index 4755716f90358b38cacf9e5efce02aff8db56581..7be598fbe403bf08ff4850d971b94374cb734acd 100644
 --- a/scripts/build-desktop-artifact.ts
 +++ b/scripts/build-desktop-artifact.ts
 @@ -1,4 +1,5 @@
@@ -7,8 +7,8 @@ index 877ff7f5f6a6b34cbb9b91397ae2dbd07d35f1da..fac106553c1c6327d2271db89ac4ae4f
 +import { n4DesktopExtraResources } from "./n4/desktop-tls.ts";
  // oxlint-disable effecttsgo/node-builtin-import -- Node's typed junction API avoids Windows symlink privileges while keeping the probe isolated.
  
- import * as NodeFSP from "node:fs/promises";
-@@ -2998,6 +2999,7 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
+ import type { Rolldown } from "vite-plus/pack";
+@@ -3040,6 +3041,7 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
          }),
      extraResources: [
        ...DESKTOP_EXTRA_RESOURCES,

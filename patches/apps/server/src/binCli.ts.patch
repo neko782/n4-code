@@ -1,5 +1,5 @@
 diff --git a/apps/server/src/binCli.ts b/apps/server/src/binCli.ts
-index abf6d3d7520fab13282461f067090c97408a2822..1a4e8c04b536e57155ca30a0f33707be1c691488 100644
+index aaaf836cf053297c7a526c760a2daf12f2eb8253..31dc078681d981db39271a486af7d51bcaa02a24 100644
 --- a/apps/server/src/binCli.ts
 +++ b/apps/server/src/binCli.ts
 @@ -1,3 +1,4 @@

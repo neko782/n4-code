@@ -1,8 +1,8 @@
 diff --git a/packages/shared/package.json b/packages/shared/package.json
-index 55cf34978a9961f5d4622980f5acda70a6be87c1..483102a7789e3d52982f5c004f7822f1d96a4392 100644
+index cc5454079152bc39491bf0fcf96afdedfb94531f..1007c924518b12198d493e47845541624dd25224 100644
 --- a/packages/shared/package.json
 +++ b/packages/shared/package.json
-@@ -220,6 +220,7 @@
+@@ -228,6 +228,7 @@
      "@noble/curves": "catalog:",
      "@noble/hashes": "catalog:",
      "@t3tools/contracts": "workspace:*",

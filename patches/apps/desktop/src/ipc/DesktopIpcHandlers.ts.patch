@@ -1,5 +1,5 @@
 diff --git a/apps/desktop/src/ipc/DesktopIpcHandlers.ts b/apps/desktop/src/ipc/DesktopIpcHandlers.ts
-index b1d3b03e8dc9531d2b72e8f75ece1e6a5bab8ab8..2f60825f7113fc64ca182277f98417c0bda889c0 100644
+index 8f8789897a634548bc04b5b49101b9253644e992..8cc758d13f47375d779e33fc3ff70c9be6a91db6 100644
 --- a/apps/desktop/src/ipc/DesktopIpcHandlers.ts
 +++ b/apps/desktop/src/ipc/DesktopIpcHandlers.ts
 @@ -1,5 +1,6 @@
