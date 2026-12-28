@@ -668,21 +668,29 @@ function checkNoT3Name(): void {
   }
 }
 
-// Art: upstream's mark is one SVG path reused by wordmarks, widgets, DMG backgrounds and Icon
+// Art: upstream's mark is one SVG path reused by wordmarks, widgets, slides, DMG backgrounds and Icon
 // Composer layers. The N4 mark is drawn in the same box, so swapping the path rebrands them all.
 
-const T3_MARK_PATH_PREFIX = "M33.4509 93V47.56H15.5309V37H64.3309";
-const MARK_FILES = [
+// Android vector drawables spell the same path with commas.
+const T3_MARK_PATH = /M33\.4509[ ,]93V47\.56H15\.5309V37H64\.3309[^"'`\\]*/g;
+// Every copy in these is swapped, wherever upstream moves it.
+const MARK_ROOTS = [...SHIPPED_ROOTS, "assets"];
+// Where a copy must be found, so that a mark upstream redraws fails the build.
+const MARK_PLACES = [
   "apps/desktop/resources/dmg/dmg-background-latest.svg",
   "apps/desktop/resources/dmg/dmg-background-nightly.svg",
-  "apps/mobile/assets/widget/T3Mark.svg",
-  "apps/mobile/src/components/T3Wordmark.tsx",
-  "apps/web/src/components/T3Wordmark.tsx",
-  "assets/dev/app-icon.icon/Assets/text.svg",
-  "assets/nightly/app-icon.icon/Assets/text.svg",
-  "assets/prod/app-icon.icon/Assets/text.svg",
+  "apps/mobile/assets/widget/",
+  "apps/mobile/modules/t3-agent-notifications/",
+  "apps/mobile/src/components/",
+  "apps/web/src/components/",
+  "assets/dev/app-icon.icon/",
+  "assets/nightly/app-icon.icon/",
+  "assets/prod/app-icon.icon/",
   "assets/prod/logo.svg",
 ];
+
+export const replaceMark = (text: string, markPath: string) =>
+  text.replaceAll(T3_MARK_PATH, markPath);
 
 export function readN4MarkPath(): string {
   const match = read("n4/assets/n4-mark.svg").match(/ d="([^"]+)"/);
@@ -690,14 +698,34 @@ export function readN4MarkPath(): string {
   return match[1];
 }
 
-function replaceMarkPaths(markPath: string): void {
-  for (const file of MARK_FILES) {
-    const contents = read(file);
-    const start = contents.indexOf(T3_MARK_PATH_PREFIX);
-    if (start === -1) throw new Error(`rebrand: ${file} no longer contains the T3 mark path`);
-    const end = contents.indexOf('"', start);
-    write(file, contents.slice(0, start) + markPath + contents.slice(end));
+function replaceMarkPaths(markPath: string): number {
+  const changed: string[] = [];
+  for (const root of MARK_ROOTS) {
+    for (const file of walk(root)) {
+      const before = read(file);
+      const after = replaceMark(before, markPath);
+      if (after === before) continue;
+      write(file, after);
+      changed.push(file);
+    }
   }
+  for (const place of MARK_PLACES) {
+    if (!changed.some((file) => file.startsWith(place)))
+      throw new Error(`rebrand: ${place} no longer contains the T3 mark path`);
+  }
+  return changed.length;
+}
+
+// The phones' Wrapped story is the web app's, prebuilt into one JSON file with its translations by
+// key. Rebuild it from the renamed sources and catalogs, or its text would lose its translations.
+const WRAPPED_BUNDLE = "apps/mobile/src/features/wrapped/wrappedWebBundle.generated.json";
+
+function rebuildWrappedBundle(): void {
+  if (!NodeFS.existsSync(at(WRAPPED_BUNDLE))) return; // Upstream before v0.1.18.
+  NodeChildProcess.execFileSync(process.execPath, ["scripts/generate-mobile-wrapped.ts"], {
+    cwd: ROOT,
+    stdio: "inherit",
+  });
 }
 
 function writeLinuxMetainfo(): void {
@@ -739,7 +767,8 @@ async function main(): Promise<void> {
   rekeyCatalogs(catalogsBefore);
   console.log(`rebrand: rekeyed catalogs in ${CATALOG_APPS.join(", ")}`);
   const markPath = readN4MarkPath();
-  replaceMarkPaths(markPath);
+  console.log(`rebrand: swapped the mark in ${replaceMarkPaths(markPath)} files`);
+  rebuildWrappedBundle();
   console.log(`rebrand: rendered ${await renderIcons(markPath)} icons`);
   writeLinuxMetainfo();
   checkNoT3Name();

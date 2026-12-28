@@ -14,6 +14,7 @@ import {
   renameDisplay,
   renameProduct,
   renameTranslation,
+  replaceMark,
 } from "./rebrand.ts";
 
 const ROOT = NodePath.resolve(NodePath.dirname(NodeURL.fileURLToPath(import.meta.url)), "../..");
@@ -185,5 +186,17 @@ describe("rebrand", () => {
 
   it("ships a mark drawn in upstream's box", () => {
     expect(readN4MarkPath()).toMatch(/^M15\.5309 37/);
+  });
+
+  it("swaps the mark in JSX, constants, Android drawables and bundled scripts", () => {
+    const rest = "V47.56H46.4109V93H33.4509ZM86.7253 93.96Z";
+    const path = `M33.4509 93V47.56H15.5309V37H64.3309${rest}`;
+    const android = path.replaceAll(/(\d) (\d)/g, "$1,$2");
+    expect(replaceMark(`d="${path}" fill`, "M0 0Z")).toBe('d="M0 0Z" fill');
+    expect(replaceMark(`PATH =\n  "${path}";`, "M0 0Z")).toBe('PATH =\n  "M0 0Z";');
+    expect(replaceMark(`android:pathData="${android}"/>`, "M0 0Z")).toBe(
+      'android:pathData="M0 0Z"/>',
+    );
+    expect(replaceMark(`x4=\\"${path}\\",y`, "M0 0Z")).toBe('x4=\\"M0 0Z\\",y');
   });
 });
