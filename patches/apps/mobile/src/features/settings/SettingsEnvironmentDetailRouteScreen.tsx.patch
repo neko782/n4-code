@@ -1,18 +1,18 @@
 diff --git a/apps/mobile/src/features/settings/SettingsEnvironmentDetailRouteScreen.tsx b/apps/mobile/src/features/settings/SettingsEnvironmentDetailRouteScreen.tsx
-index dc64ac0953d935eecc86d3bdbc96702cf75ef7ee..a5b944a861ad9db198dc995a5e6825e678cff8b5 100644
+index c820715dae7622985e991ebf5ac2aabd424588a1..efd599578ab12b3207017e6adbb5d16b0a266f05 100644
 --- a/apps/mobile/src/features/settings/SettingsEnvironmentDetailRouteScreen.tsx
 +++ b/apps/mobile/src/features/settings/SettingsEnvironmentDetailRouteScreen.tsx
 @@ -1,3 +1,5 @@
 +import { isN4Build } from "@t3tools/n4-build";
 +import { N4DevicesSection } from "../../n4/N4DevicesSection";
- import { providerUpdateCheckFailed } from "@t3tools/client-runtime/provider-update";
- import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
- import { isProviderCheckPending } from "@t3tools/client-runtime/state/provider-instance-display";
-@@ -256,6 +258,7 @@ function EnvironmentDetail({ environmentId }: { readonly environmentId: Environm
-                 }
-               />
-             </SettingsSection>
-+            {isN4Build() && connected ? <N4DevicesSection environmentId={environmentId} /> : null}
-             <EnvironmentRoutesSection
-               environmentId={environmentId}
-               connected={connected}
+ import { useAtomValue } from "@effect/atom-react";
+ import { useNavigation, type StaticScreenProps } from "@react-navigation/native";
+ import {
+@@ -317,6 +319,7 @@ function Environment({ presentation }: { readonly presentation: EnvironmentPrese
+             }
+           />
+         </SettingsSection>
++        {isN4Build() && connected ? <N4DevicesSection environmentId={environmentId} /> : null}
+         <EnvironmentRoutesSection
+           presentation={presentation}
+           active={access.route}
