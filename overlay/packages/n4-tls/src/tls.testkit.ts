@@ -148,6 +148,8 @@ export function sClient(port: number, args: ReadonlyArray<string>): Promise<CliR
     let output = "";
     child.stdout.on("data", (chunk: Buffer) => (output += chunk.toString()));
     child.stderr.on("data", (chunk: Buffer) => (output += chunk.toString()));
+    // A refused client can exit before it reads this; its exit code and output still tell.
+    child.stdin.on("error", () => undefined);
     child.stdin.end("hi\n");
     child.on("close", (code) => resolve({ code, output }));
   });
