@@ -1,5 +1,5 @@
 diff --git a/apps/server/src/device/SshDeviceHost.ts b/apps/server/src/device/SshDeviceHost.ts
-index 2150c44e9e9291303a336db9c418a1800ca41cd7..6578cc94065b060f41709cabc6145d07d0f3c47e 100644
+index f43b2f665d8f1498be8fe4ab9fe651606987de5d..9560012eeef8dbc30dbdce5c846813308d91f8ff 100644
 --- a/apps/server/src/device/SshDeviceHost.ts
 +++ b/apps/server/src/device/SshDeviceHost.ts
 @@ -1,3 +1,4 @@
@@ -7,7 +7,7 @@ index 2150c44e9e9291303a336db9c418a1800ca41cd7..6578cc94065b060f41709cabc6145d07
  import {
    type DeviceHostSummary,
    type SshDeviceHostConfig,
-@@ -123,7 +124,7 @@ const bootstrap = (
+@@ -136,7 +137,7 @@ const bootstrap = (
      remoteCommandArgs: commandArgs(
        'command -v node >/dev/null 2>&1 || { echo "Node is missing from the non-interactive SSH PATH" >&2; exit 1; }; exec node',
      ),
@@ -16,7 +16,7 @@ index 2150c44e9e9291303a336db9c418a1800ca41cd7..6578cc94065b060f41709cabc6145d07
      timeoutMs: mode === "start" || mode === "agent-start" ? 1_300_000 : 45_000,
    }).pipe(
      Effect.mapError(
-@@ -318,7 +319,7 @@ export const make = Effect.fn("SshDeviceHost.make")(function* (
+@@ -335,7 +336,7 @@ export const make = Effect.fn("SshDeviceHost.make")(function* (
          preHostArgs: identityArgs(config),
          // Match the hub cwd so relative executables and PATH entries resolve identically.
          remoteCommandArgs: commandArgs(

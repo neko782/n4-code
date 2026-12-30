@@ -1,5 +1,5 @@
 diff --git a/apps/server/src/cloud/bootService.ts b/apps/server/src/cloud/bootService.ts
-index 3ae857b64b27759d9e43242dbc68f9b3d5df0009..915bc57f02ed643d4e4ced61f4ab447fab20b63f 100644
+index f595de6ddb839afb6c34ca2b371c3062d0757073..949f939a6a06f8508c2ec1f409953592ea96afdc 100644
 --- a/apps/server/src/cloud/bootService.ts
 +++ b/apps/server/src/cloud/bootService.ts
 @@ -1,3 +1,4 @@

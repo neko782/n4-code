@@ -1,5 +1,5 @@
 diff --git a/apps/mobile/src/features/connection/ConnectionsNewRouteScreen.test.tsx b/apps/mobile/src/features/connection/ConnectionsNewRouteScreen.test.tsx
-index 147f117457a8cca7ff39876fac2c6548cf47419e..0d910f0a17ca3637db4dd07dcc5257b4041450a3 100644
+index 4027e7f5d84c4052bb6aba7c64f2aa53fcbd533e..291619755a6bba682e28a141d83acc95edd5ce97 100644
 --- a/apps/mobile/src/features/connection/ConnectionsNewRouteScreen.test.tsx
 +++ b/apps/mobile/src/features/connection/ConnectionsNewRouteScreen.test.tsx
 @@ -54,6 +54,7 @@ vi.mock("expo-haptics", () => ({

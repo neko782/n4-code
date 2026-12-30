@@ -1,5 +1,5 @@
 diff --git a/apps/web/src/components/settings/AddEnvironmentDialog.tsx b/apps/web/src/components/settings/AddEnvironmentDialog.tsx
-index 713f515e6d3dd93283c62d6e636dacf50af28990..66ea3c9cea81be3a02a31436ecebb9e578f1b963 100644
+index c4bf9ba1d86738c57ea6829f8601de17263fa5c4..0350829b76b6ba9cca8658ec32d32ed504b92d5e 100644
 --- a/apps/web/src/components/settings/AddEnvironmentDialog.tsx
 +++ b/apps/web/src/components/settings/AddEnvironmentDialog.tsx
 @@ -64,6 +64,8 @@ import {
@@ -11,7 +11,7 @@ index 713f515e6d3dd93283c62d6e636dacf50af28990..66ea3c9cea81be3a02a31436ecebb9e5
  
  const SSH_PROTOCOL_NAME = "SSH";
  const EMPTY_DISCOVERED_SSH_HOSTS: ReadonlyArray<DesktopDiscoveredSshHost> = [];
-@@ -706,8 +708,10 @@ export function AddEnvironmentDialog({
+@@ -711,8 +713,10 @@ export function AddEnvironmentDialog({
              <div className="grid gap-3 sm:grid-cols-2">
                {renderConnectionModeCard({
                  mode: "remote",
@@ -24,7 +24,7 @@ index 713f515e6d3dd93283c62d6e636dacf50af28990..66ea3c9cea81be3a02a31436ecebb9e5
                  icon: <ChevronsLeftRightEllipsisIcon aria-hidden className="size-4" />,
                })}
                {desktopBridge
-@@ -720,7 +724,24 @@ export function AddEnvironmentDialog({
+@@ -725,7 +729,24 @@ export function AddEnvironmentDialog({
                  : null}
              </div>
              <AnimatedHeight>

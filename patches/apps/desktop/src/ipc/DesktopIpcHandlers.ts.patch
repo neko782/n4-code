@@ -1,5 +1,5 @@
 diff --git a/apps/desktop/src/ipc/DesktopIpcHandlers.ts b/apps/desktop/src/ipc/DesktopIpcHandlers.ts
-index 8f8789897a634548bc04b5b49101b9253644e992..8cc758d13f47375d779e33fc3ff70c9be6a91db6 100644
+index 795b429c35d93eafb06f94e694443d19d6784ae1..1268c5ab7022e7d3567d0e4422737f15a617fe90 100644
 --- a/apps/desktop/src/ipc/DesktopIpcHandlers.ts
 +++ b/apps/desktop/src/ipc/DesktopIpcHandlers.ts
 @@ -1,5 +1,6 @@
@@ -15,11 +15,11 @@ index 8f8789897a634548bc04b5b49101b9253644e992..8cc758d13f47375d779e33fc3ff70c9b
  import * as DesktopIpc from "./DesktopIpc.ts";
 +import { installN4Desktop } from "../n4/ipc.ts";
  import { installNotificationBadge } from "./methods/notificationBadge.ts";
- import { getClientSettings, setClientSettings } from "./methods/clientSettings.ts";
- import { getConnectionCatalog, setConnectionCatalog } from "./methods/connectionCatalog.ts";
-@@ -107,6 +109,7 @@ export const installDesktopIpcHandlers = Effect.fn("desktop.ipc.installHandlers"
-   const ipc = yield* DesktopIpc.DesktopIpc;
-   yield* installNotificationBadge();
+ import * as ThreadNotificationsIpc from "./methods/threadNotifications.ts";
+ import * as DesktopThreadNotifications from "../app/DesktopThreadNotifications.ts";
+@@ -113,6 +115,7 @@ export const installDesktopIpcHandlers = Effect.fn("desktop.ipc.installHandlers"
+   yield* ipc.handle(ThreadNotificationsIpc.close);
+   yield* ipc.handle(ThreadNotificationsIpc.setReady);
    yield* PreviewIpc.installPreviewEventForwarding();
 +  if (isN4Build()) yield* installN4Desktop();
  

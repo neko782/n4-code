@@ -1,5 +1,5 @@
 diff --git a/apps/mobile/package.json b/apps/mobile/package.json
-index e13552964506a0bbfe740cf6862dbe7c1d47a5aa..9b94ca4bb2bd9e569f7c5ad1d007d32781511c7a 100644
+index 1382b58cd676e09e27dc7de473941ad0c1a54ab3..d67f28d53e037e9d5456becc6e54f10ad213bcdb 100644
 --- a/apps/mobile/package.json
 +++ b/apps/mobile/package.json
 @@ -64,6 +64,7 @@
@@ -31,7 +31,7 @@ index e13552964506a0bbfe740cf6862dbe7c1d47a5aa..9b94ca4bb2bd9e569f7c5ad1d007d327
      "expo-network": "~58.0.5",
 @@ -136,6 +142,7 @@
      "react-native-safe-area-context": "~5.11.1",
-     "react-native-screens": "file:deps/react-native-screens-5.0.0-t3.64.tgz",
+     "react-native-screens": "file:deps/react-native-screens-5.0.0-t3.65-8df57d4b.tgz",
      "react-native-svg": "15.16.1",
 +    "react-native-tcp-socket": "6.4.3",
      "react-native-webview": "14.0.1",

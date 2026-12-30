@@ -1,13 +1,13 @@
 diff --git a/apps/server/src/cli/config.ts b/apps/server/src/cli/config.ts
-index e82a861b14bb6b3cceaf1438b93cff87fb5f6740..1a639c2cf3a50eb80cb6b0b89ca5e98ba27eb50b 100644
+index 894427243df012ef414f45ed10ba986fc82096b8..c91cee184f644c490c54cbb0cbafc32b5ee7742a 100644
 --- a/apps/server/src/cli/config.ts
 +++ b/apps/server/src/cli/config.ts
 @@ -1,3 +1,4 @@
 +import { isN4Build, n4LoopbackConfig } from "@t3tools/n4-build";
+ import * as NodeUtil from "node:util";
+ 
  import * as NetService from "@t3tools/shared/Net";
- import { isWildcardHost, normalizeHostname } from "@t3tools/shared/hostClassification";
- import {
-@@ -511,7 +512,7 @@ export const resolveServerConfig = Effect.fn("config.resolveServerConfig")(funct
+@@ -527,7 +528,7 @@ export const resolveServerConfig = Effect.fn("config.resolveServerConfig")(funct
      tailscaleServePort,
    };
  

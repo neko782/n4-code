@@ -1,5 +1,5 @@
 diff --git a/apps/web/src/components/settings/settingsSearch.ts b/apps/web/src/components/settings/settingsSearch.ts
-index eb14ee47e4af7e66fcb183e8c07146d9d1d92a4b..5729051a2711e86d478a236e747cfe815f0e45d1 100644
+index 271f7fff852c1a287d83d1c16950ddd2e58187a0..5fb6d7ae7027b2ef463338b6a70e802c7457d7c8 100644
 --- a/apps/web/src/components/settings/settingsSearch.ts
 +++ b/apps/web/src/components/settings/settingsSearch.ts
 @@ -1,3 +1,4 @@
@@ -7,7 +7,7 @@ index eb14ee47e4af7e66fcb183e8c07146d9d1d92a4b..5729051a2711e86d478a236e747cfe81
  import { HOSTED_APP_CHANNEL } from "~/branding";
  import { isElectron } from "~/env";
  import { isMacPlatform, isWindowsPlatform, normalizeSearchText } from "~/lib/utils";
-@@ -649,6 +650,7 @@ const SETTINGS_ROWS = [
+@@ -654,6 +655,7 @@ const SETTINGS_ROWS = [
    },
    {
      id: "guest-links",

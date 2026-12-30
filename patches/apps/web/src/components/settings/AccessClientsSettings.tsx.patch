@@ -1,5 +1,5 @@
 diff --git a/apps/web/src/components/settings/AccessClientsSettings.tsx b/apps/web/src/components/settings/AccessClientsSettings.tsx
-index a924fd58e02b32010ee74c14ec509e6ec5b0ec43..f5292004a8b2b4e918a86671ff7f80f7eb32fa9d 100644
+index 72825acdf10ad7b6ebd7fb58f6353bbe616c23f9..0ae1adcc7407fd99f56086b4a64bfdd37f1af302 100644
 --- a/apps/web/src/components/settings/AccessClientsSettings.tsx
 +++ b/apps/web/src/components/settings/AccessClientsSettings.tsx
 @@ -1,3 +1,4 @@

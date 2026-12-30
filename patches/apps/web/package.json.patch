@@ -1,9 +1,9 @@
 diff --git a/apps/web/package.json b/apps/web/package.json
-index 8b8196bf132eaba45ed6b91b6f514b105fd28d47..dc24c1524f6aaafbe7a8798e0224d4d7c040d851 100644
+index 9c05c1d3b10330bd7d0786340396073a41dd085f..e8f16d29cbc9a1c293f54aad0be0ecce7cf5dfb0 100644
 --- a/apps/web/package.json
 +++ b/apps/web/package.json
 @@ -37,6 +37,10 @@
-     "@pierre/words": "file:deps/pierre-words-0.2.2-t3.9-95a24f16.tgz",
+     "@pierre/words": "file:deps/pierre-words-0.2.2-t3.9-5c6a57ed.tgz",
      "@t3tools/client-runtime": "workspace:*",
      "@t3tools/contracts": "workspace:*",
 +    "@t3tools/n4-build": "workspace:*",

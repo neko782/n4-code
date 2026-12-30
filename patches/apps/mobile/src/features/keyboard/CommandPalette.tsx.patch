@@ -1,5 +1,5 @@
 diff --git a/apps/mobile/src/features/keyboard/CommandPalette.tsx b/apps/mobile/src/features/keyboard/CommandPalette.tsx
-index f8a201dd8dee68b14d79975fad6056784e1ff0db..229e97a4be200b4597844cbb296c47b155f9ded9 100644
+index 8dd5e0240e0560aa6e44234eda745cf1ce3ecb7e..7c3eb6810163569cf60ed67cb9909961a64baa96 100644
 --- a/apps/mobile/src/features/keyboard/CommandPalette.tsx
 +++ b/apps/mobile/src/features/keyboard/CommandPalette.tsx
 @@ -1,3 +1,4 @@
@@ -7,7 +7,7 @@ index f8a201dd8dee68b14d79975fad6056784e1ff0db..229e97a4be200b4597844cbb296c47b1
  import { LegendList, type LegendListRef } from "@legendapp/list/react-native";
  import { useAtomValue } from "@effect/atom-react";
  import { uuidv4 } from "../../lib/uuid";
-@@ -422,6 +423,7 @@ export function CommandPalette(props: {
+@@ -429,6 +430,7 @@ export function CommandPalette(props: {
          searchTerms: ["restore", "history"],
          run: () => openSettings(navigation, "SettingsArchive"),
        },

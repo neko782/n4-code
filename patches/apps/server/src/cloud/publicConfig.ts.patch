@@ -1,5 +1,5 @@
 diff --git a/apps/server/src/cloud/publicConfig.ts b/apps/server/src/cloud/publicConfig.ts
-index 458453a89bd0459146721a928f0e72e4d1faf504..128e9c017fb035f399e279c3cd88a5db7f1b8381 100644
+index 4d83db6913d4d8952d6a78b61d4a9fcc918a736f..a22224910cf3ec56c3447dc75072e78f744a683b 100644
 --- a/apps/server/src/cloud/publicConfig.ts
 +++ b/apps/server/src/cloud/publicConfig.ts
 @@ -1,3 +1,4 @@

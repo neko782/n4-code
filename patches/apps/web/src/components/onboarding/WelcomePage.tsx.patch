@@ -1,8 +1,8 @@
 diff --git a/apps/web/src/components/onboarding/WelcomePage.tsx b/apps/web/src/components/onboarding/WelcomePage.tsx
-index 3fe9cc9245715541b32081a33dac1f8dc50fd8b9..b1b38068c8506163aefaacf31b8e94d05ff9a163 100644
+index 7b1dead0c04ac29729cfd61cb0825700dc239f05..49f6c1e55d052649407b0a1554affdc2b6a419fb 100644
 --- a/apps/web/src/components/onboarding/WelcomePage.tsx
 +++ b/apps/web/src/components/onboarding/WelcomePage.tsx
-@@ -56,6 +56,7 @@ import { usePersistEnvironmentProviderInstanceMutation } from "../../hooks/useSe
+@@ -58,6 +58,7 @@ import { usePersistEnvironmentProviderInstanceMutation } from "../../hooks/useSe
  import { useCloudLinkState } from "../../cloud/cloudLinkState";
  import { hasCloudPublicConfig } from "../../cloud/publicConfig";
  import { PRIVACY_POLICY_URL } from "../../legalLinks";
@@ -10,7 +10,7 @@ index 3fe9cc9245715541b32081a33dac1f8dc50fd8b9..b1b38068c8506163aefaacf31b8e94d0
  import { workspaceAreaProps } from "../../lib/workspaceFocus";
  import { retryClerkLoad, useClerkLoadFailed } from "../clerk/clerkLoadFailure";
  import { useT3ConnectAuthPrompt } from "../clerk/useT3ConnectAuthPrompt";
-@@ -358,7 +359,9 @@ export function WelcomePage({
+@@ -353,7 +354,9 @@ export function WelcomePage({
                  )}
                </div>
              ) : null}
@@ -21,7 +21,7 @@ index 3fe9cc9245715541b32081a33dac1f8dc50fd8b9..b1b38068c8506163aefaacf31b8e94d0
              <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
                {projectsOpen ? (
                  <span />
-@@ -397,7 +400,7 @@ export function WelcomePage({
+@@ -392,7 +395,7 @@ export function WelcomePage({
                  </Button>
                </div>
              </div>

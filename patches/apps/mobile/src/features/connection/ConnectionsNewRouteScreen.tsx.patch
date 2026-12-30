@@ -1,5 +1,5 @@
 diff --git a/apps/mobile/src/features/connection/ConnectionsNewRouteScreen.tsx b/apps/mobile/src/features/connection/ConnectionsNewRouteScreen.tsx
-index d06e723bb5e7d6de2fe1b54290528395b947f76a..c1d55f12e66c15c303282edda599a7d95dafe796 100644
+index 7661d2e323fad7501bb206e97f75972d7dcda6c9..7acc243c624f3d4fc3c73e68688f674f161e5d82 100644
 --- a/apps/mobile/src/features/connection/ConnectionsNewRouteScreen.tsx
 +++ b/apps/mobile/src/features/connection/ConnectionsNewRouteScreen.tsx
 @@ -1,3 +1,5 @@
@@ -24,7 +24,7 @@ index d06e723bb5e7d6de2fe1b54290528395b947f76a..c1d55f12e66c15c303282edda599a7d9
    // A new prefill link replaces whatever the form held.
    return (
      <Form
-@@ -342,6 +353,7 @@ const SCAN_RETICLE_RADIUS = 28;
+@@ -354,6 +365,7 @@ const SCAN_RETICLE_RADIUS = 28;
  function PairingScanCard(props: {
    readonly compact: boolean;
    readonly cameraActive: boolean;
@@ -32,7 +32,7 @@ index d06e723bb5e7d6de2fe1b54290528395b947f76a..c1d55f12e66c15c303282edda599a7d9
    readonly onScan: (result: { readonly data: string }) => void;
    readonly onScanPress: () => void;
  }) {
-@@ -434,7 +446,7 @@ function PairingScanCard(props: {
+@@ -446,7 +458,7 @@ function PairingScanCard(props: {
            )}
          </View>
          <Text className={cn("text-center text-sm", light ? "text-black/70" : "text-white/80")}>
