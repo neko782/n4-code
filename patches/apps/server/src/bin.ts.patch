@@ -1,25 +1,17 @@
 diff --git a/apps/server/src/bin.ts b/apps/server/src/bin.ts
-index 07166839187b062a049aaab04a7d81fbecb24235..c90495e1657c56c36636298aef2ac4297641eb1e 100644
+index 07166839187b062a049aaab04a7d81fbecb24235..b063a970dbba9b7221e03a1710cf3b17b79a7037 100644
 --- a/apps/server/src/bin.ts
 +++ b/apps/server/src/bin.ts
-@@ -1,9 +1,12 @@
+@@ -1,3 +1,4 @@
++import { applyN4Home } from "@t3tools/n4-build/node";
  // oxlint-disable effecttsgo/node-builtin-import -- The service launcher starts before the CLI runtime.
  import * as NodeFS from "node:fs";
-+import * as NodeOS from "node:os";
  import * as NodeModule from "node:module";
- import * as NodeSea from "node:sea";
- import * as NodeURL from "node:url";
- 
-+import { applyN4Home } from "@t3tools/n4-build/node";
-+
- import { isEntrypoint } from "./entrypoint.ts";
- 
- // Loads the CLI outside the launcher's module graph. Packaged builds embed it as a raw asset.
-@@ -66,6 +69,7 @@ if (
+@@ -66,6 +67,7 @@ if (
    // and skips shutdown, so drop the line instead.
    process.stdout.on("error", ignoreOutputError);
    process.stderr.on("error", ignoreOutputError);
-+  applyN4Home(NodeOS.homedir());
++  applyN4Home();
  
    // The launcher owns shutdown until its child exits, so it bypasses the Effect CLI runtime.
    // A service unit passes nothing, or on Windows the launcher's own flags; help and anything
