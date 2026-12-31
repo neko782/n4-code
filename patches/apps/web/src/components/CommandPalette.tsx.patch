@@ -1,5 +1,5 @@
 diff --git a/apps/web/src/components/CommandPalette.tsx b/apps/web/src/components/CommandPalette.tsx
-index ef21691956b77cb48c863e84dcff5e3a08090440..2aa7e5c89dc776f958dc2b9a4980e88e15094ee3 100644
+index 4c15375711792c6365111aac5f90a23bcfa3dc9d..ff4b25f8bdd17f68ea80de5647f5f84bc6316f65 100644
 --- a/apps/web/src/components/CommandPalette.tsx
 +++ b/apps/web/src/components/CommandPalette.tsx
 @@ -1,3 +1,5 @@
@@ -8,7 +8,7 @@ index ef21691956b77cb48c863e84dcff5e3a08090440..2aa7e5c89dc776f958dc2b9a4980e88e
  import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
  import { msg, T, useGT, useMessages, Var } from "gt-react";
  import { type MessageResolver } from "../i18n/messages";
-@@ -1886,6 +1888,8 @@ function OpenCommandPaletteDialog(props: {
+@@ -1896,6 +1898,8 @@ function OpenCommandPaletteDialog(props: {
      },
    });
  
@@ -17,7 +17,7 @@ index ef21691956b77cb48c863e84dcff5e3a08090440..2aa7e5c89dc776f958dc2b9a4980e88e
    if (newProjectEnvironmentOptions.length > 0) {
      actionItems.push({
        kind: "action",
-@@ -2013,7 +2017,8 @@ function OpenCommandPaletteDialog(props: {
+@@ -2023,7 +2027,8 @@ function OpenCommandPaletteDialog(props: {
      });
    }
  
